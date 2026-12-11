@@ -1,0 +1,34 @@
+# Local development PostgreSQL. Same image version as the VPS.
+# The init script is inline (configs) so it does not depend on Docker Desktop folder sharing.
+name: boleteria
+
+services:
+  postgres:
+    image: postgres:17.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: boleteria
+      POSTGRES_PASSWORD: boleteria
+      POSTGRES_DB: postgres
+    ports:
+      - '127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    configs:
+      - source: create-dbs
+        target: /docker-entrypoint-initdb.d/01-create-dbs.sql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U boleteria -d boleteria_dev']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+configs:
+  create-dbs:
+    content: |
+      -- Runs only the first time the volume is created.
+      CREATE DATABASE boleteria_dev;
+      CREATE DATABASE boleteria_test;
+
+volumes:
+  pgdata:
