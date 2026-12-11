@@ -1,0 +1,182 @@
+@import 'tailwindcss';
+
+/* "Ruta Nacional" tokens (docs/DESIGN.md §2). Components use tokens, never literal colors. */
+:root {
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 260ms;
+  --shell-h: 60px;
+}
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --shell: #0d3a6b;
+  --shell-2: #0a2f58;
+  --on-shell: #f3f7fc;
+  --on-shell-2: #a9c1de;
+  --signal: #f2c230;
+  --on-signal: #1c1600;
+  --ground: #f3f5f8;
+  --paper: #ffffff;
+  --paper-2: #e9edf3;
+  --rule: #d3dae4;
+  --rule-2: #b8c3d1;
+  --ink: #0f1b2b;
+  --ink-2: #445267;
+  --ink-3: #66758a;
+  --act: #0d3a6b;
+  --act-hover: #0a2f58;
+  --on-act: #ffffff;
+  --act-tint: #e2ebf6;
+  --ok: #1d7a46;
+  --ok-t: #dff1e6;
+  --warn: #8f5400;
+  --warn-t: #fbefd6;
+  --bad: #b42323;
+  --bad-t: #fbe3e1;
+  --on-bad: #ffffff;
+  --info: #0d5aa7;
+  --info-t: #e0ecfa;
+  --scrim: rgb(10 20 35 / 0.45);
+  --shadow-pop: 0 12px 32px -8px rgb(13 30 55 / 0.28), 0 2px 6px rgb(13 30 55 / 0.08);
+  --qr-bg: #fff;
+  --qr-fg: #0f1b2b;
+  --series-1: #0d3a6b;
+  --series-2: #f2c230;
+  --series-3: #b8c3d1;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --shell: #0b2240;
+  --shell-2: #081a32;
+  --on-shell: #e8eef7;
+  --on-shell-2: #8fa8c7;
+  --signal: #f2c230;
+  --on-signal: #1c1600;
+  --ground: #0a121d;
+  --paper: #101b2a;
+  --paper-2: #16233a;
+  --rule: #22324a;
+  --rule-2: #31445f;
+  --ink: #e6ecf4;
+  --ink-2: #a5b3c6;
+  --ink-3: #7f90a8;
+  --act: #f2c230;
+  --act-hover: #ffd24f;
+  --on-act: #1c1600;
+  --act-tint: #1b2b44;
+  --ok: #5bd08f;
+  --ok-t: #13291d;
+  --warn: #f0b24f;
+  --warn-t: #2e2310;
+  --bad: #ff7b72;
+  --bad-t: #361615;
+  --on-bad: #2a0705;
+  --info: #7fb4ff;
+  --info-t: #142a48;
+  --scrim: rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --qr-bg: #f5f2ec;
+  --qr-fg: #0f1b2b;
+  --series-1: #6ea8ff;
+  --series-2: #f2c230;
+  --series-3: #31445f;
+}
+
+@theme inline {
+  --font-sans: var(--font-barlow), system-ui, sans-serif;
+  --font-display: var(--font-barlow-condensed), var(--font-barlow), sans-serif;
+
+  --color-shell: var(--shell);
+  --color-shell-2: var(--shell-2);
+  --color-on-shell: var(--on-shell);
+  --color-on-shell-2: var(--on-shell-2);
+  --color-signal: var(--signal);
+  --color-on-signal: var(--on-signal);
+  --color-ground: var(--ground);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-rule: var(--rule);
+  --color-rule-2: var(--rule-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-act: var(--act);
+  --color-act-hover: var(--act-hover);
+  --color-on-act: var(--on-act);
+  --color-act-tint: var(--act-tint);
+  --color-ok: var(--ok);
+  --color-ok-t: var(--ok-t);
+  --color-warn: var(--warn);
+  --color-warn-t: var(--warn-t);
+  --color-bad: var(--bad);
+  --color-bad-t: var(--bad-t);
+  --color-on-bad: var(--on-bad);
+  --color-info: var(--info);
+  --color-info-t: var(--info-t);
+
+  /* shadcn/ui names (DESIGN.md §2.1 mapping) */
+  --color-background: var(--ground);
+  --color-foreground: var(--ink);
+  --color-card: var(--paper);
+  --color-popover: var(--paper);
+  --color-muted: var(--paper-2);
+  --color-muted-foreground: var(--ink-3);
+  --color-border: var(--rule-2);
+  --color-input: var(--rule-2);
+  --color-primary: var(--act);
+  --color-primary-foreground: var(--on-act);
+  --color-accent: var(--act-tint);
+  --color-destructive: var(--bad);
+  --color-ring: var(--signal);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --shadow-pop: var(--shadow-pop);
+  --ease-route: var(--ease);
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--ink);
+    background: var(--ground);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--signal);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-property: color, background-color, border-color !important;
+  }
+}
