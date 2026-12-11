@@ -1,0 +1,14 @@
+boleteria.alexis-cruz.website {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+
+	# REST API, Swagger and Socket.IO (no trailing slash: /socket.io?EIO=4...)
+	@api path /api/* /socket.io /socket.io/*
+	handle @api {
+		reverse_proxy boleteria-api:4000
+	}
+
+	handle {
+		reverse_proxy boleteria-web:3000
+	}
+}

@@ -1,0 +1,45 @@
+# Boletería on the VPS. Needs the shared infrastructure (Compose project "portfolio", network "portfolio").
+# API environment in ${PORTFOLIO_DIR}/boleteria/api.env (see deploy/README.md).
+name: boleteria
+
+x-api-env: &api-env
+  env_file: ${PORTFOLIO_DIR:?PORTFOLIO_DIR is not set}/boleteria/api.env
+
+services:
+  api:
+    build: { context: .., target: api }
+    image: boleteria-api:latest
+    <<: *api-env
+    restart: unless-stopped
+    mem_limit: 512m
+    networks:
+      portfolio:
+        aliases: [boleteria-api]
+
+  web:
+    build:
+      context: ..
+      target: web
+      args:
+        # Public domain of the R2 bucket, the same as R2_PUBLIC_URL
+        NEXT_PUBLIC_ASSETS_URL: ${NEXT_PUBLIC_ASSETS_URL:-}
+    image: boleteria-web:latest
+    restart: unless-stopped
+    mem_limit: 512m
+    depends_on: [api]
+    networks:
+      portfolio:
+        aliases: [boleteria-web]
+
+  # docker compose run --rm migrate                         -> prisma migrate deploy
+  # docker compose run --rm migrate pnpm exec prisma db seed -> demo data
+  migrate:
+    build: { context: .., target: migrate }
+    image: boleteria-migrate:latest
+    <<: *api-env
+    profiles: [tools]
+    networks: [portfolio]
+
+networks:
+  portfolio:
+    external: true
