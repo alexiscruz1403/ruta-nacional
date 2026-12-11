@@ -8,6 +8,7 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { validateEnv } from './config/env';
 import { HealthModule } from './modules/health/health.module';
+import { StorageModule } from './modules/storage/storage.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 const isProd = process.env.NODE_ENV === 'production';
@@ -37,6 +38,7 @@ const isTest = process.env.NODE_ENV === 'test';
       skipIf: () => isTest,
     }),
     PrismaModule,
+    StorageModule,
     HealthModule,
   ],
   providers: [
