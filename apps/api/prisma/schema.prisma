@@ -1,0 +1,12 @@
+// Domain models are added stage by stage (SPEC §5). Tables in snake_case via @@map, models in PascalCase.
+// SQL-only pieces (extensions, exclusion constraints, partial indexes) live in the migrations.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
