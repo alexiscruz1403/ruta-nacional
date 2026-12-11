@@ -1,27 +1,33 @@
-# Local tooling and private docs
+# Local folders, not versioned
 /.claude/
 /docs/
 /designs/
 
-# Dependencies
+# Dependencies and builds
 node_modules/
-
-# Build output
 dist/
 .next/
 out/
+.turbo/
 coverage/
+apps/api/src/generated/
+*.tsbuildinfo
+next-env.d.ts
 
 # Environment
 .env
 .env.*
 !.env.example
 
-# OS / editor
+# Logs and OS
+*.log
+npm-debug.log*
+pnpm-debug.log*
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
 
-# Logs
-*.log
+# Tests
+playwright-report/
+test-results/
