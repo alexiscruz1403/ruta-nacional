@@ -2,10 +2,34 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
+import { Toaster } from 'sonner';
+import { AuthProvider } from '@/features/auth/auth-provider';
+import { ApiRequestError } from '@/lib/api-client';
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }),
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 30_000,
+            // Permission and validation errors do not get better by retrying.
+            retry: (count, error) =>
+              count < 1 &&
+              !(error instanceof ApiRequestError && error.status >= 400 && error.status < 500),
+          },
+        },
+      }),
   );
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <AuthProvider>{children}</AuthProvider>
+      <Toaster
+        position="bottom-right"
+        duration={4500}
+        closeButton
+        toastOptions={{ className: 'toast' }}
+      />
+    </QueryClientProvider>
+  );
 }

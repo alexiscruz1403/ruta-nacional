@@ -1,4 +1,4 @@
-import { type ApiError } from '@boleteria/shared';
+import { type ApiError, type AuthSession } from '@boleteria/shared';
 
 /** Same origin: Caddy (production) or the Next rewrites (development) forward /api to NestJS. */
 export const API_BASE = '/api/v1';
@@ -13,15 +13,79 @@ export class ApiRequestError extends Error {
   }
 }
 
-/** Typed fetch against the API. Auth and token refresh arrive in stage 1. */
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE}${path}`, {
+/**
+ * Access token kept in memory only (SPEC §12). The refresh token lives in an httpOnly cookie
+ * the browser sends to /api/v1/auth by itself.
+ */
+let accessToken: string | null = null;
+let refreshing: Promise<AuthSession | null> | null = null;
+const listeners = new Set<(session: AuthSession | null) => void>();
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+}
+
+/** Notified on every refresh result, so the auth context stays in sync. */
+export function onSessionChange(listener: (session: AuthSession | null) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/**
+ * Renews the access token. Concurrent callers share one request: two refreshes in parallel
+ * would reuse the same rotating token and the API would close the session.
+ */
+export function refreshSession(): Promise<AuthSession | null> {
+  refreshing ??= (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      });
+      const session = res.ok ? ((await res.json()) as AuthSession) : null;
+      accessToken = session?.accessToken ?? null;
+      for (const listener of listeners) listener(session);
+      return session;
+    } catch {
+      return null;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+export interface ApiOptions extends Omit<RequestInit, 'body'> {
+  /** Serialized as JSON. */
+  json?: unknown;
+  /** Skip the automatic refresh on 401 (auth endpoints). */
+  noRefresh?: boolean;
+}
+
+/** Typed fetch against the API, with the access token and one automatic refresh on 401. */
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const { json, noRefresh, ...init } = options;
+  const send = () =>
+    fetch(`${API_BASE}${path}`, {
       ...init,
-      headers: { Accept: 'application/json', ...init.headers },
+      headers: {
+        Accept: 'application/json',
+        ...(json === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...init.headers,
+      },
+      body: json === undefined ? undefined : JSON.stringify(json),
       credentials: 'include',
     });
+
+  let res: Response;
+  try {
+    res = await send();
+    if (res.status === 401 && !noRefresh && accessToken) {
+      const session = await refreshSession();
+      if (session) res = await send();
+    }
   } catch {
     throw new ApiRequestError(0, {
       statusCode: 0,
@@ -29,10 +93,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       message: 'No pudimos conectarnos. Revisá tu conexión y probá de nuevo.',
     });
   }
+
   const body: unknown = res.status === 204 ? undefined : await res.json().catch(() => undefined);
-  if (!res.ok) {
-    throw new ApiRequestError(res.status, toApiError(res, body));
-  }
+  if (!res.ok) throw new ApiRequestError(res.status, toApiError(res, body));
   return body as T;
 }
 
@@ -45,4 +108,16 @@ function toApiError(res: Response, body: unknown): ApiError {
     error: res.statusText,
     message: 'Ocurrió un error inesperado. Probá de nuevo en unos minutos.',
   };
+}
+
+/** Query string from an object, skipping empty values. */
+export function toQuery(
+  params: Record<string, string | number | boolean | undefined | null>,
+): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  }
+  const s = search.toString();
+  return s ? `?${s}` : '';
 }
