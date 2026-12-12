@@ -27,7 +27,9 @@ test('wrong credentials show a generic message', async ({ page }) => {
   await page.getByLabel('Email').fill('admin@demo.com');
   await page.getByLabel('Contraseña').fill('incorrecta');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await expect(page.getByRole('alert')).toContainText('El email o la contraseña no son correctos');
+  await expect(page.getByRole('alert').filter({ hasText: 'No pudimos ingresar' })).toContainText(
+    'El email o la contraseña no son correctos',
+  );
 });
 
 test('the admin sees the whole rail and the session survives a reload', async ({ page }) => {
@@ -48,7 +50,7 @@ test('a seller only sees the dashboard and gets a 403 screen elsewhere', async (
 
   await page.goto('/admin/usuarios');
   await expect(page.getByRole('heading', { level: 1, name: 'Sin permiso' })).toBeVisible();
-  await expect(page.getByText('Vendedor')).toBeVisible();
+  await expect(page.getByRole('main').getByText('Vendedor')).toBeVisible();
 });
 
 test('the admin creates a branch from the side panel', async ({ page }) => {
