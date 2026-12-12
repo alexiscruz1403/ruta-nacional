@@ -24,12 +24,37 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
+  // Auth (SPEC §12): short access token in memory + rotating refresh token in an httpOnly cookie
+  JWT_ACCESS_SECRET: optional(
+    z.string().min(32, 'JWT_ACCESS_SECRET necesita al menos 32 caracteres'),
+  ),
+  JWT_ACCESS_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
+  REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  // Email (Resend). Without a key the mails are written to the log (development and tests).
+  RESEND_API_KEY: optional(z.string()),
+  MAIL_FROM: z.string().default('Boletería <no-reply@boleteria.localhost>'),
 });
 
-export type Env = z.infer<typeof envSchema>;
+/** Only for development and tests: production must set its own secret. */
+const DEV_JWT_SECRET = 'dev-only-secret-do-not-use-in-production-0123456789';
+
+const envWithDefaults = envSchema.transform((env, ctx) => {
+  if (env.JWT_ACCESS_SECRET) return { ...env, JWT_ACCESS_SECRET: env.JWT_ACCESS_SECRET };
+  if (env.NODE_ENV === 'production') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['JWT_ACCESS_SECRET'],
+      message: 'JWT_ACCESS_SECRET es obligatorio en producción',
+    });
+    return z.NEVER;
+  }
+  return { ...env, JWT_ACCESS_SECRET: DEV_JWT_SECRET };
+});
+
+export type Env = z.infer<typeof envWithDefaults>;
 
 export function validateEnv(config: Record<string, unknown>): Env {
-  const parsed = envSchema.safeParse(config);
+  const parsed = envWithDefaults.safeParse(config);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`);
     throw new Error(`Variables de entorno inválidas:\n${issues.join('\n')}`);

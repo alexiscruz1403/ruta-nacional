@@ -29,8 +29,11 @@ if [[ ! -f "$API_ENV" ]]; then
     echo "R2_SECRET_ACCESS_KEY="
     echo "R2_BUCKET="
     echo "R2_PUBLIC_URL="
+    echo "# Email (Resend). Without a key the API only logs the emails:"
+    echo "RESEND_API_KEY="
+    echo "MAIL_FROM=Boletería <no-reply@alexis-cruz.website>"
   } > "$API_ENV"
-  echo "✓ Created $API_ENV (DATABASE_URL is added on the first deploy)"
+  echo "✓ Created $API_ENV (DATABASE_URL and JWT_ACCESS_SECRET are added on the first deploy)"
 fi
 
 echo "Done. Next step: bash deploy/deploy.sh"

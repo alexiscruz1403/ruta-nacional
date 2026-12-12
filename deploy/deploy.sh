@@ -25,6 +25,14 @@ echo "→ Project database"
 bash deploy/bootstrap-project-db.sh boleteria_db boleteria_app \
   "$PORTFOLIO_DIR/boleteria/api.env" DATABASE_URL
 
+echo "→ API secrets"
+API_ENV="$PORTFOLIO_DIR/boleteria/api.env"
+# Generated once and never printed. Existing installs get it on their next deploy.
+if ! grep -q '^JWT_ACCESS_SECRET=..*' "$API_ENV"; then
+  (umask 077 && echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)" >> "$API_ENV")
+  echo "✓ Generated JWT_ACCESS_SECRET"
+fi
+
 echo "→ Build images"
 app --profile tools build
 
