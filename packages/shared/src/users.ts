@@ -30,7 +30,8 @@ export const updateUserSchema = z.object({
   branchId: userFields.branchId,
   docNumber: userFields.docNumber,
   phone: userFields.phone,
-  password: passwordSchema.optional(),
+  // Empty means "keep the current password" (the edit form leaves it blank).
+  password: z.preprocess((v) => (v === '' ? undefined : v), passwordSchema.optional()),
 });
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 

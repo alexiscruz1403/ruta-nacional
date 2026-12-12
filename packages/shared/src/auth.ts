@@ -10,10 +10,11 @@ export const BACKOFFICE_ROLES = ['ADMIN', 'OPERATOR', 'SELLER'] as const satisfi
 /** Internal roles (everyone but the customer). */
 export const STAFF_ROLES = ['ADMIN', 'OPERATOR', 'SELLER', 'DRIVER'] as const satisfies Role[];
 
+/** Fixed texts (docs/DESIGN.md §7). */
 export const ROLE_LABELS: Record<Role, string> = {
-  ADMIN: 'Administración',
+  ADMIN: 'Administrador',
   OPERATOR: 'Operaciones',
-  SELLER: 'Ventanilla',
+  SELLER: 'Vendedor',
   DRIVER: 'Conductor',
   CUSTOMER: 'Cliente',
 };
