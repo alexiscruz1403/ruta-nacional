@@ -10,3 +10,169 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// ─── Stage 1: auth and base administration ─────────────────────────────────────
+
+enum UserRole {
+  ADMIN
+  OPERATOR
+  SELLER
+  DRIVER
+  CUSTOMER
+
+  @@map("user_role")
+}
+
+enum UserTokenPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+
+  @@map("user_token_purpose")
+}
+
+enum FileVisibility {
+  PUBLIC
+  PRIVATE
+
+  @@map("file_visibility")
+}
+
+enum FileStatus {
+  PENDING
+  UPLOADED
+
+  @@map("file_status")
+}
+
+/// Single row (id = 1, enforced by a CHECK in the migration).
+model CompanySettings {
+  id              Int      @id @default(1)
+  legalName       String   @map("legal_name") @db.VarChar(150)
+  tradeName       String   @map("trade_name") @db.VarChar(150)
+  taxId           String   @map("tax_id") @db.VarChar(13)
+  logoFileId      String?  @map("logo_file_id") @db.Uuid
+  email           String?  @db.VarChar(150)
+  phone           String?  @db.VarChar(30)
+  seatHoldMinutes Int      @default(10) @map("seat_hold_minutes")
+  cancelMinHours  Int      @default(24) @map("cancel_min_hours")
+  refundPercent   Decimal  @default(80) @map("refund_percent") @db.Decimal(5, 2)
+  cancelPolicy    String?  @map("cancel_policy")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  logo StoredFile? @relation(fields: [logoFileId], references: [id], onDelete: SetNull)
+
+  @@map("company_settings")
+}
+
+model Branch {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String   @db.VarChar(100)
+  city      String   @db.VarChar(100)
+  address   String   @db.VarChar(200)
+  phone     String?  @db.VarChar(30)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  users     User[]
+  terminals Terminal[]
+
+  @@map("branches")
+}
+
+model Terminal {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId  String?  @map("branch_id") @db.Uuid
+  name      String   @db.VarChar(100)
+  city      String   @db.VarChar(100)
+  province  String   @db.VarChar(100)
+  address   String   @db.VarChar(200)
+  lat       Decimal? @db.Decimal(9, 6)
+  lng       Decimal? @db.Decimal(9, 6)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  @@map("terminals")
+}
+
+model User {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String    @unique @db.Citext
+  passwordHash    String    @map("password_hash") @db.VarChar(255)
+  fullName        String    @map("full_name") @db.VarChar(150)
+  docNumber       String?   @map("doc_number") @db.VarChar(20)
+  phone           String?   @db.VarChar(30)
+  role            UserRole
+  branchId        String?   @map("branch_id") @db.Uuid
+  active          Boolean   @default(true)
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch        Branch?        @relation(fields: [branchId], references: [id])
+  refreshTokens RefreshToken[]
+  tokens        UserToken[]
+  uploadedFiles StoredFile[]
+
+  @@index([role, active])
+  @@map("users")
+}
+
+/// Rotating refresh tokens. Each login opens a family; reusing a rotated token revokes the family.
+model RefreshToken {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  familyId   String    @map("family_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  replacedAt DateTime? @map("replaced_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+/// Single use tokens sent by email (account confirmation, password reset). Only the hash is stored.
+model UserToken {
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  purpose   UserTokenPurpose
+  tokenHash String           @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime         @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime?        @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("user_tokens")
+}
+
+/// Metadata of objects stored in R2; the binary never goes to the database.
+model StoredFile {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key          String         @unique @db.VarChar(300)
+  visibility   FileVisibility
+  mimeType     String         @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int            @map("size_bytes")
+  originalName String?        @map("original_name") @db.VarChar(255)
+  status       FileStatus     @default(PENDING)
+  uploadedById String?        @map("uploaded_by") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  uploadedBy     User?             @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  companyLogoFor CompanySettings[]
+
+  @@index([status, createdAt])
+  @@map("files")
+}
