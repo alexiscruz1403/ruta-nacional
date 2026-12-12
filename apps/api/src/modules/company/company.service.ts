@@ -1,0 +1,64 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { type Company, type UpdateCompanyInput } from '@boleteria/shared';
+import { type Prisma } from '../../generated/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { FilesService } from '../files/files.service';
+
+type CompanyRow = Prisma.CompanySettingsGetPayload<{ include: { logo: true } }>;
+
+@Injectable()
+export class CompanyService {
+  private readonly logger = new Logger(CompanyService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly files: FilesService,
+  ) {}
+
+  async get(): Promise<Company> {
+    const row = await this.prisma.companySettings.findUnique({
+      where: { id: 1 },
+      include: { logo: true },
+    });
+    if (!row) throw new NotFoundException('La empresa todavía no está configurada.');
+    return this.toCompany(row);
+  }
+
+  async update(input: UpdateCompanyInput): Promise<Company> {
+    if (input.logoFileId) await this.files.requireUploaded(input.logoFileId, 'COMPANY_LOGO');
+    const previous = await this.prisma.companySettings.findUnique({ where: { id: 1 } });
+    const data = { ...input, refundPercent: input.refundPercent.toFixed(2) };
+    const row = await this.prisma.companySettings.upsert({
+      where: { id: 1 },
+      create: { id: 1, ...data },
+      update: data,
+      include: { logo: true },
+    });
+
+    // The replaced logo is no longer referenced: remove it so the bucket does not fill up.
+    const oldLogo = previous?.logoFileId;
+    if (oldLogo && input.logoFileId !== undefined && oldLogo !== input.logoFileId) {
+      await this.files.remove(oldLogo).catch((error: unknown) => {
+        this.logger.warn(`Could not delete the previous logo ${oldLogo}: ${String(error)}`);
+      });
+    }
+    return this.toCompany(row);
+  }
+
+  private toCompany(row: CompanyRow): Company {
+    return {
+      legalName: row.legalName,
+      tradeName: row.tradeName,
+      taxId: row.taxId,
+      email: row.email,
+      phone: row.phone,
+      logoFileId: row.logoFileId,
+      logoUrl: row.logo ? this.files.publicUrl(row.logo) : null,
+      seatHoldMinutes: row.seatHoldMinutes,
+      cancelMinHours: row.cancelMinHours,
+      refundPercent: row.refundPercent.toFixed(2),
+      cancelPolicy: row.cancelPolicy,
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+}

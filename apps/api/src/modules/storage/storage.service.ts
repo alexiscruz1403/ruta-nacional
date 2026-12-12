@@ -1,6 +1,7 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -109,6 +110,21 @@ export class StorageService {
       new PutObjectCommand({ Bucket: r2.bucket, Key: key, Body: body, ContentType: contentType }),
     );
     return key;
+  }
+
+  /** Size and type of a stored object, or null if it does not exist (confirms browser uploads). */
+  async headObject(key: string): Promise<{ size: number; contentType?: string } | null> {
+    const r2 = this.requireR2();
+    this.assertOwnKey(key);
+    try {
+      const head = await r2.client.send(new HeadObjectCommand({ Bucket: r2.bucket, Key: key }));
+      return { size: head.ContentLength ?? 0, contentType: head.ContentType };
+    } catch (error) {
+      const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata
+        ?.httpStatusCode;
+      if (status === 404) return null;
+      throw error;
+    }
   }
 
   async deleteObject(key: string): Promise<void> {
