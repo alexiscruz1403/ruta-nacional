@@ -19,6 +19,7 @@ async function bootstrap(): Promise<void> {
       .setDescription('API REST del sistema de boletería de colectivos.')
       .setVersion('0.1.0')
       .addBearerAuth()
+      .addCookieAuth('bl_refresh')
       .build();
     SwaggerModule.setup('api/docs', app, cleanupOpenApiDoc(SwaggerModule.createDocument(app, doc)));
   }

@@ -21,11 +21,11 @@ internet ─ 80/443 ─ │ portfolio-caddy ─┬─ boleteria-web:3000        
 
 ## Archivos en la VPS (fuera de git, `chmod 600`)
 
-| Archivo                         | Contenido                                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------------------------- |
-| `~/portfolio/secrets.env`       | Compartido: `ACME_EMAIL` y credenciales de R2 para backups (`BACKUP_BUCKET`, `AWS_*`)       |
-| `~/portfolio/infra/.env`        | Compartido: `PORTFOLIO_DIR`, `POSTGRES_PASSWORD`                                            |
-| `~/portfolio/boleteria/api.env` | Entorno de la API: `DATABASE_URL` (generada), `CORS_ORIGIN`, `PUBLIC_WEB_URL`, `R2_*`, etc. |
+| Archivo                         | Contenido                                                                                                                                                         |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `~/portfolio/secrets.env`       | Compartido: `ACME_EMAIL` y credenciales de R2 para backups (`BACKUP_BUCKET`, `AWS_*`)                                                                             |
+| `~/portfolio/infra/.env`        | Compartido: `PORTFOLIO_DIR`, `POSTGRES_PASSWORD`                                                                                                                  |
+| `~/portfolio/boleteria/api.env` | Entorno de la API: `DATABASE_URL` y `JWT_ACCESS_SECRET` (generadas por `deploy.sh`), `CORS_ORIGIN`, `PUBLIC_WEB_URL`, `R2_*`, `RESEND_API_KEY`, `MAIL_FROM`, etc. |
 
 ## Primer despliegue
 

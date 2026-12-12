@@ -1,0 +1,161 @@
+'use client';
+
+import { ROLE_LABELS, isBackofficeRole } from '@boleteria/shared';
+import * as Dialog from '@radix-ui/react-dialog';
+import { LogOut, Menu, X } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Brand } from '@/components/brand';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/features/auth/auth-provider';
+import { cn } from '@/lib/utils';
+import { Forbidden } from './forbidden';
+import { canOpen, itemForPath, navFor } from './nav';
+
+function Rail({ onNavigate }: { onNavigate?: () => void }) {
+  const { user, logout } = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
+  if (!user) return null;
+  const current = itemForPath(pathname);
+
+  return (
+    <div className="flex h-full flex-col bg-shell text-on-shell">
+      <div className="flex h-[var(--shell-h)] items-center px-5">
+        <Brand href="/admin" />
+      </div>
+      <nav aria-label="Backoffice" className="flex-1 overflow-y-auto px-3 py-4">
+        {navFor(user.role).map((group) => (
+          <div key={group.label} className="mb-5">
+            <p className="mb-1.5 px-3 text-[12px] font-bold tracking-[0.07em] text-on-shell-2 uppercase">
+              {group.label}
+            </p>
+            <ul className="flex flex-col gap-0.5">
+              {group.items.map((item) => {
+                const active = current?.href === item.href;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={onNavigate}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'relative flex h-10 items-center gap-3 rounded-md px-3 text-[15px] transition-colors duration-[var(--dur-1)]',
+                        active
+                          ? 'bg-on-shell/12 font-semibold after:absolute after:bottom-1 after:left-3 after:h-0.5 after:w-6 after:bg-signal'
+                          : 'text-on-shell-2 hover:bg-on-shell/8 hover:text-on-shell',
+                      )}
+                    >
+                      <item.icon aria-hidden className="size-[18px]" />
+                      {item.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+      <div className="border-t border-on-shell/15 p-4">
+        <p className="truncate font-semibold">{user.fullName}</p>
+        <p className="text-[13px] text-on-shell-2">{ROLE_LABELS[user.role]}</p>
+        <button
+          type="button"
+          onClick={async () => {
+            await logout();
+            router.replace('/login');
+          }}
+          className="mt-3 inline-flex h-10 items-center gap-2 rounded-md px-2 -mx-2 text-[15px] text-on-shell-2 hover:bg-on-shell/8 hover:text-on-shell"
+        >
+          <LogOut aria-hidden className="size-[18px]" />
+          Salir
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** `/admin` shell: 240 px rail, drawer under 1024 px, role checks before rendering a page. */
+export function AdminShell({ children }: { children: ReactNode }) {
+  const { status, user } = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
+  const [drawer, setDrawer] = useState(false);
+
+  useEffect(() => {
+    // Stale session cookie: the refresh failed, back to the login.
+    if (status === 'anonymous') router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [status, pathname, router]);
+
+  if (status !== 'authenticated' || !user) {
+    return (
+      <div aria-busy="true" className="grid min-h-dvh place-items-center text-ink-3">
+        <span className="sr-only">Cargando</span>
+      </div>
+    );
+  }
+
+  const allowed = isBackofficeRole(user.role) && canOpen(user.role, pathname);
+  const home = isBackofficeRole(user.role) ? '/admin' : '/';
+
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[240px_1fr]">
+      <a
+        href="#contenido"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-signal focus:p-2 focus:text-on-signal"
+      >
+        Saltar al contenido
+      </a>
+      {isBackofficeRole(user.role) ? (
+        <>
+          <aside className="sticky top-0 hidden h-dvh lg:block">
+            <Rail />
+          </aside>
+          <header className="sticky top-0 z-30 flex h-[var(--shell-h)] items-center gap-3 bg-shell px-4 text-on-shell lg:hidden">
+            <Dialog.Root open={drawer} onOpenChange={setDrawer}>
+              <Dialog.Trigger asChild>
+                <Button
+                  variant="quiet"
+                  size="icon"
+                  aria-label="Abrir el menú"
+                  className="text-on-shell hover:bg-on-shell/10 hover:text-on-shell"
+                >
+                  <Menu aria-hidden />
+                </Button>
+              </Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)]" />
+                <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-[280px] shadow-pop">
+                  <Dialog.Title className="sr-only">Menú del backoffice</Dialog.Title>
+                  <Dialog.Description className="sr-only">
+                    Secciones disponibles para tu rol
+                  </Dialog.Description>
+                  <Dialog.Close asChild>
+                    <Button
+                      variant="quiet"
+                      size="icon"
+                      aria-label="Cerrar el menú"
+                      className="absolute top-2.5 right-2 z-10 text-on-shell hover:bg-on-shell/10 hover:text-on-shell"
+                    >
+                      <X aria-hidden />
+                    </Button>
+                  </Dialog.Close>
+                  <Rail onNavigate={() => setDrawer(false)} />
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
+            <Brand href="/admin" />
+          </header>
+        </>
+      ) : null}
+      <main
+        id="contenido"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[1360px] min-w-0 px-4 py-6 sm:px-6 sm:py-8"
+      >
+        {allowed ? children : <Forbidden role={user.role} home={home} />}
+      </main>
+    </div>
+  );
+}

@@ -21,6 +21,15 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, R2_PREFIX: '../x/' })).toThrow(/R2_PREFIX/);
   });
 
+  it('uses a development JWT secret outside production and requires one in production', () => {
+    expect(validateEnv(base).JWT_ACCESS_SECRET.length).toBeGreaterThanOrEqual(32);
+    expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow(/JWT_ACCESS_SECRET/);
+    const secret = 'x'.repeat(40);
+    expect(
+      validateEnv({ ...base, NODE_ENV: 'production', JWT_ACCESS_SECRET: secret }),
+    ).toMatchObject({ JWT_ACCESS_SECRET: secret });
+  });
+
   it('lists every invalid variable', () => {
     expect(() => validateEnv({ PORT: 'abc' })).toThrow(
       /DATABASE_URL[\s\S]*PORT|PORT[\s\S]*DATABASE_URL/,

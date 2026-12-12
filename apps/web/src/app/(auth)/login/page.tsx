@@ -1,0 +1,17 @@
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { LoginForm } from './login-form';
+
+export const metadata: Metadata = { title: 'Ingresar' };
+
+export default function LoginPage() {
+  return (
+    <>
+      <h1 className="h1 mb-2">Ingresar</h1>
+      <p className="mb-8 text-ink-2">Con tu cuenta ves tus compras y tus boletos.</p>
+      <Suspense>
+        <LoginForm />
+      </Suspense>
+    </>
+  );
+}

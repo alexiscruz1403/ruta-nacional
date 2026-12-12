@@ -2,7 +2,7 @@
 
 Plataforma de venta de pasajes para una empresa de colectivos de media y larga distancia: administración de la red, venta online con selección de asiento y pago con Mercado Pago, embarque con QR y seguimiento del viaje en tiempo real.
 
-> Estado: **Etapa 0 (setup)**. Monorepo, API con healthcheck, web placeholder, CI y deploy listos. Las funcionalidades llegan etapa por etapa.
+> Estado: **Etapa 1 (auth y administración base)**. Ingreso con JWT y refresh rotativo, roles, registro y recuperación de contraseña, y backoffice con empresa, usuarios, sucursales y terminales. Las demás funcionalidades llegan etapa por etapa.
 
 ## Stack
 
@@ -18,8 +18,8 @@ Plataforma de venta de pasajes para una empresa de colectivos de media y larga d
 
 ```
 apps/
-  api/        NestJS: config validada, filtro de errores, health, storage (R2)
-  web/        Next.js: diseño "Ruta Nacional"
+  api/        NestJS: auth (JWT + refresh), empresa, usuarios, sucursales, terminales, archivos (R2)
+  web/        Next.js: diseño "Ruta Nacional", login y backoffice /admin
 packages/
   shared/     tipos y schemas Zod compartidos
   config/     tsconfig base y ESLint
@@ -37,13 +37,28 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
 pnpm db:up          # PostgreSQL en 127.0.0.1:5433 (bases boleteria_dev y boleteria_test)
 pnpm db:migrate
+pnpm db:seed        # empresa, sucursales, terminales y usuarios demo
 pnpm dev            # web en http://localhost:3001, API en http://localhost:4001
 ```
 
 - Swagger: http://localhost:4001/api/docs
 - Healthcheck: http://localhost:4001/api/v1/health
 
+Sin `RESEND_API_KEY`, los emails (confirmación de cuenta, recuperación de contraseña) se escriben en el log de la API con su enlace.
+
 Los puertos (5433, 3001, 4001) no chocan con los otros proyectos del portfolio, así que pueden correr a la vez.
+
+## Usuarios demo
+
+Todos con la contraseña `demo1234` (los crea `pnpm db:seed`):
+
+| Email                | Rol           | Ve en el backoffice                     |
+| -------------------- | ------------- | --------------------------------------- |
+| `admin@demo.com`     | Administrador | Todo                                    |
+| `operador@demo.com`  | Operaciones   | Tablero                                 |
+| `vendedor@demo.com`  | Vendedor      | Tablero (sucursal Casa central Retiro)  |
+| `conductor@demo.com` | Conductor     | La app de conductor llega en la Etapa 6 |
+| `cliente@demo.com`   | Cliente       | Mis compras llega en la Etapa 5         |
 
 ## Scripts
 
