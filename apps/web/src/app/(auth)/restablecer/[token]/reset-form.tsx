@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/field';
+import { Field, PasswordInput } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { api } from '@/lib/api-client';
 
@@ -65,19 +65,10 @@ export function ResetForm({ token }: { token: string }) {
         error={errors.password?.message}
         hint="Al menos 8 caracteres."
       >
-        {(p) => (
-          <Input
-            type="password"
-            autoComplete="new-password"
-            {...p}
-            {...form.register('password')}
-          />
-        )}
+        {(p) => <PasswordInput autoComplete="new-password" {...p} {...form.register('password')} />}
       </Field>
       <Field label="Repetí la contraseña" error={errors.confirm?.message}>
-        {(p) => (
-          <Input type="password" autoComplete="new-password" {...p} {...form.register('confirm')} />
-        )}
+        {(p) => <PasswordInput autoComplete="new-password" {...p} {...form.register('confirm')} />}
       </Field>
       <Button type="submit" size="lg" loading={isSubmitting}>
         {isSubmitting ? 'Guardando…' : 'Guardar la contraseña nueva'}

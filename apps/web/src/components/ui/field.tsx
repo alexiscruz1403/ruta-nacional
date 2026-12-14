@@ -1,5 +1,7 @@
-import { CircleAlert } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useId } from 'react';
+'use client';
+
+import { CircleAlert, Eye, EyeOff } from 'lucide-react';
+import { type ComponentProps, type ReactNode, useId, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 const control =
@@ -47,6 +49,34 @@ export function Field({ label, error, hint, className, children }: FieldProps) {
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cn(control, className)} {...props} />;
+}
+
+/** Password input with a button to show or hide what was typed. */
+export function PasswordInput({ className, ...props }: Omit<ComponentProps<'input'>, 'type'>) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        type={visible ? 'text' : 'password'}
+        className={cn(control, 'pr-11', className)}
+        {...props}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+        aria-pressed={visible}
+        disabled={props.disabled}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-ink-3 transition-colors duration-[var(--dur-1)] hover:text-ink disabled:cursor-not-allowed"
+      >
+        {visible ? (
+          <EyeOff aria-hidden className="size-[18px]" />
+        ) : (
+          <Eye aria-hidden className="size-[18px]" />
+        )}
+      </button>
+    </div>
+  );
 }
 
 export function Select({ className, ...props }: ComponentProps<'select'>) {

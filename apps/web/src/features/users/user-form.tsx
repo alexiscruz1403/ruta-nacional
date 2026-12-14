@@ -16,7 +16,7 @@ import { toast } from 'sonner';
 import { type z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Field, Input, Select } from '@/components/ui/field';
+import { Field, Input, PasswordInput, Select } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { SidePanel } from '@/components/ui/side-panel';
 import { useAuth } from '@/features/auth/auth-provider';
@@ -202,12 +202,7 @@ export function UserForm({ open, onOpenChange, user }: Props) {
           }
         >
           {(p) => (
-            <Input
-              type="password"
-              autoComplete="new-password"
-              {...p}
-              {...form.register('password')}
-            />
+            <PasswordInput autoComplete="new-password" {...p} {...form.register('password')} />
           )}
         </Field>
       </form>

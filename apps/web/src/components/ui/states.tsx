@@ -70,10 +70,20 @@ export function TableSkeleton({ rows = 6, columns = 4 }: { rows?: number; column
     <div aria-busy="true" aria-label="Cargando" className="p-4">
       {visible
         ? Array.from({ length: rows }, (_, r) => (
-            <div key={r} className="flex gap-4 border-b border-rule py-3 last:border-0">
-              {Array.from({ length: columns }, (_, c) => (
-                <div key={c} className="skeleton h-4 flex-1" />
-              ))}
+            <div key={r} className="border-b border-rule py-3 last:border-0">
+              {/* Mobile: card shaped blocks, like the cards DataTable renders there. */}
+              <div className="flex items-start justify-between gap-4 md:hidden">
+                <div className="flex flex-1 flex-col gap-2">
+                  <div className="skeleton h-4 w-3/5" />
+                  <div className="skeleton h-3 w-2/5" />
+                </div>
+                <div className="skeleton h-5 w-16" />
+              </div>
+              <div className="hidden gap-4 md:flex">
+                {Array.from({ length: columns }, (_, c) => (
+                  <div key={c} className="skeleton h-4 flex-1" />
+                ))}
+              </div>
             </div>
           ))
         : null}
