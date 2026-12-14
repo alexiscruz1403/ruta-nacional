@@ -7,7 +7,13 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActiveTag } from '@/components/admin/active-tag';
 import { ListToolbar } from '@/components/admin/list-toolbar';
 import { Button } from '@/components/ui/button';
-import { DataTable, Paginator, type TableColumn, columnHelper } from '@/components/ui/data-table';
+import {
+  DataCard,
+  DataTable,
+  Paginator,
+  type TableColumn,
+  columnHelper,
+} from '@/components/ui/data-table';
 import { Select } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
@@ -124,6 +130,14 @@ export function TerminalsPage() {
               data={query.data.data}
               getRowId={(t) => t.id}
               onRowClick={open}
+              renderCard={(t) => (
+                <DataCard
+                  title={t.name}
+                  subtitle={`${t.city}, ${t.province}`}
+                  status={<ActiveTag active={t.active} />}
+                  meta={t.branchName ?? undefined}
+                />
+              )}
             />
             <Paginator
               page={page}

@@ -7,7 +7,13 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActiveTag } from '@/components/admin/active-tag';
 import { ListToolbar } from '@/components/admin/list-toolbar';
 import { Button } from '@/components/ui/button';
-import { DataTable, Paginator, type TableColumn, columnHelper } from '@/components/ui/data-table';
+import {
+  DataCard,
+  DataTable,
+  Paginator,
+  type TableColumn,
+  columnHelper,
+} from '@/components/ui/data-table';
 import { Select } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
@@ -112,6 +118,14 @@ export function BranchesPage() {
               data={query.data.data}
               getRowId={(b) => b.id}
               onRowClick={open}
+              renderCard={(b) => (
+                <DataCard
+                  title={b.name}
+                  subtitle={b.address}
+                  status={<ActiveTag active={b.active} />}
+                  meta={b.city}
+                />
+              )}
             />
             <Paginator
               page={page}
