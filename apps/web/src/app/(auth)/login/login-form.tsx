@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/field';
+import { Field, Input, PasswordInput } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { useAuth } from '@/features/auth/auth-provider';
 import { homeFor, safeNext } from '@/features/auth/redirect';
@@ -51,12 +51,7 @@ export function LoginForm() {
       </Field>
       <Field label="Contraseña" error={errors.password?.message}>
         {(p) => (
-          <Input
-            type="password"
-            autoComplete="current-password"
-            {...p}
-            {...form.register('password')}
-          />
+          <PasswordInput autoComplete="current-password" {...p} {...form.register('password')} />
         )}
       </Field>
       <div className="-mt-2 text-right text-[13px]">

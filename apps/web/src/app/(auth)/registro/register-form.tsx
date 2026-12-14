@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/field';
+import { Field, Input, PasswordInput } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { useAuth } from '@/features/auth/auth-provider';
 import { applyApiErrors } from '@/lib/form';
@@ -58,14 +58,7 @@ export function RegisterForm() {
         {(p) => <Input type="email" autoComplete="email" {...p} {...form.register('email')} />}
       </Field>
       <Field label="Contraseña" error={errors.password?.message} hint="Al menos 8 caracteres.">
-        {(p) => (
-          <Input
-            type="password"
-            autoComplete="new-password"
-            {...p}
-            {...form.register('password')}
-          />
-        )}
+        {(p) => <PasswordInput autoComplete="new-password" {...p} {...form.register('password')} />}
       </Field>
       <Button type="submit" size="lg" loading={isSubmitting}>
         {isSubmitting ? 'Creando la cuenta…' : 'Crear mi cuenta'}
