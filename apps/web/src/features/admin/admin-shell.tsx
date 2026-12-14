@@ -41,14 +41,23 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
                       onClick={onNavigate}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'relative flex h-10 items-center gap-3 rounded-md px-3 text-[15px] transition-colors duration-[var(--dur-1)]',
+                        'flex h-10 items-center rounded-md px-3 text-[15px] transition-colors duration-[var(--dur-1)]',
                         active
-                          ? 'bg-on-shell/12 font-semibold after:absolute after:bottom-1 after:left-3 after:h-0.5 after:w-6 after:bg-signal'
+                          ? 'bg-on-shell/12 font-semibold'
                           : 'text-on-shell-2 hover:bg-on-shell/8 hover:text-on-shell',
                       )}
                     >
-                      <item.icon aria-hidden className="size-[18px]" />
-                      {item.label}
+                      {/* The active underline spans from the icon to the end of the label. */}
+                      <span
+                        className={cn(
+                          'relative flex h-full items-center gap-3',
+                          active &&
+                            'after:absolute after:inset-x-0 after:bottom-1 after:h-0.5 after:bg-signal',
+                        )}
+                      >
+                        <item.icon aria-hidden className="size-[18px]" />
+                        {item.label}
+                      </span>
                     </Link>
                   </li>
                 );
