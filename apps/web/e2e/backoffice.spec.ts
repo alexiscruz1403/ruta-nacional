@@ -6,7 +6,7 @@ const PASSWORD = 'demo1234';
 async function login(page: Page, email: string, next = '/admin') {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Contraseña').fill(PASSWORD);
+  await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Ingresar' }).click();
 }
 
@@ -16,7 +16,7 @@ test('signed out visitors of /admin are sent to the login and come back after it
   await page.goto('/admin/sucursales');
   await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fsucursales/);
   await page.getByLabel('Email').fill('admin@demo.com');
-  await page.getByLabel('Contraseña').fill(PASSWORD);
+  await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Ingresar' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sucursales' })).toBeVisible();
   await expect(page.getByRole('row', { name: /Casa central Retiro/ })).toBeVisible();
@@ -25,7 +25,7 @@ test('signed out visitors of /admin are sent to the login and come back after it
 test('wrong credentials show a generic message', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill('admin@demo.com');
-  await page.getByLabel('Contraseña').fill('incorrecta');
+  await page.getByLabel('Contraseña', { exact: true }).fill('incorrecta');
   await page.getByRole('button', { name: 'Ingresar' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'No pudimos ingresar' })).toContainText(
     'El email o la contraseña no son correctos',
@@ -67,4 +67,28 @@ test('the admin creates a branch from the side panel', async ({ page }) => {
   await panel.getByRole('button', { name: 'Crear sucursal' }).click();
   await expect(panel).toBeHidden();
   await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
+});
+
+test('the password field can be shown and hidden', async ({ page }) => {
+  await page.goto('/login');
+  const password = page.getByLabel('Contraseña', { exact: true });
+  await password.fill(PASSWORD);
+  await expect(password).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Mostrar contraseña' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Ocultar contraseña' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
+});
+
+test.describe('on mobile', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('lists show cards instead of a table and a card opens the detail', async ({ page }) => {
+    await login(page, 'admin@demo.com', '/admin/sucursales');
+    const list = page.getByRole('list', { name: 'Sucursales' });
+    await expect(list).toBeVisible();
+    await expect(page.getByRole('table')).toBeHidden();
+    await list.getByRole('button', { name: /Casa central Retiro/ }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
 });
