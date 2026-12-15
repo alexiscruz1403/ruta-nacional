@@ -120,11 +120,12 @@ function refineSchedule<T extends ScheduleFields>(value: T, ctx: z.RefinementCtx
         path: ['lastDeparture'],
         message: 'Ingresá la última salida.',
       });
-    } else if (timeToMinutes(value.lastDeparture) <= timeToMinutes(value.firstDeparture)) {
+    } else if (value.lastDeparture === value.firstDeparture) {
+      // An earlier last departure is fine: the service runs past midnight.
       ctx.addIssue({
         code: 'custom',
         path: ['lastDeparture'],
-        message: 'La última salida tiene que ser después de la primera.',
+        message: 'La última salida tiene que ser distinta de la primera.',
       });
     }
     if (value.frequencyMinutes === null) {
@@ -206,15 +207,31 @@ export interface ScheduleTimes {
   validTo: string;
 }
 
-/** Departure times of one service day: one for a fixed schedule, every N minutes otherwise. */
-export function departureTimes(
-  s: Pick<ScheduleTimes, 'firstDeparture' | 'lastDeparture' | 'frequencyMinutes'>,
-): string[] {
-  if (!s.lastDeparture || !s.frequencyMinutes) return [s.firstDeparture];
-  const last = timeToMinutes(s.lastDeparture);
-  const times: string[] = [];
+type DepartureFields = Pick<ScheduleTimes, 'firstDeparture' | 'lastDeparture' | 'frequencyMinutes'>;
+
+/** A frequency schedule whose last departure is earlier than the first runs past midnight. */
+export function crossesMidnight(
+  s: Pick<ScheduleTimes, 'firstDeparture' | 'lastDeparture'>,
+): boolean {
+  return Boolean(s.lastDeparture) && s.lastDeparture! < s.firstDeparture;
+}
+
+export interface ServiceDeparture {
+  time: string;
+  /** The departure falls on the day after the one the service starts. */
+  nextDay: boolean;
+}
+
+/**
+ * Departures of one service day: one for a fixed schedule, every N minutes otherwise. A service
+ * that crosses midnight keeps going until the last departure of the next day.
+ */
+export function departureTimes(s: DepartureFields): ServiceDeparture[] {
+  if (!s.lastDeparture || !s.frequencyMinutes) return [{ time: s.firstDeparture, nextDay: false }];
+  const last = timeToMinutes(s.lastDeparture) + (crossesMidnight(s) ? 1440 : 0);
+  const times: ServiceDeparture[] = [];
   for (let m = timeToMinutes(s.firstDeparture); m <= last; m += s.frequencyMinutes) {
-    times.push(minutesToTime(m));
+    times.push({ time: minutesToTime(m), nextDay: m >= 1440 });
   }
   return times;
 }
@@ -226,18 +243,23 @@ export interface PlannedDeparture {
 }
 
 /**
- * Concrete departures of a schedule between two days, both inclusive (SPEC RF12). Days outside
- * the validity or not in the mask are skipped. Times are wall clock in Argentina.
+ * Concrete departures of a schedule that leave between two days, both inclusive (SPEC RF12).
+ * The mask and the validity apply to the day the service starts; each trip belongs to the
+ * calendar day it leaves, so the early hours of a service that crosses midnight come from the
+ * day before. Times are wall clock in Argentina.
  */
 export function expandSchedule(s: ScheduleTimes, from: string, to: string): PlannedDeparture[] {
-  const start = from > s.validFrom ? from : s.validFrom;
+  const firstStart = crossesMidnight(s) ? addDays(from, -1) : from;
+  const start = firstStart > s.validFrom ? firstStart : s.validFrom;
   const end = to < s.validTo ? to : s.validTo;
   const times = departureTimes(s);
   const result: PlannedDeparture[] = [];
   for (let day = start; day <= end; day = addDays(day, 1)) {
     if (!hasDay(s.daysOfWeek, weekdayOf(day))) continue;
-    for (const time of times) {
-      result.push({ serviceDate: day, time, departureAt: zonedToUtc(day, time) });
+    for (const { time, nextDay } of times) {
+      const serviceDate = nextDay ? addDays(day, 1) : day;
+      if (serviceDate < from || serviceDate > to) continue;
+      result.push({ serviceDate, time, departureAt: zonedToUtc(serviceDate, time) });
     }
   }
   return result;

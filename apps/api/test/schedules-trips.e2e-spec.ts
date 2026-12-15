@@ -252,6 +252,38 @@ describe('Schedules and trips (e2e)', () => {
       ]);
     });
 
+    it('a frequency past midnight leaves the early hours on the next calendar day', async () => {
+      // Only the weekday of DAY: its service runs 22:00 to 01:00 and ends the day after.
+      const id = await createSchedule(
+        frequency({
+          firstDeparture: '22:00',
+          lastDeparture: '01:00',
+          daysOfWeek: 1 << weekdayOf(DAY),
+        }),
+      );
+      const res = await generate([id], DAY, addDays(DAY, 1)).expect(200);
+      expect(res.body.created).toBe(4);
+      const created = await trips();
+      expect(
+        created.map(
+          (t) => `${t.serviceDate.toISOString().slice(0, 10)} ${t.departureAt.toISOString()}`,
+        ),
+      ).toEqual(
+        [
+          [DAY, '22:00'],
+          [DAY, '23:00'],
+          [addDays(DAY, 1), '00:00'],
+          [addDays(DAY, 1), '01:00'],
+        ].map(([day, time]) => `${day} ${zonedToUtc(day!, time!).toISOString()}`),
+      );
+
+      await ctx.http
+        .post(`${API}/schedules`)
+        .set(as.OPERATOR.auth)
+        .send(frequency({ firstDeparture: '22:00', lastDeparture: '22:00' }))
+        .expect(400);
+    });
+
     it('takes the defaults only where they are free', async () => {
       const id = await createSchedule(
         frequency({ defaultVehicleId: vehicleId, defaultDriverId: driverId }),

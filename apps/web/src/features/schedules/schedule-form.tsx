@@ -110,7 +110,7 @@ export function ScheduleForm({ open, onOpenChange, schedule }: Props) {
 
   // Live count of departures per day for a frequency schedule.
   const perDay =
-    kind === 'FREQUENCY' && first && last && Number(every) >= 5 && last > first
+    kind === 'FREQUENCY' && first && last && Number(every) >= 5 && last !== first
       ? departureTimes({
           firstDeparture: first,
           lastDeparture: String(last),
@@ -233,7 +233,10 @@ export function ScheduleForm({ open, onOpenChange, schedule }: Props) {
               </Field>
             </div>
             {perDay ? (
-              <p className="text-[13px] text-ink-3">{plural(perDay, 'salida')} por día.</p>
+              <p className="text-[13px] text-ink-3">
+                {plural(perDay, 'salida')} por día.
+                {String(last) < first ? ' La última salida es del día siguiente.' : ''}
+              </p>
             ) : null}
           </div>
         )}
