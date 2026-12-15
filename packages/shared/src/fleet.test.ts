@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, licenseStatus } from './drivers';
+import { licenseStatus } from './drivers';
+import { daysBetween } from './time';
 import { lineCodeSchema } from './lines';
 import { numberSeats, seatLayoutInputSchema, validateLayoutCells } from './seat-layouts';
 import { normalizePlate, plateSchema } from './vehicles';
