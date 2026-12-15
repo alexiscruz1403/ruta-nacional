@@ -1,7 +1,19 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { hash } from 'argon2';
-import { PrismaClient, type UserRole } from '../src/generated/prisma/client';
+import {
+  type SeatCell,
+  type SeatType,
+  dateInBuenosAires,
+  numberSeats,
+  reverseRouteStops,
+} from '@boleteria/shared';
+import {
+  PrismaClient,
+  type Prisma,
+  type UserRole,
+  type VehicleStatus,
+} from '../src/generated/prisma/client';
 
 /**
  * Demo data (SPEC §10). Idempotent: running it twice leaves the same result.
@@ -92,6 +104,385 @@ const USERS: { email: string; fullName: string; role: UserRole; branch?: string 
   { email: 'cliente@demo.com', fullName: 'Sofía Benítez', role: 'CUSTOMER' },
 ];
 
+// ─── Stage 2: fleet and network ───────────────────────────────────────────────
+
+/** Rows of `cols` columns with the aisle in the middle one. */
+function seatRows(deck: number, fromRow: number, toRow: number, type: (row: number) => SeatType) {
+  const cells: SeatCell[] = [];
+  for (let row = fromRow; row <= toRow; row++) {
+    for (const col of [1, 2, 4, 5]) cells.push({ deck, row, col, seatType: type(row) });
+  }
+  return cells;
+}
+
+const LAYOUTS = [
+  {
+    name: 'Semicama 44',
+    decks: 1,
+    rows: 11,
+    cols: 5,
+    seats: seatRows(1, 1, 11, () => 'SEMI_CAMA'),
+  },
+  {
+    // Lower deck: 12 cama seats behind the driver. Upper deck: 4 ejecutivo up front + 44 semicama.
+    name: 'Doble piso 60',
+    decks: 2,
+    rows: 12,
+    cols: 5,
+    seats: [
+      ...seatRows(1, 1, 3, () => 'CAMA'),
+      ...seatRows(2, 1, 12, (row) => (row === 1 ? 'EJECUTIVO' : 'SEMI_CAMA')),
+    ],
+  },
+] as const;
+
+const VEHICLES: {
+  plate: string;
+  internalNumber: string;
+  brand: string;
+  model: string;
+  year: number;
+  layout: (typeof LAYOUTS)[number]['name'];
+  status?: VehicleStatus;
+}[] = [
+  {
+    plate: 'AE123BC',
+    internalNumber: '101',
+    brand: 'Mercedes-Benz',
+    model: 'O500 RSD',
+    year: 2021,
+    layout: 'Semicama 44',
+  },
+  {
+    plate: 'AE456DF',
+    internalNumber: '102',
+    brand: 'Mercedes-Benz',
+    model: 'O500 RSD',
+    year: 2021,
+    layout: 'Semicama 44',
+  },
+  {
+    plate: 'AF789GH',
+    internalNumber: '103',
+    brand: 'Scania',
+    model: 'K410 IB',
+    year: 2022,
+    layout: 'Semicama 44',
+  },
+  {
+    plate: 'AF321JK',
+    internalNumber: '104',
+    brand: 'Volvo',
+    model: 'B450R',
+    year: 2023,
+    layout: 'Semicama 44',
+    status: 'MAINTENANCE',
+  },
+  {
+    plate: 'AG654LM',
+    internalNumber: '201',
+    brand: 'Marcopolo',
+    model: 'Paradiso G8 1800 DD',
+    year: 2023,
+    layout: 'Doble piso 60',
+  },
+  {
+    plate: 'AG987NP',
+    internalNumber: '202',
+    brand: 'Marcopolo',
+    model: 'Paradiso G8 1800 DD',
+    year: 2024,
+    layout: 'Doble piso 60',
+  },
+  {
+    plate: 'AH147QR',
+    internalNumber: '203',
+    brand: 'Scania',
+    model: 'K440 DD',
+    year: 2024,
+    layout: 'Doble piso 60',
+  },
+  {
+    plate: 'AH258ST',
+    internalNumber: '204',
+    brand: 'Volvo',
+    model: 'B450R DD',
+    year: 2025,
+    layout: 'Doble piso 60',
+  },
+];
+
+/** License expiry relative to today, so the demo always shows one expiring and one expired. */
+const DRIVERS = [
+  { email: 'conductor@demo.com', fullName: 'Ramón Acosta', license: 'B-20481733', days: 540 },
+  { email: 'hector.medina@demo.com', fullName: 'Héctor Medina', license: 'B-18220415', days: 820 },
+  { email: 'silvina.paz@demo.com', fullName: 'Silvina Paz', license: 'B-25117890', days: 380 },
+  { email: 'diego.luna@demo.com', fullName: 'Diego Luna', license: 'B-22904561', days: 35 },
+  { email: 'carla.ortiz@demo.com', fullName: 'Carla Ortiz', license: 'B-27330218', days: -12 },
+] as const;
+
+const STOPS = [
+  {
+    name: 'Zárate',
+    city: 'Zárate',
+    province: 'Buenos Aires',
+    address: 'Av. Lavalle 1200',
+    lat: -34.0981,
+    lng: -59.0286,
+  },
+  {
+    name: 'San Nicolás',
+    city: 'San Nicolás de los Arroyos',
+    province: 'Buenos Aires',
+    address: 'Av. Savio 1500',
+    lat: -33.3342,
+    lng: -60.2108,
+  },
+  {
+    name: 'San Lorenzo',
+    city: 'San Lorenzo',
+    province: 'Santa Fe',
+    address: 'Av. San Martín 1800',
+    lat: -32.7452,
+    lng: -60.7376,
+  },
+  {
+    name: 'Villa María',
+    city: 'Villa María',
+    province: 'Córdoba',
+    address: 'Bv. España 450',
+    lat: -32.4075,
+    lng: -63.2402,
+  },
+  {
+    name: 'Chascomús',
+    city: 'Chascomús',
+    province: 'Buenos Aires',
+    address: 'Av. Lastra 300',
+    lat: -35.5774,
+    lng: -58.0089,
+  },
+  {
+    name: 'Dolores',
+    city: 'Dolores',
+    province: 'Buenos Aires',
+    address: 'Belgrano 450',
+    lat: -36.3132,
+    lng: -57.6792,
+  },
+  {
+    name: 'Maipú',
+    city: 'Maipú',
+    province: 'Buenos Aires',
+    address: 'Ruta 2 km 270',
+    lat: -36.8644,
+    lng: -57.8828,
+  },
+  {
+    name: 'Venado Tuerto',
+    city: 'Venado Tuerto',
+    province: 'Santa Fe',
+    address: 'Av. Santa Fe 1800',
+    lat: -33.7456,
+    lng: -61.9688,
+  },
+  {
+    name: 'Río Cuarto',
+    city: 'Río Cuarto',
+    province: 'Córdoba',
+    address: 'Sobremonte 1600',
+    lat: -33.1232,
+    lng: -64.3493,
+  },
+  {
+    name: 'San Luis',
+    city: 'San Luis',
+    province: 'San Luis',
+    address: 'España 900',
+    lat: -33.3017,
+    lng: -66.3378,
+  },
+];
+
+/** Outbound stops: [stop name, minutes from the origin, dwell, cumulative fare]. */
+type Leg = [string, number, number, number];
+
+const LINES: { code: string; name: string; outbound: string; return: string; legs: Leg[] }[] = [
+  {
+    code: 'L1',
+    name: 'Buenos Aires a Córdoba',
+    outbound: 'Retiro a Córdoba',
+    return: 'Córdoba a Retiro',
+    legs: [
+      ['Terminal de Retiro', 0, 0, 0],
+      ['Zárate', 80, 5, 7800],
+      ['San Nicolás', 165, 5, 13200],
+      ['Terminal Mariano Moreno', 250, 15, 18500],
+      ['Villa María', 465, 10, 33000],
+      ['Terminal de Córdoba', 615, 0, 42000],
+    ],
+  },
+  {
+    code: 'L2',
+    name: 'Buenos Aires a Mar del Plata',
+    outbound: 'Retiro a Mar del Plata',
+    return: 'Mar del Plata a Retiro',
+    legs: [
+      ['Terminal de Retiro', 0, 0, 0],
+      ['Chascomús', 120, 5, 9800],
+      ['Dolores', 200, 10, 15500],
+      ['Maipú', 255, 5, 19800],
+      ['Terminal de Mar del Plata', 330, 0, 26500],
+    ],
+  },
+  {
+    code: 'L3',
+    name: 'Rosario a Mendoza',
+    outbound: 'Rosario a Mendoza',
+    return: 'Mendoza a Rosario',
+    legs: [
+      ['Terminal Mariano Moreno', 0, 0, 0],
+      ['Venado Tuerto', 150, 5, 11000],
+      ['Río Cuarto', 330, 20, 24000],
+      ['San Luis', 560, 15, 39000],
+      ['Terminal del Sol', 800, 0, 56000],
+    ],
+  },
+  {
+    code: 'L4',
+    name: 'Buenos Aires a Santa Fe',
+    outbound: 'Retiro a Santa Fe',
+    return: 'Santa Fe a Retiro',
+    legs: [
+      ['Terminal de Retiro', 0, 0, 0],
+      ['Zárate', 80, 5, 7500],
+      ['San Nicolás', 170, 5, 13000],
+      ['Terminal Mariano Moreno', 260, 15, 19500],
+      ['San Lorenzo', 320, 5, 23000],
+      ['Terminal de Santa Fe', 430, 0, 29500],
+    ],
+  },
+];
+
+function addDays(day: string, days: number): Date {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000);
+}
+
+async function seedFleetAndNetwork(
+  prisma: PrismaClient,
+  passwordHash: string,
+  terminalIds: Map<string, string>,
+): Promise<string> {
+  const layoutIds = new Map<string, { id: string; capacity: number }>();
+  for (const { seats, ...layout } of LAYOUTS) {
+    const numbered = numberSeats(seats);
+    const existing = await prisma.seatLayout.findFirst({ where: { name: layout.name } });
+    const row = await prisma.$transaction(async (tx) => {
+      if (existing) await tx.layoutSeat.deleteMany({ where: { layoutId: existing.id } });
+      const data = { ...layout, seats: { create: numbered } };
+      return existing
+        ? tx.seatLayout.update({ where: { id: existing.id }, data })
+        : tx.seatLayout.create({ data });
+    });
+    layoutIds.set(layout.name, { id: row.id, capacity: numbered.length });
+  }
+
+  for (const { layout, ...v } of VEHICLES) {
+    const l = layoutIds.get(layout)!;
+    const data = { ...v, status: v.status ?? 'ACTIVE', layoutId: l.id, capacity: l.capacity };
+    await prisma.vehicle.upsert({ where: { plate: v.plate }, create: data, update: data });
+  }
+
+  const today = dateInBuenosAires();
+  for (const d of DRIVERS) {
+    const user = await prisma.user.upsert({
+      where: { email: d.email },
+      create: {
+        email: d.email,
+        fullName: d.fullName,
+        role: 'DRIVER',
+        passwordHash,
+        emailVerifiedAt: new Date(),
+      },
+      update: { fullName: d.fullName, role: 'DRIVER', active: true },
+    });
+    const profile = {
+      licenseNumber: d.license,
+      licenseCategory: 'D2',
+      licenseExpiresAt: addDays(today, d.days),
+    };
+    await prisma.driverProfile.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, ...profile },
+      update: profile,
+    });
+  }
+
+  const stopIds = new Map<string, string>();
+  const stopData: Prisma.StopUncheckedCreateInput[] = [
+    // Every terminal is also a stop, with the terminal's place.
+    ...TERMINALS.map(({ branch: _branch, ...t }) => ({
+      ...t,
+      terminalId: terminalIds.get(t.name) ?? null,
+    })),
+    ...STOPS,
+  ];
+  for (const data of stopData) {
+    const existing = await prisma.stop.findFirst({ where: { name: data.name } });
+    const row = existing
+      ? await prisma.stop.update({ where: { id: existing.id }, data: { ...data, active: true } })
+      : await prisma.stop.create({ data });
+    stopIds.set(data.name, row.id);
+  }
+
+  for (const line of LINES) {
+    const l = await prisma.line.upsert({
+      where: { code: line.code },
+      create: { code: line.code, name: line.name },
+      update: { name: line.name, active: true },
+    });
+    const outbound = line.legs.map(([name, minutes, dwell, fare]) => ({
+      stopId: stopIds.get(name)!,
+      minutesFromStart: minutes,
+      dwellMinutes: dwell,
+      fareFromStart: fare,
+      boardingAllowed: true,
+      alightingAllowed: true,
+    }));
+    const directions = [
+      { direction: 'OUTBOUND' as const, name: line.outbound, stops: outbound },
+      { direction: 'RETURN' as const, name: line.return, stops: reverseRouteStops(outbound) },
+    ];
+    for (const r of directions) {
+      const route = await prisma.route.upsert({
+        where: { lineId_direction: { lineId: l.id, direction: r.direction } },
+        create: { lineId: l.id, direction: r.direction, name: r.name },
+        update: { name: r.name, active: true },
+      });
+      // Same strategy as PUT /routes/:id/stops: rows matched by stop, order checked at commit.
+      await prisma.$transaction(async (tx) => {
+        await tx.routeStop.deleteMany({
+          where: { routeId: route.id, stopId: { notIn: r.stops.map((s) => s.stopId) } },
+        });
+        for (const [i, s] of r.stops.entries()) {
+          const data = {
+            ...s,
+            stopOrder: i + 1,
+            fareFromStart: Number(s.fareFromStart).toFixed(2),
+          };
+          await tx.routeStop.upsert({
+            where: { routeId_stopId: { routeId: route.id, stopId: s.stopId } },
+            create: { routeId: route.id, ...data },
+            update: data,
+          });
+        }
+      });
+    }
+  }
+
+  return `${LAYOUTS.length} seat layouts, ${VEHICLES.length} vehicles, ${DRIVERS.length} drivers, ${stopData.length} stops, ${LINES.length} lines with outbound and return`;
+}
+
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('Set DATABASE_URL to run the seed.');
@@ -122,6 +513,7 @@ async function main(): Promise<void> {
       branchIds.set(b.name, row.id);
     }
 
+    const terminalIds = new Map<string, string>();
     for (const { branch, ...t } of TERMINALS) {
       const data = {
         ...t,
@@ -129,8 +521,10 @@ async function main(): Promise<void> {
         active: true,
       };
       const existing = await prisma.terminal.findFirst({ where: { name: t.name } });
-      if (existing) await prisma.terminal.update({ where: { id: existing.id }, data });
-      else await prisma.terminal.create({ data });
+      const row = existing
+        ? await prisma.terminal.update({ where: { id: existing.id }, data })
+        : await prisma.terminal.create({ data });
+      terminalIds.set(t.name, row.id);
     }
 
     const passwordHash = await hash(DEMO_PASSWORD);
@@ -151,8 +545,10 @@ async function main(): Promise<void> {
       });
     }
 
+    const stage2 = await seedFleetAndNetwork(prisma, passwordHash, terminalIds);
+
     console.log(
-      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users.`,
+      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}.`,
     );
   } finally {
     await prisma.$disconnect();
