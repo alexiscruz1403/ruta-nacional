@@ -10,7 +10,7 @@ describe('numberSeats', () => {
       { deck: 2, row: 1, col: 1, seatType: 'CAMA' },
       { deck: 1, row: 2, col: 1, seatType: 'SEMI_CAMA' },
       { deck: 1, row: 1, col: 4, seatType: 'SEMI_CAMA' },
-      { deck: 1, row: 1, col: 1, seatType: 'EJECUTIVO' },
+      { deck: 1, row: 1, col: 1, seatType: 'ESPECIAL' },
     ] as const);
     expect(numbered.map((s) => [s.deck, s.row, s.col, s.seatNumber])).toEqual([
       [1, 1, 1, 1],
@@ -22,7 +22,7 @@ describe('numberSeats', () => {
 });
 
 describe('validateLayoutCells', () => {
-  const size = { decks: 1, rows: 2, cols: 2 };
+  const size = [{ rows: 2, cols: 2 }];
 
   it('accepts cells inside the grid', () => {
     expect(validateLayoutCells(size, [{ deck: 1, row: 2, col: 2, seatType: 'CAMA' }])).toEqual([]);
@@ -35,12 +35,24 @@ describe('validateLayoutCells', () => {
     expect(validateLayoutCells(size, [])[0]?.message).toMatch(/al menos un asiento/);
   });
 
+  it('checks each cell against the size of its own deck', () => {
+    const decks = [
+      { rows: 2, cols: 4 },
+      { rows: 2, cols: 5 },
+    ];
+    expect(validateLayoutCells(decks, [{ deck: 2, row: 1, col: 5, seatType: 'CAMA' }])).toEqual([]);
+    expect(
+      validateLayoutCells(decks, [{ deck: 1, row: 1, col: 5, seatType: 'CAMA' }])[0]?.message,
+    ).toMatch(/fuera/);
+    expect(
+      validateLayoutCells(decks, [{ deck: 3, row: 1, col: 1, seatType: 'CAMA' }])[0]?.message,
+    ).toMatch(/fuera/);
+  });
+
   it('runs inside the input schema', () => {
     const result = seatLayoutInputSchema.safeParse({
       name: 'Chico',
-      decks: 1,
-      rows: 1,
-      cols: 1,
+      decks: [{ rows: 1, cols: 1 }],
       seats: [{ deck: 1, row: 1, col: 2, seatType: 'CAMA' }],
     });
     expect(result.success).toBe(false);

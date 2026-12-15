@@ -5,11 +5,11 @@ import { type LoggedIn, type TestContext, createTestApp, loginAs, resetDatabase 
 const API = '/api/v1';
 
 /** `rows` x `cols` grid with an aisle in column 3, every seat semicama. */
-function grid(rows: number, cols = 5): SeatCell[] {
+function grid(rows: number, cols = 5, deck = 1): SeatCell[] {
   const cells: SeatCell[] = [];
   for (let row = 1; row <= rows; row++) {
     for (let col = 1; col <= cols; col++) {
-      if (col !== 3) cells.push({ deck: 1, row, col, seatType: 'SEMI_CAMA' });
+      if (col !== 3) cells.push({ deck, row, col, seatType: 'SEMI_CAMA' });
     }
   }
   return cells;
@@ -17,9 +17,7 @@ function grid(rows: number, cols = 5): SeatCell[] {
 
 const layoutBody = (rows: number) => ({
   name: `Semicama ${rows * 4}`,
-  decks: 1,
-  rows,
-  cols: 5,
+  decks: [{ rows, cols: 5 }],
   seats: grid(rows),
 });
 
@@ -100,9 +98,30 @@ describe('Fleet (e2e)', () => {
       const res = await ctx.http
         .post(`${API}/seat-layouts`)
         .set(as.ADMIN.auth)
-        .send({ ...layoutBody(2), rows: 1 })
+        .send({ ...layoutBody(2), decks: [{ rows: 1, cols: 5 }] })
         .expect(400);
       expect(res.body.details[0].path).toEqual(['seats', 4]);
+    });
+
+    it('keeps a different size for each deck', async () => {
+      const res = await ctx.http
+        .post(`${API}/seat-layouts`)
+        .set(as.OPERATOR.auth)
+        .send({
+          name: 'Doble piso mixto',
+          decks: [
+            { rows: 2, cols: 4 },
+            { rows: 3, cols: 5 },
+          ],
+          seats: [...grid(2, 4, 1), ...grid(3, 5, 2)],
+        })
+        .expect(201);
+      expect(res.body.decks).toEqual([
+        { rows: 2, cols: 4 },
+        { rows: 3, cols: 5 },
+      ]);
+      expect(res.body.capacity).toBe(6 + 12);
+      expect(res.body.seats.find((s: SeatCell) => s.deck === 2)).toMatchObject({ seatNumber: 7 });
     });
 
     it('updates the capacity of the vehicles that use the plan', async () => {

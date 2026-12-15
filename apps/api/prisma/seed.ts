@@ -118,20 +118,19 @@ function seatRows(deck: number, fromRow: number, toRow: number, type: (row: numb
 const LAYOUTS = [
   {
     name: 'Semicama 44',
-    decks: 1,
-    rows: 11,
-    cols: 5,
+    decks: [{ rows: 11, cols: 5 }],
     seats: seatRows(1, 1, 11, () => 'SEMI_CAMA'),
   },
   {
-    // Lower deck: 12 cama seats behind the driver. Upper deck: 4 ejecutivo up front + 44 semicama.
+    // Lower deck: 12 cama seats behind the driver. Upper deck: 4 especial up front + 44 semicama.
     name: 'Doble piso 60',
-    decks: 2,
-    rows: 12,
-    cols: 5,
+    decks: [
+      { rows: 3, cols: 5 },
+      { rows: 12, cols: 5 },
+    ],
     seats: [
       ...seatRows(1, 1, 3, () => 'CAMA'),
-      ...seatRows(2, 1, 12, (row) => (row === 1 ? 'EJECUTIVO' : 'SEMI_CAMA')),
+      ...seatRows(2, 1, 12, (row) => (row === 1 ? 'ESPECIAL' : 'SEMI_CAMA')),
     ],
   },
 ] as const;
@@ -374,12 +373,19 @@ async function seedFleetAndNetwork(
   terminalIds: Map<string, string>,
 ): Promise<string> {
   const layoutIds = new Map<string, { id: string; capacity: number }>();
-  for (const { seats, ...layout } of LAYOUTS) {
-    const numbered = numberSeats(seats);
+  for (const layout of LAYOUTS) {
+    const numbered = numberSeats(layout.seats);
     const existing = await prisma.seatLayout.findFirst({ where: { name: layout.name } });
     const row = await prisma.$transaction(async (tx) => {
-      if (existing) await tx.layoutSeat.deleteMany({ where: { layoutId: existing.id } });
-      const data = { ...layout, seats: { create: numbered } };
+      if (existing) {
+        await tx.layoutSeat.deleteMany({ where: { layoutId: existing.id } });
+        await tx.seatLayoutDeck.deleteMany({ where: { layoutId: existing.id } });
+      }
+      const data = {
+        name: layout.name,
+        decks: { create: layout.decks.map((d, i) => ({ deck: i + 1, ...d })) },
+        seats: { create: numbered },
+      };
       return existing
         ? tx.seatLayout.update({ where: { id: existing.id }, data })
         : tx.seatLayout.create({ data });

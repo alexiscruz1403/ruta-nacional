@@ -2,18 +2,24 @@ import { z } from 'zod';
 import { requiredText } from './common';
 import { paginationQuerySchema } from './pagination';
 
-export const SEAT_TYPES = ['SEMI_CAMA', 'CAMA', 'EJECUTIVO'] as const;
+export const SEAT_TYPES = ['SEMI_CAMA', 'CAMA', 'ESPECIAL'] as const;
 export const seatTypeSchema = z.enum(SEAT_TYPES, { error: 'Elegí el tipo de asiento.' });
 export type SeatType = z.infer<typeof seatTypeSchema>;
 
 export const SEAT_TYPE_LABELS: Record<SeatType, string> = {
   SEMI_CAMA: 'Semicama',
   CAMA: 'Cama',
-  EJECUTIVO: 'Ejecutivo',
+  ESPECIAL: 'Especial',
 };
 
 /** Grid limits (also enforced by a CHECK in the database). */
 export const LAYOUT_LIMITS = { decks: 2, rows: 30, cols: 8 } as const;
+
+/** Each deck has its own size: decks[0] is the lower deck. */
+export interface DeckSize {
+  rows: number;
+  cols: number;
+}
 
 /** A painted cell of the editor. Positions are 1-based. */
 export interface SeatCell {
@@ -39,15 +45,16 @@ export interface LayoutIssue {
   message: string;
 }
 
-/** Cells inside the grid and without two seats in the same place. */
+/** Cells inside the grid of their deck and without two seats in the same place. */
 export function validateLayoutCells(
-  size: { decks: number; rows: number; cols: number },
+  decks: readonly DeckSize[],
   cells: readonly SeatCell[],
 ): LayoutIssue[] {
   const issues: LayoutIssue[] = [];
   const seen = new Set<string>();
   cells.forEach((c, i) => {
-    if (c.deck > size.decks || c.row > size.rows || c.col > size.cols) {
+    const deck = decks[c.deck - 1];
+    if (!deck || c.row > deck.rows || c.col > deck.cols) {
       issues.push({ path: ['seats', i], message: 'El asiento queda fuera de la grilla.' });
     }
     const key = `${c.deck}-${c.row}-${c.col}`;
@@ -78,18 +85,24 @@ const size = (label: string, max: number) =>
     .min(1, `Indicá ${label}: como mínimo 1.`)
     .max(max, `Como máximo ${max}.`);
 
+export const deckSizeSchema = z.object({
+  rows: size('las filas', LAYOUT_LIMITS.rows),
+  cols: size('las columnas', LAYOUT_LIMITS.cols),
+});
+
 export const seatLayoutInputSchema = z
   .object({
     name: requiredText(100, 'El nombre'),
-    decks: size('los pisos', LAYOUT_LIMITS.decks),
-    rows: size('las filas', LAYOUT_LIMITS.rows),
-    cols: size('las columnas', LAYOUT_LIMITS.cols),
+    decks: z
+      .array(deckSizeSchema)
+      .min(1, 'Indicá al menos un piso.')
+      .max(LAYOUT_LIMITS.decks, `Como máximo ${LAYOUT_LIMITS.decks} pisos.`),
     seats: z
       .array(seatCellSchema)
       .max(LAYOUT_LIMITS.decks * LAYOUT_LIMITS.rows * LAYOUT_LIMITS.cols),
   })
   .superRefine((layout, ctx) => {
-    for (const issue of validateLayoutCells(layout, layout.seats)) {
+    for (const issue of validateLayoutCells(layout.decks, layout.seats)) {
       ctx.addIssue({ code: 'custom', path: issue.path, message: issue.message });
     }
   });
@@ -107,9 +120,8 @@ export interface LayoutSeat extends NumberedSeat {
 export interface SeatLayoutSummary {
   id: string;
   name: string;
-  decks: number;
-  rows: number;
-  cols: number;
+  /** decks[0] is the lower deck. */
+  decks: DeckSize[];
   capacity: number;
   vehicleCount: number;
   createdAt: string;
