@@ -207,7 +207,9 @@ export function GeneratorPage() {
           <Notice
             tone="ok"
             title={
-              done.created > 0 ? `Se crearon ${viajes(done.created)}` : 'No había viajes nuevos'
+              done.created > 0
+                ? `${done.created === 1 ? 'Se creó' : 'Se crearon'} ${viajes(done.created)}`
+                : 'No había viajes nuevos'
             }
             action={
               <Button variant="line" size="sm" asChild>
@@ -215,8 +217,12 @@ export function GeneratorPage() {
               </Button>
             }
           >
-            {done.existing > 0 ? `${viajes(done.existing)} ya existían y se saltearon. ` : ''}
-            {done.unassigned > 0 ? `${viajes(done.unassigned)} quedaron sin asignar. ` : ''}
+            {done.existing > 0
+              ? `${viajes(done.existing)} ${done.existing === 1 ? 'ya existía y se salteó' : 'ya existían y se saltearon'}. `
+              : ''}
+            {done.unassigned > 0
+              ? `${viajes(done.unassigned)} ${done.unassigned === 1 ? 'quedó' : 'quedaron'} sin asignar. `
+              : ''}
             Si lo corrés otra vez no se crea nada nuevo.
           </Notice>
         ) : ids.length === 0 ? (
@@ -229,9 +235,11 @@ export function GeneratorPage() {
           </Notice>
         ) : p && !invalid ? (
           <Notice tone="info" title={`Se van a crear ${viajes(p.created)}`}>
-            {p.existing > 0 ? `${viajes(p.existing)} ya existen y se saltean. ` : ''}
+            {p.existing > 0
+              ? `${viajes(p.existing)} ${p.existing === 1 ? 'ya existe y se saltea' : 'ya existen y se saltean'}. `
+              : ''}
             {p.unassigned > 0
-              ? `${viajes(p.unassigned)} van a quedar sin vehículo o conductor: asignalos desde Viajes.`
+              ? `${viajes(p.unassigned)} ${p.unassigned === 1 ? 'va a quedar' : 'van a quedar'} sin vehículo o conductor: ${p.unassigned === 1 ? 'asignalo' : 'asignalos'} desde Viajes.`
               : ''}
           </Notice>
         ) : null}

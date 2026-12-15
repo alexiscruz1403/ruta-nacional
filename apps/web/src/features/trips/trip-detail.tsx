@@ -95,7 +95,9 @@ export function TripDetailPage({ id }: { id: string }) {
           </Notice>
         ) : missing.length > 0 && editable ? (
           <Notice tone="warn" title={`Falta asignar ${missing.join(' y ')}`}>
-            Sin vehículo no se pueden vender pasajes de este viaje.
+            {trip.vehicle
+              ? 'Asigná un conductor antes de la salida.'
+              : 'Sin vehículo no se pueden vender pasajes de este viaje.'}
           </Notice>
         ) : null}
 
