@@ -1,9 +1,14 @@
 import { type Role } from '@boleteria/shared';
 import {
+  Armchair,
   Building,
   Building2,
+  Bus,
+  IdCard,
   LayoutDashboard,
   type LucideIcon,
+  MapPin,
+  Route,
   Settings,
   Users,
 } from 'lucide-react';
@@ -23,9 +28,12 @@ export interface NavGroup {
 }
 
 /**
- * Back office rail (docs/DESIGN.md §6.2). Items are added stage by stage; the groups
- * Operación, Red, Flota and Análisis fill up from stage 2 on.
+ * Back office rail (docs/DESIGN.md §6.2). Items are added stage by stage: Operación and
+ * Análisis fill up from stage 3 on.
  */
+/** Network and fleet are managed by admins and operations (SPEC §4). */
+const NETWORK: readonly Role[] = ['ADMIN', 'OPERATOR'];
+
 export const NAV: NavGroup[] = [
   {
     label: 'Operación',
@@ -37,6 +45,21 @@ export const NAV: NavGroup[] = [
         roles: ['ADMIN', 'OPERATOR', 'SELLER'],
         exact: true,
       },
+    ],
+  },
+  {
+    label: 'Red',
+    items: [
+      { href: '/admin/lineas', label: 'Líneas', icon: Route, roles: NETWORK },
+      { href: '/admin/paradas', label: 'Paradas', icon: MapPin, roles: NETWORK },
+    ],
+  },
+  {
+    label: 'Flota',
+    items: [
+      { href: '/admin/vehiculos', label: 'Vehículos', icon: Bus, roles: NETWORK },
+      { href: '/admin/planos', label: 'Planos', icon: Armchair, roles: NETWORK },
+      { href: '/admin/conductores', label: 'Conductores', icon: IdCard, roles: NETWORK },
     ],
   },
   {

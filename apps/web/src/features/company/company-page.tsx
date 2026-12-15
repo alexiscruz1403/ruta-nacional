@@ -123,6 +123,7 @@ function CompanyForm({ company }: { company: Company }) {
               accept={['image/png', 'image/jpeg', 'image/webp']}
               maxMb={5}
               formats="PNG, JPG o WebP"
+              what="el logo"
               onFile={(f) => void onLogo(f)}
               disabled={progress !== null}
             />
