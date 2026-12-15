@@ -48,7 +48,7 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'inline-flex flex-wrap rounded-md border border-rule-2 bg-paper p-0.5',
+        'inline-flex w-fit max-w-full flex-wrap rounded-md border border-rule-2 bg-paper p-0.5',
         className,
       )}
     >
