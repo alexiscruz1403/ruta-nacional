@@ -28,6 +28,12 @@ const IMAGES = ['image/jpeg', 'image/png', 'image/webp'];
 /** Where each kind of upload goes and who may upload it (SPEC §6.5). Grows with each stage. */
 export const PURPOSES: Record<FilePurpose, PurposePolicy> = {
   COMPANY_LOGO: { area: 'public', folders: ['company'], mimeTypes: IMAGES, roles: ['ADMIN'] },
+  VEHICLE_PHOTO: {
+    area: 'public',
+    folders: ['vehicles'],
+    mimeTypes: IMAGES,
+    roles: ['ADMIN', 'OPERATOR'],
+  },
 };
 
 @Injectable()

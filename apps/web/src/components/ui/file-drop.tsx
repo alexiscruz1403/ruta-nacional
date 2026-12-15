@@ -10,10 +10,19 @@ interface FileDropProps {
   formats: string;
   onFile(file: File): void;
   disabled?: boolean;
+  /** What is dropped, e.g. "el logo" or "la foto". */
+  what?: string;
 }
 
 /** Drop zone: "Arrastrá … o hacé clic" with formats and size (docs/DESIGN.md §4.2). */
-export function FileDrop({ accept, maxMb, formats, onFile, disabled }: FileDropProps) {
+export function FileDrop({
+  accept,
+  maxMb,
+  formats,
+  onFile,
+  disabled,
+  what = 'el archivo',
+}: FileDropProps) {
   const input = useRef<HTMLInputElement>(null);
   const hintId = useId();
   const [over, setOver] = useState(false);
@@ -52,7 +61,7 @@ export function FileDrop({ accept, maxMb, formats, onFile, disabled }: FileDropP
         )}
       >
         <ImageUp aria-hidden className="size-6 text-ink-3" />
-        <span className="font-semibold">Arrastrá el logo o hacé clic para elegirlo</span>
+        <span className="font-semibold">Arrastrá {what} o hacé clic para elegirlo</span>
         <span id={hintId} className="text-[13px] text-ink-3">
           {formats}, hasta {maxMb} MB
         </span>

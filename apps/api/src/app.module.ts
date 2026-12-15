@@ -13,9 +13,12 @@ import { validateEnv } from './config/env';
 import { AuthModule } from './modules/auth/auth.module';
 import { BranchesModule } from './modules/branches/branches.module';
 import { CompanyModule } from './modules/company/company.module';
+import { DriversModule } from './modules/drivers/drivers.module';
 import { FilesModule } from './modules/files/files.module';
+import { FleetModule } from './modules/fleet/fleet.module';
 import { HealthModule } from './modules/health/health.module';
 import { MailModule } from './modules/mail/mail.module';
+import { NetworkModule } from './modules/network/network.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { TerminalsModule } from './modules/terminals/terminals.module';
 import { UsersModule } from './modules/users/users.module';
@@ -58,6 +61,9 @@ const isTest = process.env.NODE_ENV === 'test';
     BranchesModule,
     TerminalsModule,
     FilesModule,
+    FleetModule,
+    DriversModule,
+    NetworkModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

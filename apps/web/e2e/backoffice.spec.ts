@@ -35,7 +35,18 @@ test('wrong credentials show a generic message', async ({ page }) => {
 test('the admin sees the whole rail and the session survives a reload', async ({ page }) => {
   await login(page, 'admin@demo.com');
   const rail = page.getByRole('navigation', { name: 'Backoffice' });
-  for (const item of ['Tablero', 'Configuración', 'Usuarios', 'Sucursales', 'Terminales']) {
+  for (const item of [
+    'Tablero',
+    'Configuración',
+    'Usuarios',
+    'Sucursales',
+    'Terminales',
+    'Líneas',
+    'Paradas',
+    'Vehículos',
+    'Planos',
+    'Conductores',
+  ]) {
     await expect(rail.getByRole('link', { name: item })).toBeVisible();
   }
   await page.reload();
@@ -78,6 +89,61 @@ test('the password field can be shown and hidden', async ({ page }) => {
   await expect(password).toHaveAttribute('type', 'text');
   await page.getByRole('button', { name: 'Ocultar contraseña' }).click();
   await expect(password).toHaveAttribute('type', 'password');
+});
+
+test('the operator creates a seat layout and lands on its page', async ({ page }) => {
+  const name = `Plano e2e ${Date.now()}`;
+  await login(page, 'operador@demo.com', '/admin/planos/nuevo');
+  await expect(page.getByRole('heading', { level: 1, name: 'Nuevo plano' })).toBeVisible();
+  await page.getByLabel('Nombre').fill(name);
+  // Paint one seat as an aisle: the capacity and numbering follow.
+  await page.getByRole('radio', { name: 'Vacío o pasillo' }).click();
+  await page.getByRole('button', { name: /^Fila 1, columna 1:/ }).click();
+  await expect(page.getByRole('button', { name: 'Fila 1, columna 1: vacío' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /^Fila 1, columna 2: Semicama, asiento 1$/ }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Crear plano' }).click();
+  await expect(page).toHaveURL(/\/admin\/planos\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+});
+
+test('the operator creates a line and saves its outbound stops', async ({ page }) => {
+  const code = `E${Date.now() % 100000}`;
+  await login(page, 'operador@demo.com', '/admin/lineas');
+  await page.getByRole('button', { name: 'Nueva línea' }).click();
+  const panel = page.getByRole('dialog', { name: 'Nueva línea' });
+  await panel.getByLabel('Código').fill(code);
+  await panel.getByLabel('Nombre').fill('Rosario a Mendoza directo');
+  await panel.getByRole('button', { name: 'Crear línea' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(code) })).toBeVisible();
+
+  await page.getByLabel('Nombre del recorrido').fill('Rosario a Mendoza');
+  await page.getByRole('button', { name: 'Crear recorrido' }).click();
+
+  const search = page.getByRole('combobox', { name: 'Agregar una parada al final' });
+  for (const stop of ['Terminal Mariano Moreno', 'Terminal del Sol']) {
+    await search.fill(stop);
+    await page.getByRole('option', { name: new RegExp(stop) }).click();
+  }
+  const save = page.getByRole('button', { name: 'Guardar recorrido' });
+  // The last stop has no fare yet: the editor says so and does not let it save.
+  await expect(page.getByText('Revisá la parada 2: Terminal del Sol')).toBeVisible();
+  await expect(save).toBeDisabled();
+
+  await page.getByLabel('Tarifa acumulada hasta Terminal del Sol').fill('52000');
+  await save.click();
+  await expect(page.getByText('Recorrido guardado: 2 paradas')).toBeVisible();
+});
+
+test('the operator sees the drivers with an expired license', async ({ page }) => {
+  await login(page, 'operador@demo.com', '/admin/conductores');
+  await expect(page.getByRole('heading', { level: 1, name: 'Conductores' })).toBeVisible();
+  await expect(page.getByText('Hay 1 licencia vencida')).toBeVisible();
+  await page.getByRole('button', { name: 'Ver vencidas' }).click();
+  const rows = page.getByRole('row').filter({ hasText: 'Vencida' });
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Carla Ortiz');
 });
 
 test.describe('on mobile', () => {
