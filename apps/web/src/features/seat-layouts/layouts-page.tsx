@@ -20,8 +20,13 @@ import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
 import { api, toQuery } from '@/lib/api-client';
 
-export const describeGrid = (l: Pick<SeatLayoutSummary, 'decks' | 'rows' | 'cols'>) =>
-  `${l.decks === 2 ? 'Doble piso, ' : ''}${l.rows} filas de ${l.cols} columnas`;
+/** "11 filas de 5 columnas" or, for two decks, "Doble piso: 3 × 5 abajo, 12 × 5 arriba". */
+export const describeGrid = ({ decks }: Pick<SeatLayoutSummary, 'decks'>) => {
+  const [lower, upper] = decks;
+  if (!lower) return '';
+  if (!upper) return `${lower.rows} filas de ${lower.cols} columnas`;
+  return `Doble piso: ${lower.rows} × ${lower.cols} abajo, ${upper.rows} × ${upper.cols} arriba`;
+};
 
 const col = columnHelper<SeatLayoutSummary>();
 const columns: TableColumn<SeatLayoutSummary>[] = col.columns([
