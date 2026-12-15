@@ -18,6 +18,7 @@ import { Select } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
+import { usePanel } from '@/lib/use-panel';
 import { api, toQuery } from '@/lib/api-client';
 import { TerminalForm } from './terminal-form';
 
@@ -51,8 +52,7 @@ export function TerminalsPage() {
   const [q, setQ] = useState('');
   const [active, setActive] = useState('');
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<Terminal | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const panel = usePanel<Terminal>();
 
   const params = useMemo(() => ({ q, active, page, limit: LIMIT }), [q, active, page]);
   const query = useQuery({
@@ -66,8 +66,7 @@ export function TerminalsPage() {
     setPage(1);
   }, []);
   const open = (terminal: Terminal | null) => {
-    setEditing(terminal);
-    setPanelOpen(true);
+    panel.show(terminal);
   };
   const filtered = Boolean(q || active);
 
@@ -149,10 +148,10 @@ export function TerminalsPage() {
         )}
       </Sheet>
       <TerminalForm
-        key={editing?.id ?? 'new'}
-        open={panelOpen}
-        onOpenChange={setPanelOpen}
-        terminal={editing}
+        key={panel.formKey}
+        open={panel.open}
+        onOpenChange={panel.setOpen}
+        terminal={panel.editing}
       />
     </>
   );

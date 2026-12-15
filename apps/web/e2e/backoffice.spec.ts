@@ -91,21 +91,58 @@ test('the password field can be shown and hidden', async ({ page }) => {
   await expect(password).toHaveAttribute('type', 'password');
 });
 
-test('the operator creates a seat layout and lands on its page', async ({ page }) => {
+test('the operator creates a two deck seat layout and lands on its page', async ({ page }) => {
   const name = `Plano e2e ${Date.now()}`;
   await login(page, 'operador@demo.com', '/admin/planos/nuevo');
   await expect(page.getByRole('heading', { level: 1, name: 'Nuevo plano' })).toBeVisible();
   await page.getByLabel('Nombre').fill(name);
-  // Paint one seat as an aisle: the capacity and numbering follow.
-  await page.getByRole('radio', { name: 'Vacío o pasillo' }).click();
+
+  // Pressing a seat of the selected type again leaves it empty (an aisle).
+  await expect(page.getByRole('radio', { name: 'Semicama' })).toBeChecked();
   await page.getByRole('button', { name: /^Fila 1, columna 1:/ }).click();
   await expect(page.getByRole('button', { name: 'Fila 1, columna 1: vacío' })).toBeVisible();
   await expect(
     page.getByRole('button', { name: /^Fila 1, columna 2: Semicama, asiento 1$/ }),
   ).toBeVisible();
+
+  // The upper deck has its own size; its fields can be emptied while typing.
+  await page.getByLabel('Pisos').selectOption('2');
+  await page.getByRole('radio', { name: 'Piso 2 (arriba)' }).click();
+  const cols = page.getByLabel('Columnas del piso 2');
+  await cols.fill('');
+  await expect(page.getByText('Completalo.')).toBeVisible();
+  await cols.fill('4');
+  await page.getByRole('button', { name: 'Llenar el piso' }).click();
+  await expect(page.getByRole('button', { name: /^Fila 1, columna 4: Semicama/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Fila 1, columna 5:/ })).toHaveCount(0);
+
   await page.getByRole('button', { name: 'Crear plano' }).click();
   await expect(page).toHaveURL(/\/admin\/planos\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+});
+
+test('a new terminal shows up as a stop and the next new form starts empty', async ({ page }) => {
+  const name = `Terminal e2e ${Date.now()}`;
+  await login(page, 'admin@demo.com', '/admin/terminales');
+  await page.getByRole('button', { name: 'Nueva terminal' }).click();
+  let panel = page.getByRole('dialog', { name: 'Nueva terminal' });
+  await panel.getByLabel('Nombre').fill(name);
+  await panel.getByLabel('Ciudad').fill('Bahía Blanca');
+  await panel.getByLabel('Provincia').selectOption('Buenos Aires');
+  await panel.getByLabel('Dirección').fill('Brown 1700');
+  await panel.getByRole('button', { name: 'Crear terminal' }).click();
+  await expect(panel).toBeHidden();
+
+  await page.getByRole('button', { name: 'Nueva terminal' }).click();
+  panel = page.getByRole('dialog', { name: 'Nueva terminal' });
+  await expect(panel.getByLabel('Nombre')).toHaveValue('');
+  await expect(panel.getByLabel('Provincia')).toHaveValue('');
+  await panel.getByRole('button', { name: 'Cancelar' }).click();
+
+  await page.goto('/admin/paradas');
+  await page.getByRole('searchbox').fill(name);
+  await page.getByRole('row', { name: new RegExp(name) }).click();
+  await expect(page.getByRole('dialog').getByText('Se edita desde Terminales')).toBeVisible();
 });
 
 test('the operator creates a line and saves its outbound stops', async ({ page }) => {

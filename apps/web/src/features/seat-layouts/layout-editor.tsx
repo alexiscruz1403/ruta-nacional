@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  type DeckSize,
   LAYOUT_LIMITS,
+  SEAT_TYPES,
   SEAT_TYPE_LABELS,
   type SeatLayout,
   type SeatType,
@@ -26,23 +28,23 @@ import { ErrorState, TableSkeleton } from '@/components/ui/states';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { plural } from '@/lib/format';
 import {
-  type Tool,
+  type DeckDraft,
   cellKey,
   cellsFromSeats,
+  dimensionError,
   fillDeck,
   numbersByCell,
   paint,
+  resolveDeck,
+  strokeTarget,
   toSeatCells,
 } from './editor-state';
 
-const TOOLS: { value: Tool; label: string }[] = [
-  { value: 'SEMI_CAMA', label: SEAT_TYPE_LABELS.SEMI_CAMA },
-  { value: 'CAMA', label: SEAT_TYPE_LABELS.CAMA },
-  { value: 'EJECUTIVO', label: SEAT_TYPE_LABELS.EJECUTIVO },
-  { value: 'EMPTY', label: 'Vacío o pasillo' },
-];
+const TOOLS = SEAT_TYPES.map((t) => ({ value: t, label: SEAT_TYPE_LABELS[t] }));
 
-const NEW_LAYOUT = { name: '', decks: 1, rows: 11, cols: 5 };
+const DEFAULT_DECK: DeckSize = { rows: 11, cols: 5 };
+
+const toDraft = (d: DeckSize): DeckDraft => ({ rows: String(d.rows), cols: String(d.cols) });
 
 /** Page `/admin/planos/[id]`: loads the plan (or starts a blank one for `nuevo`). */
 export function LayoutEditorPage({ id }: { id: string }) {
@@ -61,25 +63,30 @@ export function LayoutEditorPage({ id }: { id: string }) {
 function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [name, setName] = useState(layout?.name ?? NEW_LAYOUT.name);
-  const [size, setSize] = useState({
-    decks: layout?.decks ?? NEW_LAYOUT.decks,
-    rows: layout?.rows ?? NEW_LAYOUT.rows,
-    cols: layout?.cols ?? NEW_LAYOUT.cols,
-  });
+  const [name, setName] = useState(layout?.name ?? '');
+  // Both decks are kept so switching between one and two decks does not lose the upper one.
+  const initialDecks: [DeckSize, DeckSize] = [
+    layout?.decks[0] ?? DEFAULT_DECK,
+    layout?.decks[1] ?? layout?.decks[0] ?? DEFAULT_DECK,
+  ];
+  const [deckCount, setDeckCount] = useState(layout?.decks.length ?? 1);
+  const [drafts, setDrafts] = useState<DeckDraft[]>(() => initialDecks.map(toDraft));
+  const [lastValid, setLastValid] = useState<DeckSize[]>(initialDecks);
   const [cells, setCells] = useState(() =>
-    layout ? cellsFromSeats(layout.seats) : fillDeck(new Map(), NEW_LAYOUT, 1, 'SEMI_CAMA'),
+    layout ? cellsFromSeats(layout.seats) : fillDeck(new Map(), DEFAULT_DECK, 1, 'SEMI_CAMA'),
   );
-  const [tool, setTool] = useState<Tool>('SEMI_CAMA');
+  const [tool, setTool] = useState<SeatType>('SEMI_CAMA');
   const [deck, setDeck] = useState(1);
-  const [painting, setPainting] = useState(false);
+  // What the current drag paints: a seat type, null to empty, undefined when not dragging.
+  const [stroke, setStroke] = useState<SeatType | null | undefined>(undefined);
+  const painting = stroke !== undefined;
   const [nameError, setNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     if (!painting) return;
-    const stop = () => setPainting(false);
+    const stop = () => setStroke(undefined);
     window.addEventListener('pointerup', stop);
     window.addEventListener('pointercancel', stop);
     return () => {
@@ -88,8 +95,16 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
     };
   }, [painting]);
 
-  const visibleDeck = Math.min(deck, size.decks);
-  const numbers = useMemo(() => numbersByCell(cells, size), [cells, size]);
+  const sizes = useMemo(
+    () => drafts.slice(0, deckCount).map((d, i) => resolveDeck(d, lastValid[i]!)),
+    [drafts, lastValid, deckCount],
+  );
+  const visibleDeck = Math.min(deck, deckCount);
+  const visibleSize = sizes[visibleDeck - 1]!;
+  const visibleDraft = drafts[visibleDeck - 1]!;
+  const rowsError = dimensionError(visibleDraft.rows, LAYOUT_LIMITS.rows);
+  const colsError = dimensionError(visibleDraft.cols, LAYOUT_LIMITS.cols);
+  const numbers = useMemo(() => numbersByCell(cells, sizes), [cells, sizes]);
   const capacity = numbers.size;
 
   const save = useMutation({
@@ -119,10 +134,23 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
   const onSave = () => {
     setError(null);
     setNameError(null);
+    const badDeck = drafts
+      .slice(0, deckCount)
+      .findIndex(
+        (d) =>
+          dimensionError(d.rows, LAYOUT_LIMITS.rows) || dimensionError(d.cols, LAYOUT_LIMITS.cols),
+      );
+    if (badDeck >= 0) {
+      setDeck(badDeck + 1);
+      setError(
+        `Revisá las filas y columnas${deckCount > 1 ? ` del piso ${badDeck + 1}` : ''}: tienen que ser números entre 1 y el máximo.`,
+      );
+      return;
+    }
     const parsed = seatLayoutInputSchema.safeParse({
       name,
-      ...size,
-      seats: toSeatCells(cells, size),
+      decks: sizes,
+      seats: toSeatCells(cells, sizes),
     });
     if (!parsed.success) {
       const issue = parsed.error.issues[0]!;
@@ -133,13 +161,19 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
     save.mutate(parsed.data);
   };
 
-  const apply = (row: number, col: number) =>
-    setCells((c) => paint(c, cellKey(visibleDeck, row, col), tool));
+  const startStroke = (row: number, col: number) => {
+    const key = cellKey(visibleDeck, row, col);
+    const target = strokeTarget(cells.get(key) ?? null, tool);
+    setStroke(target);
+    setCells((c) => paint(c, key, target));
+  };
 
-  const setDimension = (key: 'decks' | 'rows' | 'cols', value: string) => {
-    const n = Math.trunc(Number(value));
-    if (!Number.isFinite(n) || n < 1 || n > LAYOUT_LIMITS[key]) return;
-    setSize((s) => ({ ...s, [key]: n }));
+  const setDimension = (key: keyof DeckDraft, value: string) => {
+    const index = visibleDeck - 1;
+    const nextDraft = { ...drafts[index]!, [key]: value };
+    setDrafts((all) => all.map((d, i) => (i === index ? nextDraft : d)));
+    // Keep drawing with the last valid size while the field is empty or out of range.
+    setLastValid((all) => all.map((s, i) => (i === index ? resolveDeck(nextDraft, s) : s)));
   };
 
   return (
@@ -184,15 +218,12 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
           </Notice>
         ) : null}
 
-        <Sheet className="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
-          <Field
-            label="Nombre"
-            error={nameError ?? undefined}
-            className="sm:col-span-2 lg:col-span-1"
-          >
+        <Sheet className="grid gap-5 p-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Field label="Nombre" error={nameError ?? undefined}>
             {(p) => (
               <Input
                 {...p}
+                autoComplete="off"
                 value={name}
                 placeholder="Semicama 44"
                 onChange={(e) => setName(e.target.value)}
@@ -203,73 +234,18 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
             {(p) => (
               <Select
                 {...p}
-                value={size.decks}
-                onChange={(e) => setDimension('decks', e.target.value)}
+                value={deckCount}
+                onChange={(e) => setDeckCount(Number(e.target.value))}
               >
                 <option value={1}>Un piso</option>
                 <option value={2}>Doble piso</option>
               </Select>
             )}
           </Field>
-          <Field label="Filas" hint={`De 1 a ${LAYOUT_LIMITS.rows}`}>
-            {(p) => (
-              <Input
-                {...p}
-                type="number"
-                min={1}
-                max={LAYOUT_LIMITS.rows}
-                value={size.rows}
-                onChange={(e) => setDimension('rows', e.target.value)}
-              />
-            )}
-          </Field>
-          <Field label="Columnas" hint={`De 1 a ${LAYOUT_LIMITS.cols}, pasillo incluido`}>
-            {(p) => (
-              <Input
-                {...p}
-                type="number"
-                min={1}
-                max={LAYOUT_LIMITS.cols}
-                value={size.cols}
-                onChange={(e) => setDimension('cols', e.target.value)}
-              />
-            )}
-          </Field>
         </Sheet>
 
         <Sheet className="flex flex-col gap-5 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Segmented<Tool>
-              label="Herramienta de pintura"
-              value={tool}
-              options={TOOLS}
-              onChange={setTool}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="line"
-                size="sm"
-                onClick={() =>
-                  setCells((c) =>
-                    fillDeck(c, size, visibleDeck, tool === 'EMPTY' ? 'SEMI_CAMA' : tool),
-                  )
-                }
-              >
-                <PaintBucket aria-hidden />
-                Llenar el piso
-              </Button>
-              <Button
-                variant="line"
-                size="sm"
-                onClick={() => setCells((c) => fillDeck(c, size, visibleDeck, 'EMPTY'))}
-              >
-                <Eraser aria-hidden />
-                Vaciar el piso
-              </Button>
-            </div>
-          </div>
-
-          {size.decks > 1 ? (
+          {deckCount > 1 ? (
             <Segmented
               label="Piso"
               value={String(visibleDeck)}
@@ -281,11 +257,75 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
             />
           ) : null}
 
+          <div className="grid gap-4 sm:grid-cols-2 lg:max-w-xl">
+            <Field
+              label={deckCount > 1 ? `Filas del piso ${visibleDeck}` : 'Filas'}
+              hint={`De 1 a ${LAYOUT_LIMITS.rows}`}
+              error={rowsError}
+            >
+              {(p) => (
+                <Input
+                  {...p}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={visibleDraft.rows}
+                  onChange={(e) => setDimension('rows', e.target.value)}
+                />
+              )}
+            </Field>
+            <Field
+              label={deckCount > 1 ? `Columnas del piso ${visibleDeck}` : 'Columnas'}
+              hint={`De 1 a ${LAYOUT_LIMITS.cols}, pasillo incluido`}
+              error={colsError}
+            >
+              {(p) => (
+                <Input
+                  {...p}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={visibleDraft.cols}
+                  onChange={(e) => setDimension('cols', e.target.value)}
+                />
+              )}
+            </Field>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-5">
+            <Segmented<SeatType>
+              label="Tipo de asiento"
+              value={tool}
+              options={TOOLS}
+              onChange={setTool}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="line"
+                size="sm"
+                onClick={() => setCells((c) => fillDeck(c, visibleSize, visibleDeck, tool))}
+              >
+                <PaintBucket aria-hidden />
+                Llenar el piso
+              </Button>
+              <Button
+                variant="line"
+                size="sm"
+                onClick={() => setCells((c) => fillDeck(c, visibleSize, visibleDeck, null))}
+              >
+                <Eraser aria-hidden />
+                Vaciar el piso
+              </Button>
+            </div>
+          </div>
+          <p className="-mt-2 text-[13px] text-ink-3">
+            Tocá una celda para ponerle el tipo elegido; tocá de nuevo un asiento de ese tipo para
+            dejarlo vacío (pasillo). Arrastrando pintás o vaciás varias a la vez.
+          </p>
+
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
             <div className="overflow-x-auto">
               <SeatGrid
-                rows={size.rows}
-                cols={size.cols}
+                rows={visibleSize.rows}
+                cols={visibleSize.cols}
                 renderCell={(row, col) => {
                   const key = cellKey(visibleDeck, row, col);
                   const type = cells.get(key) ?? null;
@@ -299,11 +339,17 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
                       onPointerDown={(e) => {
                         // Touch keeps the pointer on the first cell; release it so dragging paints.
                         e.currentTarget.releasePointerCapture(e.pointerId);
-                        setPainting(true);
-                        apply(row, col);
+                        startStroke(row, col);
                       }}
-                      onPointerEnter={() => painting && apply(row, col)}
-                      onClick={() => apply(row, col)}
+                      onPointerEnter={() => {
+                        if (painting) setCells((c) => paint(c, key, stroke ?? null));
+                      }}
+                      onClick={(e) => {
+                        // Pointer presses already painted on pointerdown; this is Enter or Space.
+                        if (e.detail !== 0) return;
+                        startStroke(row, col);
+                        setStroke(undefined);
+                      }}
                       className={`${seatClassName(type as SeatType | null)} touch-none hover:border-act`}
                     >
                       {number}
@@ -324,7 +370,7 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
                 </p>
               </div>
               <ul className="flex flex-col gap-2 text-[13px] text-ink-2" aria-label="Referencias">
-                {(['SEMI_CAMA', 'CAMA', 'EJECUTIVO'] as const).map((t) => (
+                {SEAT_TYPES.map((t) => (
                   <li key={t} className="flex items-center gap-2">
                     <SeatBox type={t} className="size-7 text-[12px]" aria-hidden />
                     {SEAT_TYPE_LABELS[t]}

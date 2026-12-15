@@ -315,6 +315,7 @@ function SortableRow({
           <InputAddon
             addon="min"
             inputMode="numeric"
+            autoComplete="off"
             aria-label={`Minutos desde el origen hasta ${row.stopName}`}
             aria-invalid={Boolean(minutesError)}
             value={row.minutesFromStart}
@@ -326,6 +327,7 @@ function SortableRow({
           <InputAddon
             addon="min"
             inputMode="numeric"
+            autoComplete="off"
             aria-label={`Minutos de espera en ${row.stopName}`}
             value={row.dwellMinutes}
             onChange={(e) => onChange({ dwellMinutes: e.target.value })}
@@ -339,6 +341,7 @@ function SortableRow({
             </span>
             <input
               inputMode="decimal"
+              autoComplete="off"
               aria-label={`Tarifa acumulada hasta ${row.stopName}`}
               aria-invalid={Boolean(fareError)}
               value={row.fareFromStart}

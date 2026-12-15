@@ -78,7 +78,7 @@ function CompanyForm({ company }: { company: Company }) {
   });
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
+    <form autoComplete="off" noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
       {error ? (
         <Notice tone="bad" title="No pudimos guardar">
           {error}
@@ -89,7 +89,7 @@ function CompanyForm({ company }: { company: Company }) {
         <h2 className="h2 mb-5">Datos de la empresa</h2>
         <div className="grid gap-5 md:grid-cols-2">
           <Field label="Razón social" error={errors.legalName?.message}>
-            {(p) => <Input autoComplete="organization" {...p} {...form.register('legalName')} />}
+            {(p) => <Input autoComplete="off" {...p} {...form.register('legalName')} />}
           </Field>
           <Field label="Nombre de fantasía" error={errors.tradeName?.message}>
             {(p) => <Input {...p} {...form.register('tradeName')} />}
@@ -98,10 +98,10 @@ function CompanyForm({ company }: { company: Company }) {
             {(p) => <Input inputMode="numeric" {...p} {...form.register('taxId')} />}
           </Field>
           <Field label="Email de contacto" error={errors.email?.message}>
-            {(p) => <Input type="email" autoComplete="email" {...p} {...form.register('email')} />}
+            {(p) => <Input type="email" autoComplete="off" {...p} {...form.register('email')} />}
           </Field>
           <Field label="Teléfono" error={errors.phone?.message}>
-            {(p) => <Input type="tel" autoComplete="tel" {...p} {...form.register('phone')} />}
+            {(p) => <Input type="tel" autoComplete="off" {...p} {...form.register('phone')} />}
           </Field>
         </div>
       </Sheet>

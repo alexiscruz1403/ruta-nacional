@@ -74,7 +74,13 @@ export function BranchForm({ open, onOpenChange, branch }: Props) {
         </>
       }
     >
-      <form id="branch-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+      <form
+        autoComplete="off"
+        id="branch-form"
+        noValidate
+        onSubmit={onSubmit}
+        className="flex flex-col gap-5"
+      >
         {error ? (
           <Notice tone="bad" title="No pudimos guardar">
             {error}
@@ -88,11 +94,11 @@ export function BranchForm({ open, onOpenChange, branch }: Props) {
             {(p) => <Input {...p} {...form.register('city')} />}
           </Field>
           <Field label="Teléfono" error={errors.phone?.message}>
-            {(p) => <Input type="tel" autoComplete="tel" {...p} {...form.register('phone')} />}
+            {(p) => <Input type="tel" autoComplete="off" {...p} {...form.register('phone')} />}
           </Field>
         </div>
         <Field label="Dirección" error={errors.address?.message}>
-          {(p) => <Input autoComplete="street-address" {...p} {...form.register('address')} />}
+          {(p) => <Input autoComplete="off" {...p} {...form.register('address')} />}
         </Field>
         {branch ? <Switch checked={active} onCheckedChange={setActive} label="Activa" /> : null}
       </form>

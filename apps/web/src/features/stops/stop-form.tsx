@@ -3,21 +3,24 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   type CreateStopInput,
-  type Paginated,
+  type Province,
   type Stop,
-  type Terminal,
   createStopSchema,
 } from '@boleteria/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { type z } from 'zod';
+import { ProvinceSelect } from '@/components/province-select';
 import { Button } from '@/components/ui/button';
-import { Field, Input, Select } from '@/components/ui/field';
+import { Field, Input } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { SidePanel } from '@/components/ui/side-panel';
 import { Switch } from '@/components/ui/switch';
+import { canOpen } from '@/features/admin/nav';
+import { useAuth } from '@/features/auth/auth-provider';
 import { api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
 import { plural } from '@/lib/format';
@@ -30,18 +33,68 @@ interface Props {
   stop: Stop | null;
 }
 
-function useTerminalOptions() {
-  return useQuery({
-    queryKey: ['terminals', 'options'],
-    queryFn: () => api<Paginated<Terminal>>('/terminals?active=true&limit=100'),
-    select: (res) => res.data,
-    staleTime: 5 * 60_000,
-  });
+export function StopForm(props: Props) {
+  return props.stop?.terminalId ? (
+    <TerminalStopPanel {...props} stop={props.stop} />
+  ) : (
+    <EditableStopForm {...props} />
+  );
 }
 
-export function StopForm({ open, onOpenChange, stop }: Props) {
+/** A terminal's stop follows its terminal: it is shown here and edited from Terminales. */
+function TerminalStopPanel({ open, onOpenChange, stop }: Props & { stop: Stop }) {
+  const { user } = useAuth();
+  const canEditTerminals = user ? canOpen(user.role, '/admin/terminales') : false;
+  const place = [stop.address, stop.city, stop.province].filter(Boolean).join(', ');
+  return (
+    <SidePanel
+      open={open}
+      onOpenChange={onOpenChange}
+      title={stop.name}
+      description="Parada de una terminal."
+      footer={
+        <>
+          <Button variant="line" onClick={() => onOpenChange(false)}>
+            Cerrar
+          </Button>
+          {canEditTerminals ? (
+            <Button asChild>
+              <Link href="/admin/terminales">Ir a Terminales</Link>
+            </Button>
+          ) : null}
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        <Notice tone="info" title="Se edita desde Terminales">
+          Sus datos, su ubicación y su estado se toman de la terminal
+          {canEditTerminals ? '.' : ': si hay que cambiarlos, pedíselo a un administrador.'}
+        </Notice>
+        <dl className="grid gap-4 text-[15px]">
+          <div>
+            <dt className="label-caps">Ubicación</dt>
+            <dd>{place}</dd>
+          </div>
+          {stop.lat && stop.lng ? (
+            <div>
+              <dt className="label-caps">Coordenadas</dt>
+              <dd className="tabular">
+                {stop.lat}, {stop.lng}
+              </dd>
+            </div>
+          ) : null}
+          <div>
+            <dt className="label-caps">Recorridos activos</dt>
+            <dd>{stop.routeCount > 0 ? plural(stop.routeCount, 'recorrido') : 'Ninguno'}</dd>
+          </div>
+        </dl>
+      </div>
+    </SidePanel>
+  );
+}
+
+function EditableStopForm({ open, onOpenChange, stop }: Props) {
   const queryClient = useQueryClient();
-  const terminals = useTerminalOptions();
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState(stop?.active ?? true);
   const form = useForm<FormInput, unknown, CreateStopInput>({
@@ -49,9 +102,9 @@ export function StopForm({ open, onOpenChange, stop }: Props) {
     values: {
       name: stop?.name ?? '',
       city: stop?.city ?? '',
-      province: stop?.province ?? '',
+      // Empty until picked; the schema asks for one of the list.
+      province: (stop?.province ?? '') as Province,
       address: stop?.address ?? '',
-      terminalId: stop?.terminalId ?? '',
       lat: stop?.lat ?? '',
       lng: stop?.lng ?? '',
     },
@@ -71,25 +124,10 @@ export function StopForm({ open, onOpenChange, stop }: Props) {
     onError: (e) => setError(applyApiErrors(e, form.setError) || null),
   });
 
-  /** Picking a terminal copies its place, so the usual case is one click. */
-  const onTerminal = (id: string) => {
-    const t = terminals.data?.find((x) => x.id === id);
-    if (!t) return;
-    const empty = (name: keyof FormInput) => !form.getValues(name);
-    if (empty('name')) form.setValue('name', t.name);
-    if (empty('city')) form.setValue('city', t.city);
-    if (empty('province')) form.setValue('province', t.province);
-    if (empty('address')) form.setValue('address', t.address);
-    if (empty('lat') && t.lat) form.setValue('lat', t.lat);
-    if (empty('lng') && t.lng) form.setValue('lng', t.lng);
-  };
-
   const onSubmit = form.handleSubmit((values) => {
     setError(null);
     save.mutate(values);
   });
-
-  const terminalField = form.register('terminalId');
 
   return (
     <SidePanel
@@ -97,7 +135,7 @@ export function StopForm({ open, onOpenChange, stop }: Props) {
       onOpenChange={onOpenChange}
       busy={save.isPending}
       title={stop ? `Editar ${stop.name}` : 'Nueva parada'}
-      description="Donde los recorridos suben y bajan pasajeros. Aparece en el buscador."
+      description="Donde los recorridos suben y bajan pasajeros. Las terminales ya son paradas: no hace falta cargarlas."
       footer={
         <>
           <Button variant="line" onClick={() => onOpenChange(false)} disabled={save.isPending}>
@@ -109,35 +147,18 @@ export function StopForm({ open, onOpenChange, stop }: Props) {
         </>
       }
     >
-      <form id="stop-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+      <form
+        autoComplete="off"
+        id="stop-form"
+        noValidate
+        onSubmit={onSubmit}
+        className="flex flex-col gap-5"
+      >
         {error ? (
           <Notice tone="bad" title="No pudimos guardar">
             {error}
           </Notice>
         ) : null}
-        <Field
-          label="Terminal"
-          error={errors.terminalId?.message}
-          hint="Opcional. Si la parada es una terminal, completamos los datos con los suyos."
-        >
-          {(p) => (
-            <Select
-              {...p}
-              {...terminalField}
-              onChange={(e) => {
-                void terminalField.onChange(e);
-                onTerminal(e.target.value);
-              }}
-            >
-              <option value="">No es una terminal</option>
-              {terminals.data?.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({t.city})
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
         <Field label="Nombre" error={errors.name?.message}>
           {(p) => <Input {...p} {...form.register('name')} />}
         </Field>
@@ -146,7 +167,7 @@ export function StopForm({ open, onOpenChange, stop }: Props) {
             {(p) => <Input {...p} {...form.register('city')} />}
           </Field>
           <Field label="Provincia" error={errors.province?.message}>
-            {(p) => <Input {...p} {...form.register('province')} />}
+            {(p) => <ProvinceSelect {...p} {...form.register('province')} />}
           </Field>
         </div>
         <Field label="Dirección" error={errors.address?.message} hint="Opcional">

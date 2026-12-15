@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   type CreateStopInput,
   type ListStopsQuery,
@@ -72,14 +67,13 @@ export class StopsService {
   }
 
   async create(input: CreateStopInput): Promise<Stop> {
-    await this.assertTerminal(input.terminalId);
     const row = await this.prisma.stop.create({ data: input, include });
     return toStop(row);
   }
 
   async update(id: string, input: UpdateStopInput): Promise<Stop> {
     const current = await this.find(id);
-    await this.assertTerminal(input.terminalId);
+    this.assertNotTerminal(current);
     if (input.active === false && current._count.routeStops > 0) throw this.inUse(current);
     const row = await this.prisma.stop.update({ where: { id }, data: input, include });
     return toStop(row);
@@ -88,13 +82,16 @@ export class StopsService {
   /** Soft delete. A stop of an active route cannot be retired. */
   async deactivate(id: string): Promise<void> {
     const stop = await this.find(id);
+    this.assertNotTerminal(stop);
     if (stop._count.routeStops > 0) throw this.inUse(stop);
     await this.prisma.stop.update({ where: { id }, data: { active: false } });
   }
 
   private inUse(stop: StopRow): ConflictException {
     return new ConflictException(
-      `No podés dar de baja la parada: está en ${stop._count.routeStops} recorrido(s) activo(s). Sacala de esos recorridos primero.`,
+      stop._count.routeStops === 1
+        ? 'No podés dar de baja la parada: está en 1 recorrido activo. Sacala de ese recorrido primero.'
+        : `No podés dar de baja la parada: está en ${stop._count.routeStops} recorridos activos. Sacala de esos recorridos primero.`,
     );
   }
 
@@ -104,11 +101,10 @@ export class StopsService {
     return stop;
   }
 
-  private async assertTerminal(terminalId: string | null | undefined): Promise<void> {
-    if (!terminalId) return;
-    const terminal = await this.prisma.terminal.findUnique({ where: { id: terminalId } });
-    if (!terminal?.active) {
-      throw new BadRequestException('La terminal elegida no existe o está inactiva.');
+  /** A terminal's stop follows its terminal: it is edited and retired from Terminales. */
+  private assertNotTerminal(stop: StopRow): void {
+    if (stop.terminalId) {
+      throw new ConflictException('Esta parada es una terminal: se edita desde Terminales.');
     }
   }
 }

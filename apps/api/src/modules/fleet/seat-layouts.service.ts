@@ -11,7 +11,10 @@ import { pageArgs, paginated } from '../../common/dto/pagination';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
-const summaryInclude = { _count: { select: { seats: true, vehicles: true } } } as const;
+const summaryInclude = {
+  decks: { orderBy: { deck: 'asc' } },
+  _count: { select: { seats: true, vehicles: true } },
+} as const satisfies Prisma.SeatLayoutInclude;
 const detailInclude = {
   ...summaryInclude,
   seats: { orderBy: { seatNumber: 'asc' } },
@@ -24,9 +27,7 @@ export function toSeatLayoutSummary(l: SummaryRow): SeatLayoutSummary {
   return {
     id: l.id,
     name: l.name,
-    decks: l.decks,
-    rows: l.rows,
-    cols: l.cols,
+    decks: l.decks.map((d) => ({ rows: d.rows, cols: d.cols })),
     capacity: l._count.seats,
     vehicleCount: l._count.vehicles,
     createdAt: l.createdAt.toISOString(),
@@ -46,6 +47,11 @@ export function toSeatLayout(l: DetailRow): SeatLayout {
       seatType: s.seatType,
     })),
   };
+}
+
+/** Deck sizes in order: the first one is deck 1 (lower). */
+function deckRows(input: SeatLayoutInput) {
+  return input.decks.map((d, i) => ({ deck: i + 1, rows: d.rows, cols: d.cols }));
 }
 
 @Injectable()
@@ -75,9 +81,12 @@ export class SeatLayoutsService {
   }
 
   async create(input: SeatLayoutInput): Promise<SeatLayout> {
-    const { seats, ...data } = input;
     const row = await this.prisma.seatLayout.create({
-      data: { ...data, seats: { create: numberSeats(seats) } },
+      data: {
+        name: input.name,
+        decks: { create: deckRows(input) },
+        seats: { create: numberSeats(input.seats) },
+      },
       include: detailInclude,
     });
     return toSeatLayout(row);
@@ -89,13 +98,17 @@ export class SeatLayoutsService {
    */
   async update(id: string, input: SeatLayoutInput): Promise<SeatLayout> {
     await this.get(id);
-    const { seats, ...data } = input;
-    const numbered = numberSeats(seats);
+    const numbered = numberSeats(input.seats);
     await this.prisma.$transaction([
       this.prisma.layoutSeat.deleteMany({ where: { layoutId: id } }),
+      this.prisma.seatLayoutDeck.deleteMany({ where: { layoutId: id } }),
       this.prisma.seatLayout.update({
         where: { id },
-        data: { ...data, seats: { create: numbered } },
+        data: {
+          name: input.name,
+          decks: { create: deckRows(input) },
+          seats: { create: numbered },
+        },
       }),
       this.prisma.vehicle.updateMany({
         where: { layoutId: id },
@@ -109,7 +122,9 @@ export class SeatLayoutsService {
     const layout = await this.get(id);
     if (layout.vehicleCount > 0) {
       throw new ConflictException(
-        `No podés borrar el plano: lo usan ${layout.vehicleCount} vehículo(s). Cambiales el plano primero.`,
+        layout.vehicleCount === 1
+          ? 'No podés borrar el plano: lo usa 1 vehículo. Cambiale el plano primero.'
+          : `No podés borrar el plano: lo usan ${layout.vehicleCount} vehículos. Cambiales el plano primero.`,
       );
     }
     await this.prisma.seatLayout.delete({ where: { id } });

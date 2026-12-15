@@ -20,6 +20,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
 import { StatusTag } from '@/components/ui/status-tag';
+import { usePanel } from '@/lib/use-panel';
 import { api, toQuery } from '@/lib/api-client';
 import { formatDate } from '@/lib/format';
 import { DriverForm } from './driver-form';
@@ -105,8 +106,7 @@ export function DriversPage() {
   const [q, setQ] = useState('');
   const [license, setLicense] = useState('');
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<Driver | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const panel = usePanel<Driver>();
 
   const params = useMemo(() => ({ q, license, page, limit: LIMIT }), [q, license, page]);
   const query = useQuery({
@@ -120,8 +120,7 @@ export function DriversPage() {
     setPage(1);
   }, []);
   const open = (driver: Driver | null) => {
-    setEditing(driver);
-    setPanelOpen(true);
+    panel.show(driver);
   };
   const filterLicense = (value: string) => {
     setLicense(value);
@@ -222,10 +221,10 @@ export function DriversPage() {
         )}
       </Sheet>
       <DriverForm
-        key={editing?.id ?? 'new'}
-        open={panelOpen}
-        onOpenChange={setPanelOpen}
-        driver={editing}
+        key={panel.formKey}
+        open={panel.open}
+        onOpenChange={panel.setOpen}
+        driver={panel.editing}
       />
     </>
   );

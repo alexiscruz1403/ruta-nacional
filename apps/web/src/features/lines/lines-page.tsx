@@ -24,6 +24,7 @@ import { Select } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
+import { usePanel } from '@/lib/use-panel';
 import { api, toQuery } from '@/lib/api-client';
 import { formatDuration } from '@/lib/format';
 import { LineForm } from './line-form';
@@ -74,7 +75,7 @@ export function LinesPage() {
   const [q, setQ] = useState('');
   const [active, setActive] = useState('');
   const [page, setPage] = useState(1);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const panel = usePanel<null>();
 
   const params = useMemo(() => ({ q, active, page, limit: LIMIT }), [q, active, page]);
   const query = useQuery({
@@ -95,7 +96,7 @@ export function LinesPage() {
         title="Líneas"
         description="Cada línea tiene un recorrido de ida y uno de vuelta con sus paradas, tiempos y tarifas."
         actions={
-          <Button onClick={() => setPanelOpen(true)}>
+          <Button onClick={() => panel.show(null)}>
             <Plus aria-hidden />
             Nueva línea
           </Button>
@@ -126,7 +127,7 @@ export function LinesPage() {
             title={filtered ? 'Sin resultados' : 'Todavía no hay líneas'}
             action={
               filtered ? undefined : (
-                <Button variant="line" onClick={() => setPanelOpen(true)}>
+                <Button variant="line" onClick={() => panel.show(null)}>
                   Crear la primera línea
                 </Button>
               )
@@ -161,7 +162,7 @@ export function LinesPage() {
           </>
         )}
       </Sheet>
-      <LineForm open={panelOpen} onOpenChange={setPanelOpen} line={null} />
+      <LineForm key={panel.formKey} open={panel.open} onOpenChange={panel.setOpen} line={null} />
     </>
   );
 }

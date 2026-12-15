@@ -24,6 +24,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
 import { StatusTag } from '@/components/ui/status-tag';
+import { usePanel } from '@/lib/use-panel';
 import { api, toQuery } from '@/lib/api-client';
 import { VehicleForm } from './vehicle-form';
 
@@ -89,8 +90,7 @@ export function VehiclesPage() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<Vehicle | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const panel = usePanel<Vehicle>();
 
   const params = useMemo(() => ({ q, status, page, limit: LIMIT }), [q, status, page]);
   const query = useQuery({
@@ -104,8 +104,7 @@ export function VehiclesPage() {
     setPage(1);
   }, []);
   const open = (vehicle: Vehicle | null) => {
-    setEditing(vehicle);
-    setPanelOpen(true);
+    panel.show(vehicle);
   };
   const filtered = Boolean(q || status);
 
@@ -190,10 +189,10 @@ export function VehiclesPage() {
         )}
       </Sheet>
       <VehicleForm
-        key={editing?.id ?? 'new'}
-        open={panelOpen}
-        onOpenChange={setPanelOpen}
-        vehicle={editing}
+        key={panel.formKey}
+        open={panel.open}
+        onOpenChange={panel.setOpen}
+        vehicle={panel.editing}
       />
     </>
   );

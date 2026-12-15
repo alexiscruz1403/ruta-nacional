@@ -95,7 +95,7 @@ model Terminal {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  stops  Stop[]
+  stop   Stop?
 
   @@map("terminals")
 }
@@ -172,8 +172,8 @@ model StoredFile {
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  uploadedBy     User?             @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
-  companyLogoFor CompanySettings[]
+  uploadedBy      User?             @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  companyLogoFor  CompanySettings[]
   vehiclePhotoFor Vehicle[]
 
   @@index([status, createdAt])
@@ -185,7 +185,7 @@ model StoredFile {
 enum SeatType {
   SEMI_CAMA
   CAMA
-  EJECUTIVO
+  ESPECIAL
 
   @@map("seat_type")
 }
@@ -221,16 +221,27 @@ model DriverProfile {
 model SeatLayout {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name      String   @db.VarChar(100)
-  decks     Int      @db.SmallInt
-  rows      Int      @db.SmallInt
-  cols      Int      @db.SmallInt
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  decks    SeatLayoutDeck[]
   seats    LayoutSeat[]
   vehicles Vehicle[]
 
   @@map("seat_layouts")
+}
+
+/// Size of each deck of a plan (deck 1 is the lower one). Limits are CHECKs in the migration.
+model SeatLayoutDeck {
+  layoutId String @map("layout_id") @db.Uuid
+  deck     Int    @db.SmallInt
+  rows     Int    @db.SmallInt
+  cols     Int    @db.SmallInt
+
+  layout SeatLayout @relation(fields: [layoutId], references: [id], onDelete: Cascade)
+
+  @@id([layoutId, deck])
+  @@map("seat_layout_decks")
 }
 
 model LayoutSeat {
@@ -309,7 +320,8 @@ model Stop {
   address    String?  @db.VarChar(200)
   lat        Decimal? @db.Decimal(9, 6)
   lng        Decimal? @db.Decimal(9, 6)
-  terminalId String?  @map("terminal_id") @db.Uuid
+  /// Every terminal has exactly one stop, kept in sync by the terminals service.
+  terminalId String?  @unique @map("terminal_id") @db.Uuid
   active     Boolean  @default(true)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)

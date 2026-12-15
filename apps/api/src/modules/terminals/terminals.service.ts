@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   type CreateTerminalInput,
   type ListTerminalsQuery,
@@ -11,6 +16,27 @@ import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 type TerminalRow = Prisma.TerminalGetPayload<{ include: { branch: true } }>;
+
+/** Fields a terminal shares with its stop: the stop is edited only through the terminal. */
+function stopData(t: {
+  name: string;
+  city: string;
+  province: string;
+  address: string | null;
+  lat: Prisma.Decimal | null;
+  lng: Prisma.Decimal | null;
+  active: boolean;
+}) {
+  return {
+    name: t.name,
+    city: t.city,
+    province: t.province,
+    address: t.address,
+    lat: t.lat,
+    lng: t.lng,
+    active: t.active,
+  };
+}
 
 export function toTerminal(t: TerminalRow): Terminal {
   return {
@@ -60,27 +86,65 @@ export class TerminalsService {
     return paginated(rows.map(toTerminal), total, q);
   }
 
+  /** Every terminal is also a stop: both are created in the same transaction. */
   async create(input: CreateTerminalInput): Promise<Terminal> {
     await this.assertBranch(input.branchId);
-    const row = await this.prisma.terminal.create({ data: input, include: { branch: true } });
-    return toTerminal(row);
-  }
-
-  async update(id: string, input: UpdateTerminalInput): Promise<Terminal> {
-    await this.find(id);
-    await this.assertBranch(input.branchId);
-    const row = await this.prisma.terminal.update({
-      where: { id },
-      data: input,
-      include: { branch: true },
+    const row = await this.prisma.$transaction(async (tx) => {
+      const terminal = await tx.terminal.create({ data: input, include: { branch: true } });
+      await tx.stop.create({ data: { ...stopData(terminal), terminalId: terminal.id } });
+      return terminal;
     });
     return toTerminal(row);
   }
 
-  /** Soft delete: stops keep pointing to it (stage 2). */
+  /** Changes reach the terminal's stop (name, place, coordinates and status). */
+  async update(id: string, input: UpdateTerminalInput): Promise<Terminal> {
+    await this.find(id);
+    await this.assertBranch(input.branchId);
+    if (input.active === false) await this.assertNotInRoutes(id);
+    const row = await this.prisma.$transaction(async (tx) => {
+      const terminal = await tx.terminal.update({
+        where: { id },
+        data: input,
+        include: { branch: true },
+      });
+      await this.syncStop(tx, terminal);
+      return terminal;
+    });
+    return toTerminal(row);
+  }
+
+  /** Soft delete of the terminal and its stop, unless the stop is in an active route. */
   async deactivate(id: string): Promise<void> {
     await this.find(id);
-    await this.prisma.terminal.update({ where: { id }, data: { active: false } });
+    await this.assertNotInRoutes(id);
+    await this.prisma.$transaction(async (tx) => {
+      const terminal = await tx.terminal.update({ where: { id }, data: { active: false } });
+      await this.syncStop(tx, terminal);
+    });
+  }
+
+  private async syncStop(
+    tx: Prisma.TransactionClient,
+    terminal: Parameters<typeof stopData>[0] & { id: string },
+  ): Promise<void> {
+    const data = stopData(terminal);
+    await tx.stop.upsert({
+      where: { terminalId: terminal.id },
+      create: { ...data, terminalId: terminal.id },
+      update: data,
+    });
+  }
+
+  private async assertNotInRoutes(id: string): Promise<void> {
+    const inRoutes = await this.prisma.routeStop.count({
+      where: { stop: { terminalId: id }, route: { active: true } },
+    });
+    if (inRoutes > 0) {
+      throw new ConflictException(
+        'No podés dar de baja la terminal: su parada está en recorridos activos. Sacala de esos recorridos primero.',
+      );
+    }
   }
 
   private async find(id: string) {

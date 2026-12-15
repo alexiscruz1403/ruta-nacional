@@ -18,6 +18,7 @@ import { Select } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
+import { usePanel } from '@/lib/use-panel';
 import { api, toQuery } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/format';
 import { UserForm } from './user-form';
@@ -52,8 +53,7 @@ export function UsersPage() {
   const [role, setRole] = useState('');
   const [active, setActive] = useState('');
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<User | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const panel = usePanel<User>();
 
   const params = useMemo(() => ({ q, role, active, page, limit: LIMIT }), [q, role, active, page]);
   const query = useQuery({
@@ -67,8 +67,7 @@ export function UsersPage() {
     setPage(1);
   }, []);
   const open = (user: User | null) => {
-    setEditing(user);
-    setPanelOpen(true);
+    panel.show(user);
   };
   const filtered = Boolean(q || role || active);
 
@@ -153,10 +152,10 @@ export function UsersPage() {
         )}
       </Sheet>
       <UserForm
-        key={editing?.id ?? 'new'}
-        open={panelOpen}
-        onOpenChange={setPanelOpen}
-        user={editing}
+        key={panel.formKey}
+        open={panel.open}
+        onOpenChange={panel.setOpen}
+        user={panel.editing}
       />
     </>
   );

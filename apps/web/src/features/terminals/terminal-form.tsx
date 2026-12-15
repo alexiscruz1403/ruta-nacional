@@ -1,12 +1,18 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type CreateTerminalInput, type Terminal, createTerminalSchema } from '@boleteria/shared';
+import {
+  type CreateTerminalInput,
+  type Province,
+  type Terminal,
+  createTerminalSchema,
+} from '@boleteria/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { type z } from 'zod';
+import { ProvinceSelect } from '@/components/province-select';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
@@ -34,7 +40,8 @@ export function TerminalForm({ open, onOpenChange, terminal }: Props) {
     values: {
       name: terminal?.name ?? '',
       city: terminal?.city ?? '',
-      province: terminal?.province ?? '',
+      // Empty until picked; the schema asks for one of the list.
+      province: (terminal?.province ?? '') as Province,
       address: terminal?.address ?? '',
       branchId: terminal?.branchId ?? '',
       lat: terminal?.lat ?? '',
@@ -70,7 +77,7 @@ export function TerminalForm({ open, onOpenChange, terminal }: Props) {
       onOpenChange={onOpenChange}
       busy={save.isPending}
       title={terminal ? `Editar ${terminal.name}` : 'Nueva terminal'}
-      description="Lugares físicos de embarque. Las paradas pueden asociarse a una terminal."
+      description="Lugares físicos de embarque. Cada terminal es también una parada de los recorridos."
       footer={
         <>
           <Button variant="line" onClick={() => onOpenChange(false)} disabled={save.isPending}>
@@ -82,7 +89,13 @@ export function TerminalForm({ open, onOpenChange, terminal }: Props) {
         </>
       }
     >
-      <form id="terminal-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+      <form
+        autoComplete="off"
+        id="terminal-form"
+        noValidate
+        onSubmit={onSubmit}
+        className="flex flex-col gap-5"
+      >
         {error ? (
           <Notice tone="bad" title="No pudimos guardar">
             {error}
@@ -96,7 +109,7 @@ export function TerminalForm({ open, onOpenChange, terminal }: Props) {
             {(p) => <Input {...p} {...form.register('city')} />}
           </Field>
           <Field label="Provincia" error={errors.province?.message}>
-            {(p) => <Input {...p} {...form.register('province')} />}
+            {(p) => <ProvinceSelect {...p} {...form.register('province')} />}
           </Field>
         </div>
         <Field label="Dirección" error={errors.address?.message}>

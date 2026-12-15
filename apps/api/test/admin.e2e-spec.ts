@@ -220,8 +220,19 @@ describe('Base administration (e2e)', () => {
       await ctx.http
         .post(`${API}/terminals`)
         .set(as.ADMIN.auth)
-        .send({ name: 'X', city: 'X', province: 'X', address: 'X', lat: 120 })
+        .send({ name: 'X', city: 'X', province: 'Mendoza', address: 'X', lat: 120 })
         .expect(400);
+    });
+
+    it('only takes Argentine provinces from the list', async () => {
+      const res = await ctx.http
+        .post(`${API}/terminals`)
+        .set(as.ADMIN.auth)
+        .send({ name: 'X', city: 'X', province: 'Mendosa', address: 'X' })
+        .expect(400);
+      expect(res.body.details).toContainEqual(
+        expect.objectContaining({ path: ['province'], message: 'Elegí una provincia.' }),
+      );
     });
   });
 

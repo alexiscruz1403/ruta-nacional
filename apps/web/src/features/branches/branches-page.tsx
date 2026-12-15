@@ -18,6 +18,7 @@ import { Select } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
+import { usePanel } from '@/lib/use-panel';
 import { api, toQuery } from '@/lib/api-client';
 import { BranchForm } from './branch-form';
 
@@ -43,8 +44,7 @@ export function BranchesPage() {
   const [q, setQ] = useState('');
   const [active, setActive] = useState('');
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<Branch | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const panel = usePanel<Branch>();
 
   const params = useMemo(() => ({ q, active, page, limit: LIMIT }), [q, active, page]);
   const query = useQuery({
@@ -58,8 +58,7 @@ export function BranchesPage() {
     setPage(1);
   }, []);
   const open = (branch: Branch | null) => {
-    setEditing(branch);
-    setPanelOpen(true);
+    panel.show(branch);
   };
   const filtered = Boolean(q || active);
 
@@ -137,10 +136,10 @@ export function BranchesPage() {
         )}
       </Sheet>
       <BranchForm
-        key={editing?.id ?? 'new'}
-        open={panelOpen}
-        onOpenChange={setPanelOpen}
-        branch={editing}
+        key={panel.formKey}
+        open={panel.open}
+        onOpenChange={panel.setOpen}
+        branch={panel.editing}
       />
     </>
   );

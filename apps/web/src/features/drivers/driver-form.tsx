@@ -90,7 +90,13 @@ function NewDriverForm({ open, onOpenChange }: Props) {
         </>
       }
     >
-      <form id="driver-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+      <form
+        autoComplete="off"
+        id="driver-form"
+        noValidate
+        onSubmit={onSubmit}
+        className="flex flex-col gap-5"
+      >
         {error ? (
           <Notice tone="bad" title="No pudimos crear el conductor">
             {error}
@@ -162,7 +168,13 @@ function LicenseForm({ open, onOpenChange, driver }: Props & { driver: Driver })
         </>
       }
     >
-      <form id="license-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+      <form
+        autoComplete="off"
+        id="license-form"
+        noValidate
+        onSubmit={onSubmit}
+        className="flex flex-col gap-5"
+      >
         {error ? (
           <Notice tone="bad" title="No pudimos guardar">
             {error}
