@@ -62,14 +62,12 @@ export function LineDetailPage({ id }: { id: string }) {
       <PageHeader
         title={`${line!.code} ${line!.name}`}
         description="Ordená las paradas, cargá los minutos desde el origen y la tarifa acumulada."
+        badge={<ActiveTag active={line!.active} />}
         actions={
-          <>
-            <ActiveTag active={line!.active} />
-            <Button variant="line" onClick={() => editPanel.show(null)}>
-              <Pencil aria-hidden />
-              Editar línea
-            </Button>
-          </>
+          <Button variant="line" onClick={() => editPanel.show(null)}>
+            <Pencil aria-hidden />
+            Editar línea
+          </Button>
         }
       />
 

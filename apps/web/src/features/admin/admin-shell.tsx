@@ -47,14 +47,7 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
                           : 'text-on-shell-2 hover:bg-on-shell/8 hover:text-on-shell',
                       )}
                     >
-                      {/* The active underline spans from the icon to the end of the label. */}
-                      <span
-                        className={cn(
-                          'relative flex h-full items-center gap-3',
-                          active &&
-                            'after:absolute after:inset-x-0 after:bottom-1 after:h-0.5 after:bg-signal',
-                        )}
-                      >
+                      <span className="flex h-full items-center gap-3">
                         <item.icon aria-hidden className="size-[18px]" />
                         {item.label}
                       </span>
