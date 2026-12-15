@@ -3,7 +3,9 @@ import {
   type Line,
   type Paginated,
   ROUTE_DIRECTION_LABELS,
+  type Schedule,
   type Vehicle,
+  crossesMidnight,
 } from '@boleteria/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
@@ -49,6 +51,16 @@ export function useDriverOptions() {
     select: (res) => res.data,
     staleTime: 60_000,
   });
+}
+
+/** Last departure, with `⁺¹` when the service runs past midnight. */
+export function lastDepartureLabel(s: Pick<Schedule, 'firstDeparture' | 'lastDeparture'>) {
+  return `${s.lastDeparture ?? ''}${crossesMidnight(s) ? '⁺¹' : ''}`;
+}
+
+/** `07:30`, or `07:00 a 01:00⁺¹` for a frequency schedule. */
+export function describeTimes(s: Pick<Schedule, 'firstDeparture' | 'lastDeparture'>) {
+  return s.lastDeparture ? `${s.firstDeparture} a ${lastDepartureLabel(s)}` : s.firstDeparture;
 }
 
 export function vehicleLabel(v: { plate: string; internalNumber: string | null }) {

@@ -22,6 +22,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { plural } from '@/lib/format';
+import { describeTimes } from './options';
 
 function rangeError(from: string, to: string): string | null {
   if (!from || !to) return 'Elegí las dos fechas.';
@@ -189,7 +190,7 @@ export function GeneratorPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold tabular">
                         {s.lastDeparture
-                          ? `${s.firstDeparture} a ${s.lastDeparture}, cada ${s.frequencyMinutes} min`
+                          ? `${describeTimes(s)}, cada ${s.frequencyMinutes} min`
                           : s.firstDeparture}
                       </span>
                       <span className="block truncate text-[13px] text-ink-3">

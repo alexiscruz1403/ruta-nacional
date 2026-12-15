@@ -22,10 +22,10 @@ import { api, toQuery } from '@/lib/api-client';
 import { formatDate } from '@/lib/format';
 import { usePanel } from '@/lib/use-panel';
 import { UnassignedTag } from '../trips/trip-tags';
-import { useLineOptions } from './options';
+import { describeTimes, lastDepartureLabel, useLineOptions } from './options';
 import { ScheduleForm } from './schedule-form';
 
-/** `07:30` or `06:00 a 22:00` with `cada 30 min` below. */
+/** `07:30` or `06:00 a 22:00` (`⁺¹` past midnight) with `cada 30 min` below. */
 function Departures({ s }: { s: Schedule }) {
   if (!s.lastDeparture) {
     return <p className="font-display text-[22px] font-bold tabular">{s.firstDeparture}</p>;
@@ -34,7 +34,7 @@ function Departures({ s }: { s: Schedule }) {
     <div>
       <p className="font-display text-[22px] font-bold tabular">
         {s.firstDeparture} <span className="text-[15px] font-semibold text-ink-3">a</span>{' '}
-        {s.lastDeparture}
+        {lastDepartureLabel(s)}
       </p>
       <p className="text-[13px] text-ink-3">cada {s.frequencyMinutes} min</p>
     </div>
@@ -197,7 +197,7 @@ export function SchedulesPage() {
               onRowClick={(s) => panel.show(s)}
               renderCard={(s) => (
                 <DataCard
-                  title={`${s.lineCode} ${s.lastDeparture ? `${s.firstDeparture} a ${s.lastDeparture}` : s.firstDeparture}`}
+                  title={`${s.lineCode} ${describeTimes(s)}`}
                   subtitle={`${route(s)} · ${describeDays(s.daysOfWeek)}`}
                   status={<ActiveTag active={s.active} />}
                   meta={s.frequencyMinutes ? `cada ${s.frequencyMinutes} min` : undefined}
