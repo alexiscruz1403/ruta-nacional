@@ -70,7 +70,7 @@ export function TerminalForm({ open, onOpenChange, terminal }: Props) {
       onOpenChange={onOpenChange}
       busy={save.isPending}
       title={terminal ? `Editar ${terminal.name}` : 'Nueva terminal'}
-      description="Lugares físicos de embarque. Las paradas pueden asociarse a una terminal."
+      description="Lugares físicos de embarque. Cada terminal es también una parada de los recorridos."
       footer={
         <>
           <Button variant="line" onClick={() => onOpenChange(false)} disabled={save.isPending}>

@@ -425,16 +425,20 @@ async function seedFleetAndNetwork(
   }
 
   const stopIds = new Map<string, string>();
-  const stopData: Prisma.StopUncheckedCreateInput[] = [
-    // Every terminal is also a stop, with the terminal's place.
-    ...TERMINALS.map(({ branch: _branch, ...t }) => ({
-      ...t,
-      terminalId: terminalIds.get(t.name) ?? null,
-    })),
-    ...STOPS,
-  ];
+  // Every terminal is also a stop with the terminal's place (TerminalsService keeps it in sync).
+  for (const { branch: _branch, ...t } of TERMINALS) {
+    const terminalId = terminalIds.get(t.name)!;
+    const data = { ...t, active: true };
+    const row = await prisma.stop.upsert({
+      where: { terminalId },
+      create: { ...data, terminalId },
+      update: data,
+    });
+    stopIds.set(t.name, row.id);
+  }
+  const stopData: Prisma.StopUncheckedCreateInput[] = [...STOPS];
   for (const data of stopData) {
-    const existing = await prisma.stop.findFirst({ where: { name: data.name } });
+    const existing = await prisma.stop.findFirst({ where: { name: data.name, terminalId: null } });
     const row = existing
       ? await prisma.stop.update({ where: { id: existing.id }, data: { ...data, active: true } })
       : await prisma.stop.create({ data });
@@ -486,7 +490,7 @@ async function seedFleetAndNetwork(
     }
   }
 
-  return `${LAYOUTS.length} seat layouts, ${VEHICLES.length} vehicles, ${DRIVERS.length} drivers, ${stopData.length} stops, ${LINES.length} lines with outbound and return`;
+  return `${LAYOUTS.length} seat layouts, ${VEHICLES.length} vehicles, ${DRIVERS.length} drivers, ${TERMINALS.length + stopData.length} stops, ${LINES.length} lines with outbound and return`;
 }
 
 async function main(): Promise<void> {

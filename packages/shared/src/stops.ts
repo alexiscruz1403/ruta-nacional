@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { optionalText, queryBoolean, requiredText, uuidSchema } from './common';
+import { optionalText, queryBoolean, requiredText } from './common';
 import { paginationQuerySchema } from './pagination';
 
 const coordinate = (min: number, max: number, label: string) =>
@@ -17,7 +17,6 @@ export const createStopSchema = z.object({
   city: requiredText(100, 'La ciudad'),
   province: requiredText(100, 'La provincia'),
   address: optionalText(200),
-  terminalId: z.preprocess((v) => (v === '' ? null : v), uuidSchema.nullable().optional()),
   lat: coordinate(-90, 90, 'latitud').optional(),
   lng: coordinate(-180, 180, 'longitud').optional(),
 });

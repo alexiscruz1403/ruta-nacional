@@ -35,7 +35,7 @@ const columns: TableColumn<Stop>[] = col.columns([
           <div>
             <p className="font-semibold">{c.getValue()}</p>
             <p className="text-[13px] text-ink-3">
-              {s.terminalName ? `Terminal ${s.terminalName}` : (s.address ?? 'Sin dirección')}
+              {s.terminalId ? 'Terminal' : (s.address ?? 'Sin dirección')}
             </p>
           </div>
         </div>
@@ -146,7 +146,7 @@ export function StopsPage() {
               renderCard={(s) => (
                 <DataCard
                   title={s.name}
-                  subtitle={`${s.city}, ${s.province}`}
+                  subtitle={`${s.terminalId ? 'Terminal · ' : ''}${s.city}, ${s.province}`}
                   status={<ActiveTag active={s.active} />}
                   meta={s.routeCount ? plural(s.routeCount, 'recorrido') : undefined}
                 />

@@ -110,6 +110,80 @@ describe('Network (e2e)', () => {
     });
   });
 
+  describe('terminals are stops', () => {
+    async function createTerminal(): Promise<string> {
+      const res = await ctx.http
+        .post(`${API}/terminals`)
+        .set(as.ADMIN.auth)
+        .send({
+          name: 'Terminal de Córdoba',
+          city: 'Córdoba',
+          province: 'Córdoba',
+          address: 'Bv. Perón 380',
+        })
+        .expect(201);
+      return res.body.id as string;
+    }
+
+    const terminalStop = async () => {
+      const res = await ctx.http.get(`${API}/stops?q=Terminal`).set(as.OPERATOR.auth).expect(200);
+      return res.body.data.find((s: { terminalId: string | null }) => s.terminalId);
+    };
+
+    it('creating a terminal creates its stop and editing it keeps them in sync', async () => {
+      const id = await createTerminal();
+      expect(await terminalStop()).toMatchObject({
+        name: 'Terminal de Córdoba',
+        city: 'Córdoba',
+        terminalId: id,
+        active: true,
+      });
+
+      await ctx.http
+        .patch(`${API}/terminals/${id}`)
+        .set(as.ADMIN.auth)
+        .send({ name: 'Terminal Córdoba', address: 'Bv. Perón 400' })
+        .expect(200);
+      expect(await terminalStop()).toMatchObject({
+        name: 'Terminal Córdoba',
+        address: 'Bv. Perón 400',
+      });
+    });
+
+    it('the stop of a terminal is edited only from the terminal', async () => {
+      await createTerminal();
+      const stop = await terminalStop();
+      const res = await ctx.http
+        .patch(`${API}/stops/${stop.id}`)
+        .set(as.OPERATOR.auth)
+        .send({ name: 'Otra' })
+        .expect(409);
+      expect(res.body.message).toMatch(/se edita desde Terminales/);
+      await ctx.http.delete(`${API}/stops/${stop.id}`).set(as.OPERATOR.auth).expect(409);
+    });
+
+    it('retiring a terminal retires its stop, unless the stop is in an active route', async () => {
+      const id = await createTerminal();
+      const stop = await terminalStop();
+      const other = await createStop('Villa María');
+      const { routeId } = await createLineWithRoute();
+      await ctx.http
+        .put(`${API}/routes/${routeId}/stops`)
+        .set(as.OPERATOR.auth)
+        .send({ stops: [row(other, 0, 0), row(stop.id, 120, 9000)] })
+        .expect(200);
+      const blocked = await ctx.http
+        .delete(`${API}/terminals/${id}`)
+        .set(as.ADMIN.auth)
+        .expect(409);
+      expect(blocked.body.message).toMatch(/recorridos activos/);
+
+      await ctx.http.delete(`${API}/routes/${routeId}`).set(as.OPERATOR.auth).expect(204);
+      await ctx.http.delete(`${API}/terminals/${id}`).set(as.ADMIN.auth).expect(204);
+      expect(await terminalStop()).toMatchObject({ id: stop.id, active: false });
+    });
+  });
+
   describe('lines and routes', () => {
     it('normalizes the code and rejects a repeated code or direction', async () => {
       const { lineId } = await createLineWithRoute();
