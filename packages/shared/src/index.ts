@@ -7,6 +7,7 @@ export * from './drivers';
 export * from './files';
 export * from './lines';
 export * from './pagination';
+export * from './provinces';
 export * from './routes';
 export * from './seat-layouts';
 export * from './stops';

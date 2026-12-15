@@ -1,13 +1,19 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type CreateStopInput, type Stop, createStopSchema } from '@boleteria/shared';
+import {
+  type CreateStopInput,
+  type Province,
+  type Stop,
+  createStopSchema,
+} from '@boleteria/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { type z } from 'zod';
+import { ProvinceSelect } from '@/components/province-select';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
@@ -90,7 +96,8 @@ function EditableStopForm({ open, onOpenChange, stop }: Props) {
     values: {
       name: stop?.name ?? '',
       city: stop?.city ?? '',
-      province: stop?.province ?? '',
+      // Empty until picked; the schema asks for one of the list.
+      province: (stop?.province ?? '') as Province,
       address: stop?.address ?? '',
       lat: stop?.lat ?? '',
       lng: stop?.lng ?? '',
@@ -148,7 +155,7 @@ function EditableStopForm({ open, onOpenChange, stop }: Props) {
             {(p) => <Input {...p} {...form.register('city')} />}
           </Field>
           <Field label="Provincia" error={errors.province?.message}>
-            {(p) => <Input {...p} {...form.register('province')} />}
+            {(p) => <ProvinceSelect {...p} {...form.register('province')} />}
           </Field>
         </div>
         <Field label="Dirección" error={errors.address?.message} hint="Opcional">

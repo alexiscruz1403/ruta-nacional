@@ -38,7 +38,7 @@ const TERMINALS = [
   {
     name: 'Terminal de Retiro',
     city: 'Buenos Aires',
-    province: 'Buenos Aires',
+    province: 'Ciudad Autónoma de Buenos Aires',
     address: 'Av. Antártida Argentina 1250',
     lat: -34.5889,
     lng: -58.3746,

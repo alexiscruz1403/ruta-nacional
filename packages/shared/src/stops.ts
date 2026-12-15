@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { optionalText, queryBoolean, requiredText } from './common';
 import { paginationQuerySchema } from './pagination';
+import { provinceSchema } from './provinces';
 
 const coordinate = (min: number, max: number, label: string) =>
   z.preprocess(
@@ -15,7 +16,7 @@ const coordinate = (min: number, max: number, label: string) =>
 export const createStopSchema = z.object({
   name: requiredText(100, 'El nombre'),
   city: requiredText(100, 'La ciudad'),
-  province: requiredText(100, 'La provincia'),
+  province: provinceSchema,
   address: optionalText(200),
   lat: coordinate(-90, 90, 'latitud').optional(),
   lng: coordinate(-180, 180, 'longitud').optional(),
