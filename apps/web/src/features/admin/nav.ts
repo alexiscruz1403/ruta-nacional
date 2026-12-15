@@ -4,6 +4,8 @@ import {
   Building,
   Building2,
   Bus,
+  CalendarDays,
+  Clock,
   IdCard,
   LayoutDashboard,
   type LucideIcon,
@@ -28,8 +30,8 @@ export interface NavGroup {
 }
 
 /**
- * Back office rail (docs/DESIGN.md §6.2). Items are added stage by stage: Operación and
- * Análisis fill up from stage 3 on.
+ * Back office rail (docs/DESIGN.md §6.2). Items are added stage by stage: Análisis fills up
+ * with the reports.
  */
 /** Network and fleet are managed by admins and operations (SPEC §4). */
 const NETWORK: readonly Role[] = ['ADMIN', 'OPERATOR'];
@@ -45,6 +47,12 @@ export const NAV: NavGroup[] = [
         roles: ['ADMIN', 'OPERATOR', 'SELLER'],
         exact: true,
       },
+      {
+        href: '/admin/viajes',
+        label: 'Viajes',
+        icon: CalendarDays,
+        roles: ['ADMIN', 'OPERATOR', 'SELLER'],
+      },
     ],
   },
   {
@@ -52,6 +60,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: '/admin/lineas', label: 'Líneas', icon: Route, roles: NETWORK },
       { href: '/admin/paradas', label: 'Paradas', icon: MapPin, roles: NETWORK },
+      { href: '/admin/horarios', label: 'Horarios', icon: Clock, roles: NETWORK },
     ],
   },
   {
