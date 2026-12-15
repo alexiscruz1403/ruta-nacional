@@ -18,6 +18,7 @@ import { Select } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
+import { usePanel } from '@/lib/use-panel';
 import { api, toQuery } from '@/lib/api-client';
 import { plural } from '@/lib/format';
 import { StopForm } from './stop-form';
@@ -64,8 +65,7 @@ export function StopsPage() {
   const [q, setQ] = useState('');
   const [active, setActive] = useState('');
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<Stop | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const panel = usePanel<Stop>();
 
   const params = useMemo(() => ({ q, active, page, limit: LIMIT }), [q, active, page]);
   const query = useQuery({
@@ -79,8 +79,7 @@ export function StopsPage() {
     setPage(1);
   }, []);
   const open = (stop: Stop | null) => {
-    setEditing(stop);
-    setPanelOpen(true);
+    panel.show(stop);
   };
   const filtered = Boolean(q || active);
 
@@ -162,10 +161,10 @@ export function StopsPage() {
         )}
       </Sheet>
       <StopForm
-        key={editing?.id ?? 'new'}
-        open={panelOpen}
-        onOpenChange={setPanelOpen}
-        stop={editing}
+        key={panel.formKey}
+        open={panel.open}
+        onOpenChange={panel.setOpen}
+        stop={panel.editing}
       />
     </>
   );

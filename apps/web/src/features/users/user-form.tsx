@@ -136,7 +136,13 @@ export function UserForm({ open, onOpenChange, user }: Props) {
         </>
       }
     >
-      <form id="user-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+      <form
+        autoComplete="off"
+        id="user-form"
+        noValidate
+        onSubmit={onSubmit}
+        className="flex flex-col gap-5"
+      >
         {error ? (
           <Notice tone="bad" title="No pudimos guardar">
             {error}

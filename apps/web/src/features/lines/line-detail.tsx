@@ -21,6 +21,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { ErrorState, TableSkeleton } from '@/components/ui/states';
 import { ApiRequestError, api } from '@/lib/api-client';
+import { usePanel } from '@/lib/use-panel';
 import { LineForm } from './line-form';
 import { RouteEditor } from './route-editor';
 
@@ -36,7 +37,7 @@ function useRoute(id: string | undefined) {
 export function LineDetailPage({ id }: { id: string }) {
   const query = useQuery({ queryKey: ['lines', id], queryFn: () => api<Line>(`/lines/${id}`) });
   const [direction, setDirection] = useState<RouteDirection>('OUTBOUND');
-  const [editOpen, setEditOpen] = useState(false);
+  const editPanel = usePanel<null>();
 
   const line = query.data;
   const routeOf = (d: RouteDirection) => line?.routes.find((r) => r.direction === d);
@@ -64,7 +65,7 @@ export function LineDetailPage({ id }: { id: string }) {
         actions={
           <>
             <ActiveTag active={line!.active} />
-            <Button variant="line" onClick={() => setEditOpen(true)}>
+            <Button variant="line" onClick={() => editPanel.show(null)}>
               <Pencil aria-hidden />
               Editar línea
             </Button>
@@ -96,7 +97,12 @@ export function LineDetailPage({ id }: { id: string }) {
         </div>
       )}
 
-      <LineForm key={line!.updatedAt} open={editOpen} onOpenChange={setEditOpen} line={line!} />
+      <LineForm
+        key={`${line!.updatedAt}-${editPanel.formKey}`}
+        open={editPanel.open}
+        onOpenChange={editPanel.setOpen}
+        line={line!}
+      />
     </>
   );
 }
@@ -141,6 +147,7 @@ function NewRoute({ line, direction }: { line: Line; direction: RouteDirection }
         </Notice>
       ) : null}
       <form
+        autoComplete="off"
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
@@ -182,6 +189,7 @@ function RouteHeader({ route }: { route: RouteDetail }) {
   return (
     <Sheet className="flex flex-wrap items-end justify-between gap-4 p-5">
       <form
+        autoComplete="off"
         className="flex flex-1 flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();

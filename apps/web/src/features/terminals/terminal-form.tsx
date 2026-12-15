@@ -89,7 +89,13 @@ export function TerminalForm({ open, onOpenChange, terminal }: Props) {
         </>
       }
     >
-      <form id="terminal-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+      <form
+        autoComplete="off"
+        id="terminal-form"
+        noValidate
+        onSubmit={onSubmit}
+        className="flex flex-col gap-5"
+      >
         {error ? (
           <Notice tone="bad" title="No pudimos guardar">
             {error}

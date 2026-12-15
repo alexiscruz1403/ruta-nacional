@@ -123,7 +123,13 @@ export function VehicleForm({ open, onOpenChange, vehicle }: Props) {
         </>
       }
     >
-      <form id="vehicle-form" noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+      <form
+        autoComplete="off"
+        id="vehicle-form"
+        noValidate
+        onSubmit={onSubmit}
+        className="flex flex-col gap-5"
+      >
         {error ? (
           <Notice tone="bad" title="No pudimos guardar">
             {error}
