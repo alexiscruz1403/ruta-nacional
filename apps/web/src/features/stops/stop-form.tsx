@@ -19,6 +19,8 @@ import { Field, Input } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { SidePanel } from '@/components/ui/side-panel';
 import { Switch } from '@/components/ui/switch';
+import { canOpen } from '@/features/admin/nav';
+import { useAuth } from '@/features/auth/auth-provider';
 import { api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
 import { plural } from '@/lib/format';
@@ -41,6 +43,8 @@ export function StopForm(props: Props) {
 
 /** A terminal's stop follows its terminal: it is shown here and edited from Terminales. */
 function TerminalStopPanel({ open, onOpenChange, stop }: Props & { stop: Stop }) {
+  const { user } = useAuth();
+  const canEditTerminals = user ? canOpen(user.role, '/admin/terminales') : false;
   const place = [stop.address, stop.city, stop.province].filter(Boolean).join(', ');
   return (
     <SidePanel
@@ -53,16 +57,18 @@ function TerminalStopPanel({ open, onOpenChange, stop }: Props & { stop: Stop })
           <Button variant="line" onClick={() => onOpenChange(false)}>
             Cerrar
           </Button>
-          <Button asChild>
-            <Link href="/admin/terminales">Ir a Terminales</Link>
-          </Button>
+          {canEditTerminals ? (
+            <Button asChild>
+              <Link href="/admin/terminales">Ir a Terminales</Link>
+            </Button>
+          ) : null}
         </>
       }
     >
       <div className="flex flex-col gap-5">
         <Notice tone="info" title="Se edita desde Terminales">
-          Esta parada es la terminal {stop.terminalName ?? stop.name}. Sus datos, su ubicación y su
-          estado se toman de la terminal.
+          Sus datos, su ubicación y su estado se toman de la terminal
+          {canEditTerminals ? '.' : ': si hay que cambiarlos, pedíselo a un administrador.'}
         </Notice>
         <dl className="grid gap-4 text-[15px]">
           <div>
