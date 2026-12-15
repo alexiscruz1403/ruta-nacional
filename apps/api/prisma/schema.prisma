@@ -95,6 +95,7 @@ model Terminal {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  stops  Stop[]
 
   @@map("terminals")
 }
@@ -118,6 +119,7 @@ model User {
   refreshTokens RefreshToken[]
   tokens        UserToken[]
   uploadedFiles StoredFile[]
+  driverProfile DriverProfile?
 
   @@index([role, active])
   @@map("users")
@@ -172,7 +174,175 @@ model StoredFile {
 
   uploadedBy     User?             @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   companyLogoFor CompanySettings[]
+  vehiclePhotoFor Vehicle[]
 
   @@index([status, createdAt])
   @@map("files")
+}
+
+// ─── Stage 2: fleet and network ───────────────────────────────────────────────
+
+enum SeatType {
+  SEMI_CAMA
+  CAMA
+  EJECUTIVO
+
+  @@map("seat_type")
+}
+
+enum VehicleStatus {
+  ACTIVE
+  MAINTENANCE
+  INACTIVE
+
+  @@map("vehicle_status")
+}
+
+enum RouteDirection {
+  OUTBOUND
+  RETURN
+
+  @@map("route_direction")
+}
+
+model DriverProfile {
+  userId           String   @id @map("user_id") @db.Uuid
+  licenseNumber    String   @unique @map("license_number") @db.VarChar(30)
+  licenseCategory  String?  @map("license_category") @db.VarChar(20)
+  licenseExpiresAt DateTime @map("license_expires_at") @db.Date
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("driver_profiles")
+}
+
+model SeatLayout {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String   @db.VarChar(100)
+  decks     Int      @db.SmallInt
+  rows      Int      @db.SmallInt
+  cols      Int      @db.SmallInt
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  seats    LayoutSeat[]
+  vehicles Vehicle[]
+
+  @@map("seat_layouts")
+}
+
+model LayoutSeat {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  layoutId   String   @map("layout_id") @db.Uuid
+  seatNumber Int      @map("seat_number")
+  deck       Int      @db.SmallInt
+  row        Int      @db.SmallInt
+  col        Int      @db.SmallInt
+  seatType   SeatType @map("seat_type")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  layout SeatLayout @relation(fields: [layoutId], references: [id], onDelete: Cascade)
+
+  @@unique([layoutId, seatNumber])
+  @@unique([layoutId, deck, row, col])
+  @@map("layout_seats")
+}
+
+model Vehicle {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plate          String        @unique @db.VarChar(10)
+  internalNumber String?       @map("internal_number") @db.VarChar(10)
+  brand          String        @db.VarChar(60)
+  model          String        @db.VarChar(60)
+  year           Int           @db.SmallInt
+  photoFileId    String?       @map("photo_file_id") @db.Uuid
+  layoutId       String        @map("layout_id") @db.Uuid
+  capacity       Int
+  status         VehicleStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  photo  StoredFile? @relation(fields: [photoFileId], references: [id], onDelete: SetNull)
+  layout SeatLayout  @relation(fields: [layoutId], references: [id])
+
+  @@index([status])
+  @@map("vehicles")
+}
+
+model Line {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String   @unique @db.VarChar(10)
+  name      String   @db.VarChar(120)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  routes Route[]
+
+  @@map("lines")
+}
+
+model Route {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lineId    String         @map("line_id") @db.Uuid
+  name      String         @db.VarChar(150)
+  direction RouteDirection
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  line  Line        @relation(fields: [lineId], references: [id])
+  stops RouteStop[]
+
+  @@unique([lineId, direction])
+  @@map("routes")
+}
+
+model Stop {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String   @db.VarChar(100)
+  city       String   @db.VarChar(100)
+  province   String   @db.VarChar(100)
+  address    String?  @db.VarChar(200)
+  lat        Decimal? @db.Decimal(9, 6)
+  lng        Decimal? @db.Decimal(9, 6)
+  terminalId String?  @map("terminal_id") @db.Uuid
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  terminal   Terminal?   @relation(fields: [terminalId], references: [id], onDelete: SetNull)
+  routeStops RouteStop[]
+
+  // Trigram indexes for the stop autocomplete (SPEC §5.3).
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "stops_name_trgm_idx", type: Gin)
+  @@index([city(ops: raw("gin_trgm_ops"))], map: "stops_city_trgm_idx", type: Gin)
+  @@map("stops")
+}
+
+/// UNIQUE (route_id, stop_order) is DEFERRABLE INITIALLY DEFERRED and lives in the migration SQL.
+/// Prisma cannot model it: when `migrate dev` generates a new migration, delete the
+/// `DROP INDEX "route_stops_route_id_stop_order_key"` line it adds.
+model RouteStop {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  routeId          String   @map("route_id") @db.Uuid
+  stopId           String   @map("stop_id") @db.Uuid
+  stopOrder        Int      @map("stop_order") @db.SmallInt
+  minutesFromStart Int      @map("minutes_from_start")
+  dwellMinutes     Int      @default(0) @map("dwell_minutes") @db.SmallInt
+  fareFromStart    Decimal  @map("fare_from_start") @db.Decimal(12, 2)
+  boardingAllowed  Boolean  @default(true) @map("boarding_allowed")
+  alightingAllowed Boolean  @default(true) @map("alighting_allowed")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  route Route @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  stop  Stop  @relation(fields: [stopId], references: [id])
+
+  @@unique([routeId, stopId])
+  @@index([stopId, routeId])
+  @@map("route_stops")
 }
