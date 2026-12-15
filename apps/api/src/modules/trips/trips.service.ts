@@ -1,0 +1,211 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  type AssignTripInput,
+  type AssignmentOptions,
+  type CancelTripInput,
+  type CreateTripInput,
+  type ListTripsQuery,
+  type Paginated,
+  type TripDetail,
+  type TripSummary,
+  addDays,
+  dateInBuenosAires,
+  zonedToUtc,
+} from '@boleteria/shared';
+import { type RequestUser } from '../../common/auth/auth-user';
+import { pageArgs, paginated } from '../../common/dto/pagination';
+import { isExclusionViolation } from '../../common/prisma/errors';
+import { type Prisma } from '../../generated/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { AssignmentService, type TripWindow } from './assignment.service';
+import {
+  ASSIGNMENT_TAKEN,
+  type TripRow,
+  addMinutes,
+  fromDbDate,
+  toDbDate,
+  toTripDetail,
+  toTripSummary,
+  tripInclude,
+} from './trip-rules';
+
+const NOT_FOUND = 'No encontramos el viaje.';
+
+/** Days ahead that the driver sees in "Mis viajes". */
+const DRIVER_DAYS_AHEAD = 7;
+
+@Injectable()
+export class TripsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly assignment: AssignmentService,
+  ) {}
+
+  async list(q: ListTripsQuery): Promise<Paginated<TripSummary>> {
+    const where: Prisma.TripWhereInput = {
+      ...(q.from || q.to
+        ? {
+            serviceDate: {
+              ...(q.from ? { gte: toDbDate(q.from) } : {}),
+              ...(q.to ? { lte: toDbDate(q.to) } : {}),
+            },
+          }
+        : {}),
+      ...(q.routeId ? { routeId: q.routeId } : {}),
+      ...(q.lineId ? { route: { lineId: q.lineId } } : {}),
+      ...(q.scheduleId ? { scheduleId: q.scheduleId } : {}),
+      ...(q.driverId ? { driverId: q.driverId } : {}),
+      ...(q.status ? { status: q.status } : {}),
+      ...(q.unassigned === true ? { OR: [{ vehicleId: null }, { driverId: null }] } : {}),
+      ...(q.unassigned === false ? { vehicleId: { not: null }, driverId: { not: null } } : {}),
+    };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.trip.findMany({
+        where,
+        include: tripInclude,
+        orderBy: [{ departureAt: 'asc' }, { id: 'asc' }],
+        ...pageArgs(q),
+      }),
+      this.prisma.trip.count({ where }),
+    ]);
+    return paginated(rows.map(toTripSummary), total, q);
+  }
+
+  /** Drivers only see the trips assigned to them; any other one is a 404. */
+  async get(id: string, user: RequestUser): Promise<TripDetail> {
+    const trip = await this.find(id);
+    if (user.role === 'DRIVER' && trip.driverId !== user.id) throw new NotFoundException(NOT_FOUND);
+    return toTripDetail(trip);
+  }
+
+  /** Extra trip outside the schedules (SPEC §7, POST /trips). */
+  async create(input: CreateTripInput): Promise<TripDetail> {
+    const route = await this.prisma.route.findUnique({
+      where: { id: input.routeId },
+      include: {
+        stops: { orderBy: { stopOrder: 'desc' }, take: 1 },
+        _count: { select: { stops: true } },
+      },
+    });
+    if (!route) throw new NotFoundException('No encontramos el recorrido.');
+    if (!route.active || route._count.stops < 2) {
+      throw new BadRequestException({
+        message: 'El recorrido tiene que estar activo y tener al menos dos paradas.',
+        details: [{ path: ['routeId'], message: 'Elegí un recorrido activo con paradas.' }],
+      });
+    }
+    const departureAt = zonedToUtc(input.date, input.time);
+    if (departureAt <= new Date()) {
+      throw new BadRequestException({
+        message: 'La salida tiene que ser en el futuro.',
+        details: [{ path: ['time'], message: 'La salida tiene que ser en el futuro.' }],
+      });
+    }
+    const window: TripWindow = {
+      departureAt,
+      arrivalAt: addMinutes(departureAt, route.stops[0]!.minutesFromStart),
+      serviceDate: input.date,
+    };
+    const choice = { vehicleId: input.vehicleId, driverId: input.driverId };
+    try {
+      const row = await this.prisma.$transaction(async (tx) => {
+        await this.assignment.validate(window, choice, tx);
+        return tx.trip.create({
+          data: {
+            routeId: route.id,
+            serviceDate: toDbDate(input.date),
+            departureAt: window.departureAt,
+            arrivalAt: window.arrivalAt,
+            ...choice,
+          },
+          include: tripInclude,
+        });
+      });
+      return toTripDetail(row);
+    } catch (error) {
+      if (isExclusionViolation(error)) throw new ConflictException(ASSIGNMENT_TAKEN);
+      throw error;
+    }
+  }
+
+  async assignmentOptions(id: string): Promise<AssignmentOptions> {
+    const trip = await this.find(id);
+    return this.assignment.options(this.windowOf(trip));
+  }
+
+  async assign(id: string, input: AssignTripInput): Promise<TripDetail> {
+    const trip = await this.find(id);
+    this.assertEditable(trip);
+    try {
+      const row = await this.prisma.$transaction(async (tx) => {
+        await this.assignment.validate(this.windowOf(trip), input, tx);
+        return tx.trip.update({ where: { id }, data: input, include: tripInclude });
+      });
+      return toTripDetail(row);
+    } catch (error) {
+      if (isExclusionViolation(error)) throw new ConflictException(ASSIGNMENT_TAKEN);
+      throw error;
+    }
+  }
+
+  /**
+   * Cancelled trips free the vehicle and driver (the EXCLUDE constraints skip them).
+   * Refunds of sold tickets arrive with the payments (stage 5).
+   */
+  async cancel(id: string, input: CancelTripInput): Promise<TripDetail> {
+    const trip = await this.find(id);
+    if (trip.status !== 'SCHEDULED') {
+      throw new ConflictException('Solo se pueden cancelar los viajes programados.');
+    }
+    const row = await this.prisma.trip.update({
+      where: { id },
+      data: { status: 'CANCELLED', cancelReason: input.reason },
+      include: tripInclude,
+    });
+    return toTripDetail(row);
+  }
+
+  /** Trips of the driver from today on (SPEC §7, GET /drivers/me/trips). */
+  async forDriver(userId: string): Promise<TripSummary[]> {
+    const today = dateInBuenosAires();
+    const rows = await this.prisma.trip.findMany({
+      where: {
+        driverId: userId,
+        status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
+        serviceDate: { gte: toDbDate(today), lte: toDbDate(addDays(today, DRIVER_DAYS_AHEAD)) },
+      },
+      include: tripInclude,
+      orderBy: { departureAt: 'asc' },
+    });
+    return rows.map(toTripSummary);
+  }
+
+  private windowOf(trip: TripRow): TripWindow {
+    return {
+      departureAt: trip.departureAt,
+      arrivalAt: trip.arrivalAt,
+      serviceDate: fromDbDate(trip.serviceDate),
+      excludeTripId: trip.id,
+    };
+  }
+
+  private assertEditable(trip: TripRow): void {
+    if (trip.status !== 'SCHEDULED') {
+      throw new ConflictException('Solo se puede asignar un viaje programado.');
+    }
+    if (trip.departureAt <= new Date()) {
+      throw new ConflictException('El viaje ya salió: no se puede cambiar la asignación.');
+    }
+  }
+
+  private async find(id: string): Promise<TripRow> {
+    const row = await this.prisma.trip.findUnique({ where: { id }, include: tripInclude });
+    if (!row) throw new NotFoundException(NOT_FOUND);
+    return row;
+  }
+}

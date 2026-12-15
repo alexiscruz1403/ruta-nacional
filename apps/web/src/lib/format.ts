@@ -15,6 +15,59 @@ export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso)).replace(',', '');
 }
 
+const time = new Intl.DateTimeFormat('es-AR', {
+  timeZone: TZ,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
+
+/** `07:30` (docs/DESIGN.md §2.3). */
+export function formatTime(iso: string): string {
+  return time.format(new Date(iso));
+}
+
+/** Arrival time with `⁺¹` when it lands on a later day than the departure: `07:15⁺¹`. */
+export function formatArrival(departureIso: string, arrivalIso: string): string {
+  const days = Math.round(
+    (Date.parse(dayOf.format(new Date(arrivalIso))) -
+      Date.parse(dayOf.format(new Date(departureIso)))) /
+      86_400_000,
+  );
+  const sup = ['', '⁺¹', '⁺²', '⁺³'][Math.min(days, 3)] ?? '';
+  return `${formatTime(arrivalIso)}${sup}`;
+}
+
+const WEEKDAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const MONTH_SHORT = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+
+/** `Sáb 12 dic`, for a calendar day (docs/DESIGN.md §2.3, lists). */
+export function formatDayShort(day: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  return `${WEEKDAY_SHORT[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]}`;
+}
+
+/** `08/12`, for a calendar day in tables. */
+export function formatDayMonth(day: string): string {
+  const [, m, d] = day.split('-');
+  return `${d}/${m}`;
+}
+
 /** Calendar day without time zone shift: `2027-01-31` → `31/01/2027` (license expiry). */
 export function formatDate(day: string): string {
   const [y, m, d] = day.split('-');

@@ -33,6 +33,8 @@ const envSchema = z.object({
   // Email (Resend). Without a key the mails are written to the log (development and tests).
   RESEND_API_KEY: optional(z.string()),
   MAIL_FROM: z.string().default('Boletería <no-reply@boleteria.localhost>'),
+  // Days ahead that the nightly job generates from the active schedules (SPEC §9, stage 3).
+  TRIP_GENERATION_DAYS: z.coerce.number().int().min(1).max(90).default(30),
 });
 
 /** Only for development and tests: production must set its own secret. */

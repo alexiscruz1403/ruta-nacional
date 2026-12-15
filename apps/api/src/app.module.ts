@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ScheduleModule } from '@nestjs/schedule';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
@@ -19,8 +20,10 @@ import { FleetModule } from './modules/fleet/fleet.module';
 import { HealthModule } from './modules/health/health.module';
 import { MailModule } from './modules/mail/mail.module';
 import { NetworkModule } from './modules/network/network.module';
+import { SchedulesModule } from './modules/schedules/schedules.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { TerminalsModule } from './modules/terminals/terminals.module';
+import { TripsModule } from './modules/trips/trips.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -51,6 +54,7 @@ const isTest = process.env.NODE_ENV === 'test';
       skipIf: () => isTest,
     }),
     EventEmitterModule.forRoot(),
+    ScheduleModule.forRoot(),
     PrismaModule,
     StorageModule,
     MailModule,
@@ -64,6 +68,8 @@ const isTest = process.env.NODE_ENV === 'test';
     FleetModule,
     DriversModule,
     NetworkModule,
+    TripsModule,
+    SchedulesModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

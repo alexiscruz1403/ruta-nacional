@@ -2,9 +2,12 @@ import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { hash } from 'argon2';
 import {
+  ALL_DAYS_MASK,
   type SeatCell,
   type SeatType,
+  WORKDAYS_MASK,
   dateInBuenosAires,
+  expandSchedule,
   numberSeats,
   reverseRouteStops,
 } from '@boleteria/shared';
@@ -493,6 +496,146 @@ async function seedFleetAndNetwork(
   return `${LAYOUTS.length} seat layouts, ${VEHICLES.length} vehicles, ${DRIVERS.length} drivers, ${TERMINALS.length + stopData.length} stops, ${LINES.length} lines with outbound and return`;
 }
 
+/**
+ * Schedules of the demo. Defaults are chosen so they never overlap: each vehicle and driver
+ * runs one trip a day. Some have no defaults (or a driver with an expired license) so the
+ * back office shows trips to assign by hand.
+ */
+const SCHEDULES: {
+  line: string;
+  direction: 'OUTBOUND' | 'RETURN';
+  first: string;
+  last?: string;
+  every?: number;
+  days: number;
+  vehicle?: string;
+  driver?: string;
+}[] = [
+  {
+    line: 'L1',
+    direction: 'OUTBOUND',
+    first: '07:00',
+    days: ALL_DAYS_MASK,
+    vehicle: 'AE123BC',
+    driver: 'conductor@demo.com',
+  },
+  {
+    line: 'L1',
+    direction: 'OUTBOUND',
+    first: '22:30',
+    days: ALL_DAYS_MASK,
+    vehicle: 'AG654LM',
+    driver: 'silvina.paz@demo.com',
+  },
+  {
+    line: 'L1',
+    direction: 'RETURN',
+    first: '08:00',
+    days: ALL_DAYS_MASK,
+    vehicle: 'AE456DF',
+    driver: 'hector.medina@demo.com',
+  },
+  { line: 'L2', direction: 'OUTBOUND', first: '08:00', last: '20:00', every: 180, days: 112 },
+  {
+    line: 'L2',
+    direction: 'RETURN',
+    first: '18:00',
+    days: ALL_DAYS_MASK,
+    vehicle: 'AF789GH',
+    driver: 'diego.luna@demo.com',
+  },
+  {
+    line: 'L3',
+    direction: 'OUTBOUND',
+    first: '20:00',
+    days: ALL_DAYS_MASK,
+    vehicle: 'AG987NP',
+    driver: 'carla.ortiz@demo.com',
+  },
+  { line: 'L3', direction: 'RETURN', first: '19:00', days: 1 | 4 | 16, vehicle: 'AH147QR' },
+  { line: 'L4', direction: 'OUTBOUND', first: '09:30', days: WORKDAYS_MASK, vehicle: 'AH258ST' },
+  { line: 'L4', direction: 'RETURN', first: '14:00', days: WORKDAYS_MASK },
+];
+
+/** Days of trips the seed generates, like the nightly job (TRIP_GENERATION_DAYS). */
+const SEED_TRIP_DAYS = 30;
+
+const toTime = (t: string) => new Date(`1970-01-01T${t}:00Z`);
+
+async function seedSchedules(prisma: PrismaClient): Promise<string> {
+  const today = dateInBuenosAires();
+  const validTo = addDays(today, 180);
+  const now = new Date();
+  let schedules = 0;
+  let trips = 0;
+  for (const s of SCHEDULES) {
+    const route = await prisma.route.findFirstOrThrow({
+      where: { direction: s.direction, line: { code: s.line } },
+      include: { stops: { orderBy: { stopOrder: 'desc' }, take: 1 } },
+    });
+    const vehicle = s.vehicle
+      ? await prisma.vehicle.findUniqueOrThrow({ where: { plate: s.vehicle } })
+      : null;
+    const driver = s.driver
+      ? await prisma.user.findUniqueOrThrow({
+          where: { email: s.driver },
+          include: { driverProfile: true },
+        })
+      : null;
+    const data = {
+      routeId: route.id,
+      firstDeparture: toTime(s.first),
+      lastDeparture: s.last ? toTime(s.last) : null,
+      frequencyMinutes: s.every ?? null,
+      daysOfWeek: s.days,
+      validFrom: addDays(today, 0),
+      validTo,
+      defaultVehicleId: vehicle?.id ?? null,
+      defaultDriverId: driver?.id ?? null,
+      active: true,
+    };
+    const existing = await prisma.schedule.findFirst({
+      where: { routeId: route.id, firstDeparture: data.firstDeparture },
+    });
+    const schedule = existing
+      ? await prisma.schedule.update({ where: { id: existing.id }, data })
+      : await prisma.schedule.create({ data });
+    schedules++;
+
+    const duration = route.stops[0]!.minutesFromStart;
+    const planned = expandSchedule(
+      {
+        firstDeparture: s.first,
+        lastDeparture: s.last ?? null,
+        frequencyMinutes: s.every ?? null,
+        daysOfWeek: s.days,
+        validFrom: today,
+        validTo: validTo.toISOString().slice(0, 10),
+      },
+      today,
+      addDays(today, SEED_TRIP_DAYS - 1)
+        .toISOString()
+        .slice(0, 10),
+    ).filter((p) => p.departureAt > now);
+    const licenseUntil = driver?.driverProfile?.licenseExpiresAt.toISOString().slice(0, 10);
+    // Same rules as the generator: an inactive vehicle or an expired license is not assigned.
+    const created = await prisma.trip.createMany({
+      data: planned.map((p) => ({
+        routeId: route.id,
+        scheduleId: schedule.id,
+        serviceDate: addDays(p.serviceDate, 0),
+        departureAt: p.departureAt,
+        arrivalAt: new Date(p.departureAt.getTime() + duration * 60_000),
+        vehicleId: vehicle?.status === 'ACTIVE' ? vehicle.id : null,
+        driverId: driver && licenseUntil && licenseUntil >= p.serviceDate ? driver.id : null,
+      })),
+      skipDuplicates: true,
+    });
+    trips += created.count;
+  }
+  return `${schedules} schedules, ${trips} new trips for the next ${SEED_TRIP_DAYS} days`;
+}
+
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('Set DATABASE_URL to run the seed.');
@@ -556,9 +699,10 @@ async function main(): Promise<void> {
     }
 
     const stage2 = await seedFleetAndNetwork(prisma, passwordHash, terminalIds);
+    const stage3 = await seedSchedules(prisma);
 
     console.log(
-      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}.`,
+      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}.`,
     );
   } finally {
     await prisma.$disconnect();

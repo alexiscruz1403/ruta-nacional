@@ -2,18 +2,7 @@ import { z } from 'zod';
 import { passwordSchema } from './auth';
 import { emailSchema, optionalText, queryBoolean, requiredText } from './common';
 import { paginationQuerySchema } from './pagination';
-
-export const TIME_ZONE = 'America/Argentina/Buenos_Aires';
-
-/** Calendar day (YYYY-MM-DD) in Argentina for an instant. */
-export function dateInBuenosAires(at: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(at);
-}
-
-/** Whole days from `from` to `to`, both YYYY-MM-DD. */
-export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
+import { dateSchema, daysBetween } from './time';
 
 /** Licenses that expire within this many days are flagged (docs/DESIGN.md §6.2). */
 export const LICENSE_WARNING_DAYS = 60;
@@ -29,9 +18,6 @@ export function licenseStatus(expiresAt: string | null, today: string): LicenseS
   if (days < LICENSE_WARNING_DAYS) return 'expiring';
   return 'ok';
 }
-
-export const dateSchema = (label: string) =>
-  z.iso.date({ error: `Ingresá ${label} con el formato AAAA-MM-DD.` });
 
 export const driverProfileSchema = z.object({
   licenseNumber: requiredText(30, 'El número de licencia'),

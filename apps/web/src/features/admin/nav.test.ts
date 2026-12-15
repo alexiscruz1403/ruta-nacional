@@ -8,8 +8,10 @@ describe('back office navigation', () => {
   it('shows everything to the admin', () => {
     expect(labels('ADMIN')).toEqual([
       'Tablero',
+      'Viajes',
       'Líneas',
       'Paradas',
+      'Horarios',
       'Vehículos',
       'Planos',
       'Conductores',
@@ -21,7 +23,7 @@ describe('back office navigation', () => {
   });
 
   it('hides the company group from sellers and operators', () => {
-    expect(labels('SELLER')).toEqual(['Tablero']);
+    expect(labels('SELLER')).toEqual(['Tablero', 'Viajes']);
     expect(navFor('OPERATOR').map((g) => g.label)).toEqual(['Operación', 'Red', 'Flota']);
   });
 
@@ -29,6 +31,9 @@ describe('back office navigation', () => {
     expect(itemForPath('/admin/planos/nuevo')?.label).toBe('Planos');
     expect(canOpen('OPERATOR', '/admin/lineas/123')).toBe(true);
     expect(canOpen('SELLER', '/admin/lineas/123')).toBe(false);
+    expect(itemForPath('/admin/horarios/generar')?.label).toBe('Horarios');
+    expect(canOpen('SELLER', '/admin/viajes/123')).toBe(true);
+    expect(canOpen('SELLER', '/admin/horarios/generar')).toBe(false);
   });
 
   it('matches the most specific item', () => {
