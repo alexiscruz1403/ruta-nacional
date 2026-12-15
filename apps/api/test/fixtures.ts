@@ -32,7 +32,7 @@ export async function createTestApp(): Promise<TestContext> {
 /** Empties the domain tables (the e2e suites run one file at a time). */
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE company_settings, refresh_tokens, user_tokens, driver_profiles, users, route_stops, routes, lines, stops, vehicles, layout_seats, seat_layouts, terminals, branches, files RESTART IDENTITY CASCADE',
+    'TRUNCATE trips, schedules, company_settings, refresh_tokens, user_tokens, driver_profiles, users, route_stops, routes, lines, stops, vehicles, layout_seats, seat_layouts, terminals, branches, files RESTART IDENTITY CASCADE',
   );
 }
 

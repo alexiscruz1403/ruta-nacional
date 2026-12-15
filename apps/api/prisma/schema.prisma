@@ -115,11 +115,13 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  branch        Branch?        @relation(fields: [branchId], references: [id])
-  refreshTokens RefreshToken[]
-  tokens        UserToken[]
-  uploadedFiles StoredFile[]
-  driverProfile DriverProfile?
+  branch              Branch?        @relation(fields: [branchId], references: [id])
+  refreshTokens       RefreshToken[]
+  tokens              UserToken[]
+  uploadedFiles       StoredFile[]
+  driverProfile       DriverProfile?
+  defaultForSchedules Schedule[]     @relation("ScheduleDefaultDriver")
+  drivenTrips         Trip[]         @relation("TripDriver")
 
   @@index([role, active])
   @@map("users")
@@ -279,6 +281,9 @@ model Vehicle {
   photo  StoredFile? @relation(fields: [photoFileId], references: [id], onDelete: SetNull)
   layout SeatLayout  @relation(fields: [layoutId], references: [id])
 
+  defaultForSchedules Schedule[]
+  trips               Trip[]
+
   @@index([status])
   @@map("vehicles")
 }
@@ -305,8 +310,10 @@ model Route {
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  line  Line        @relation(fields: [lineId], references: [id])
-  stops RouteStop[]
+  line      Line        @relation(fields: [lineId], references: [id])
+  stops     RouteStop[]
+  schedules Schedule[]
+  trips     Trip[]
 
   @@unique([lineId, direction])
   @@map("routes")
@@ -357,4 +364,73 @@ model RouteStop {
   @@unique([routeId, stopId])
   @@index([stopId, routeId])
   @@map("route_stops")
+}
+
+// ─── Stage 3: schedules and trips ─────────────────────────────────────────────
+
+enum TripStatus {
+  SCHEDULED
+  IN_PROGRESS
+  FINISHED
+  CANCELLED
+
+  @@map("trip_status")
+}
+
+/// Fixed departure (last_departure and frequency_minutes null) or every N minutes between
+/// first and last departure. days_of_week is a bit mask (Monday = 1 … Sunday = 64).
+/// CHECKs live in the migration SQL.
+model Schedule {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  routeId          String    @map("route_id") @db.Uuid
+  firstDeparture   DateTime  @map("first_departure") @db.Time(0)
+  lastDeparture    DateTime? @map("last_departure") @db.Time(0)
+  frequencyMinutes Int?      @map("frequency_minutes")
+  daysOfWeek       Int       @map("days_of_week") @db.SmallInt
+  validFrom        DateTime  @map("valid_from") @db.Date
+  validTo          DateTime  @map("valid_to") @db.Date
+  defaultVehicleId String?   @map("default_vehicle_id") @db.Uuid
+  defaultDriverId  String?   @map("default_driver_id") @db.Uuid
+  active           Boolean   @default(true)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  route          Route    @relation(fields: [routeId], references: [id])
+  defaultVehicle Vehicle? @relation(fields: [defaultVehicleId], references: [id], onDelete: SetNull)
+  defaultDriver  User?    @relation("ScheduleDefaultDriver", fields: [defaultDriverId], references: [id], onDelete: SetNull)
+  trips          Trip[]
+
+  @@index([routeId])
+  @@map("schedules")
+}
+
+/// A driver or vehicle cannot have two non cancelled trips whose [departure_at, arrival_at)
+/// ranges overlap: EXCLUDE constraints in the migration SQL (like the seats in SPEC §5.4).
+model Trip {
+  id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  routeId           String     @map("route_id") @db.Uuid
+  scheduleId        String?    @map("schedule_id") @db.Uuid
+  vehicleId         String?    @map("vehicle_id") @db.Uuid
+  driverId          String?    @map("driver_id") @db.Uuid
+  serviceDate       DateTime   @map("service_date") @db.Date
+  departureAt       DateTime   @map("departure_at") @db.Timestamptz(6)
+  /// Scheduled arrival at the last stop.
+  arrivalAt         DateTime   @map("arrival_at") @db.Timestamptz(6)
+  status            TripStatus @default(SCHEDULED)
+  actualDepartureAt DateTime?  @map("actual_departure_at") @db.Timestamptz(6)
+  actualArrivalAt   DateTime?  @map("actual_arrival_at") @db.Timestamptz(6)
+  cancelReason      String?    @map("cancel_reason")
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  route    Route     @relation(fields: [routeId], references: [id])
+  schedule Schedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  vehicle  Vehicle?  @relation(fields: [vehicleId], references: [id])
+  driver   User?     @relation("TripDriver", fields: [driverId], references: [id])
+
+  @@unique([scheduleId, departureAt])
+  @@index([routeId, departureAt])
+  @@index([driverId, serviceDate])
+  @@index([departureAt])
+  @@map("trips")
 }
