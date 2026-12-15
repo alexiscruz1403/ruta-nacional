@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createScheduleSchema,
+  crossesMidnight,
   describeDays,
   departureTimes,
   expandSchedule,
@@ -35,22 +36,37 @@ describe('days mask', () => {
   });
 });
 
+const timesOf = (s: Parameters<typeof departureTimes>[0]) =>
+  departureTimes(s).map((d) => `${d.time}${d.nextDay ? '+1' : ''}`);
+
 describe('departureTimes', () => {
   it('returns one time for a fixed schedule', () => {
     expect(
-      departureTimes({ firstDeparture: '22:00', lastDeparture: null, frequencyMinutes: null }),
+      timesOf({ firstDeparture: '22:00', lastDeparture: null, frequencyMinutes: null }),
     ).toEqual(['22:00']);
+  });
+
+  it('keeps going past midnight when the last departure is earlier than the first', () => {
+    const times = timesOf({
+      firstDeparture: '07:00',
+      lastDeparture: '01:00',
+      frequencyMinutes: 60,
+    });
+    expect(times).toHaveLength(19);
+    expect(times.slice(-3)).toEqual(['23:00', '00:00+1', '01:00+1']);
+    expect(crossesMidnight({ firstDeparture: '07:00', lastDeparture: '01:00' })).toBe(true);
+    expect(crossesMidnight({ firstDeparture: '07:00', lastDeparture: '23:00' })).toBe(false);
   });
 
   it('includes the last departure when it falls on the step', () => {
     expect(
-      departureTimes({ firstDeparture: '06:00', lastDeparture: '08:00', frequencyMinutes: 60 }),
+      timesOf({ firstDeparture: '06:00', lastDeparture: '08:00', frequencyMinutes: 60 }),
     ).toEqual(['06:00', '07:00', '08:00']);
     expect(
-      departureTimes({ firstDeparture: '06:00', lastDeparture: '07:30', frequencyMinutes: 45 }),
+      timesOf({ firstDeparture: '06:00', lastDeparture: '07:30', frequencyMinutes: 45 }),
     ).toEqual(['06:00', '06:45', '07:30']);
     expect(
-      departureTimes({ firstDeparture: '06:00', lastDeparture: '07:00', frequencyMinutes: 45 }),
+      timesOf({ firstDeparture: '06:00', lastDeparture: '07:00', frequencyMinutes: 45 }),
     ).toEqual(['06:00', '06:45']);
   });
 });
@@ -105,6 +121,45 @@ describe('expandSchedule', () => {
       '2026-12-02 07:00',
     ]);
   });
+
+  describe('a service that crosses midnight', () => {
+    // Monday to Friday, 22:00 to 01:00 every hour. 2026-12-18 is a Friday.
+    const night = {
+      ...times,
+      firstDeparture: '22:00',
+      lastDeparture: '01:00',
+      frequencyMinutes: 60,
+      daysOfWeek: 31,
+    };
+    const list = (from: string, to: string, s = night) =>
+      expandSchedule(s, from, to).map((d) => `${d.serviceDate} ${d.time}`);
+
+    it('puts the early hours on the next calendar day', () => {
+      expect(list('2026-12-18', '2026-12-19')).toEqual([
+        '2026-12-18 00:00',
+        '2026-12-18 01:00',
+        '2026-12-18 22:00',
+        '2026-12-18 23:00',
+        '2026-12-19 00:00',
+        '2026-12-19 01:00',
+      ]);
+      const [, , , , saturday] = expandSchedule(night, '2026-12-18', '2026-12-19');
+      expect(saturday!.departureAt.toISOString()).toBe('2026-12-19T03:00:00.000Z');
+    });
+
+    it('applies the days to the day the service starts', () => {
+      // Sunday has no service, so Monday 14 has no early hours.
+      expect(list('2026-12-14', '2026-12-14')).toEqual(['2026-12-14 22:00', '2026-12-14 23:00']);
+    });
+
+    it('includes the early hours of the last valid day', () => {
+      const ending = { ...night, validTo: '2026-12-17' };
+      expect(list('2026-12-18', '2026-12-18', ending)).toEqual([
+        '2026-12-18 00:00',
+        '2026-12-18 01:00',
+      ]);
+    });
+  });
 });
 
 describe('createScheduleSchema', () => {
@@ -125,11 +180,21 @@ describe('createScheduleSchema', () => {
     expect(paths).toEqual(expect.arrayContaining(['lastDeparture', 'frequencyMinutes']));
   });
 
-  it('rejects a last departure before the first one, no days and an inverted validity', () => {
+  it('accepts a last departure earlier than the first one: it crosses midnight', () => {
     const result = createScheduleSchema.safeParse({
       ...base,
       kind: 'FREQUENCY',
-      lastDeparture: '07:00',
+      lastDeparture: '01:00',
+      frequencyMinutes: 30,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects the same first and last departure, no days and an inverted validity', () => {
+    const result = createScheduleSchema.safeParse({
+      ...base,
+      kind: 'FREQUENCY',
+      lastDeparture: '07:30',
       frequencyMinutes: 30,
       daysOfWeek: 0,
       validTo: '2026-11-30',
