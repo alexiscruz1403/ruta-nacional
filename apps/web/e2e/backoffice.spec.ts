@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
 
 /** Demo users from the seed (apps/api/prisma/seed.ts). */
 const PASSWORD = 'demo1234';
@@ -37,12 +37,14 @@ test('the admin sees the whole rail and the session survives a reload', async ({
   const rail = page.getByRole('navigation', { name: 'Backoffice' });
   for (const item of [
     'Tablero',
+    'Viajes',
     'Configuración',
     'Usuarios',
     'Sucursales',
     'Terminales',
     'Líneas',
     'Paradas',
+    'Horarios',
     'Vehículos',
     'Planos',
     'Conductores',
@@ -181,6 +183,60 @@ test('the operator sees the drivers with an expired license', async ({ page }) =
   const rows = page.getByRole('row').filter({ hasText: 'Vencida' });
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('Carla Ortiz');
+});
+
+/** Picks the first option that can be chosen (not disabled and not the empty one). */
+async function pickFirstAvailable(select: Locator) {
+  const value = await select
+    .locator('option:not([disabled]):not([value=""])')
+    .first()
+    .getAttribute('value');
+  await select.selectOption(value!);
+}
+
+test('the operator creates a schedule, generates its trip and assigns it', async ({ page }) => {
+  // A time and a day no other run is likely to use, far from the seeded trips.
+  const seconds = Math.floor(Date.now() / 1000);
+  const time = `0${Math.floor(seconds / 60) % 5}:${String(seconds % 60).padStart(2, '0')}`;
+  const day = new Date(Date.now() + (60 + (seconds % 25)) * 86_400_000).toISOString().slice(0, 10);
+
+  await login(page, 'operador@demo.com', '/admin/horarios');
+  await page.getByRole('button', { name: 'Nuevo horario' }).click();
+  const panel = page.getByRole('dialog', { name: 'Nuevo horario' });
+  await pickFirstAvailable(panel.getByLabel('Recorrido'));
+  await panel.getByLabel('Hora de salida').fill(time);
+  await panel.getByLabel('Vigente desde').fill(day);
+  await panel.getByLabel('Vigente hasta').fill(day);
+  await panel.getByRole('button', { name: 'Crear horario' }).click();
+  await expect(panel).toBeHidden();
+
+  await page.goto('/admin/horarios/generar');
+  await page.getByRole('button', { name: 'Ninguno' }).click();
+  await page
+    .getByRole('checkbox', { name: new RegExp(time) })
+    .first()
+    .check();
+  await page.getByLabel('Desde').fill(day);
+  await page.getByLabel('Hasta').fill(day);
+  await expect(page.getByText('Se van a crear 1 viaje')).toBeVisible();
+  await page.getByRole('button', { name: 'Generar 1 viaje' }).click();
+  await expect(page.getByText('Se creó 1 viaje')).toBeVisible();
+  await expect(page.getByText('Si lo corrés otra vez no se crea nada nuevo.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Ver viajes' }).click();
+  await page
+    .getByRole('row', { name: new RegExp(time) })
+    .first()
+    .click();
+  await expect(page.getByText(/Falta asignar vehículo y conductor/)).toBeVisible();
+  await page.getByRole('button', { name: 'Asignar', exact: true }).click();
+  const assign = page.getByRole('dialog', { name: 'Asignar vehículo y conductor' });
+  await pickFirstAvailable(assign.getByLabel('Vehículo'));
+  await pickFirstAvailable(assign.getByLabel('Conductor'));
+  await assign.getByRole('button', { name: 'Guardar asignación' }).click();
+  await expect(assign).toBeHidden();
+  await expect(page.getByText('Asignación guardada')).toBeVisible();
+  await expect(page.getByText(/Falta asignar/)).toHaveCount(0);
 });
 
 test.describe('on mobile', () => {
