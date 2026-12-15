@@ -50,6 +50,8 @@
   --series-1: #0d3a6b;
   --series-2: #f2c230;
   --series-3: #b8c3d1;
+  --seat-cama: #8aa6c8;
+  --seat-cama-t: #e2ebf6;
 }
 
 [data-theme='dark'] {
@@ -88,6 +90,8 @@
   --series-1: #6ea8ff;
   --series-2: #f2c230;
   --series-3: #31445f;
+  --seat-cama: #4f6f99;
+  --seat-cama-t: #1b2b44;
 }
 
 @theme inline {
@@ -112,6 +116,8 @@
   --color-act-hover: var(--act-hover);
   --color-on-act: var(--on-act);
   --color-act-tint: var(--act-tint);
+  --color-seat-cama: var(--seat-cama);
+  --color-seat-cama-t: var(--seat-cama-t);
   --color-ok: var(--ok);
   --color-ok-t: var(--ok-t);
   --color-warn: var(--warn);
