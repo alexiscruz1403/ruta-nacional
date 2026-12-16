@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { randomInt } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { hash } from 'argon2';
 import {
@@ -12,6 +12,7 @@ import {
   multiplyPrice,
   numberSeats,
   reverseRouteStops,
+  percentOf,
   segmentPrice,
 } from '@boleteria/shared';
 import {
@@ -762,6 +763,156 @@ async function seedSales(prisma: PrismaClient): Promise<string> {
   return `${purchases} box office sales (${tickets} tickets)`;
 }
 
+// ─── Stage 5: payments and online purchases ───────────────────────────────────
+
+/** Same format as the API's `newQrNonce` (tickets/qr.ts). */
+const qrNonce = () => randomBytes(12).toString('base64url');
+
+/**
+ * Cash payments and QR nonces for the paid box office sales that have none (also the ones an
+ * older seed created), so their tickets can be shown, printed and scanned.
+ */
+async function seedBoxOfficePayments(prisma: PrismaClient): Promise<number> {
+  const unpaid = await prisma.purchase.findMany({
+    where: { channel: 'BOX_OFFICE', status: 'PAID', payments: { none: {} } },
+    select: { id: true, total: true, sellerId: true },
+  });
+  for (const p of unpaid) {
+    await prisma.payment.create({
+      data: {
+        purchaseId: p.id,
+        provider: 'CASH',
+        providerRef: `CASH-${p.id}`,
+        status: 'APPROVED',
+        amount: p.total,
+        amountReceived: p.total,
+        recordedById: p.sellerId,
+      },
+    });
+  }
+  const tickets = await prisma.ticket.findMany({
+    where: { status: 'CONFIRMED', qrNonce: null, purchase: { status: 'PAID' } },
+    select: { id: true },
+  });
+  for (const t of tickets) {
+    await prisma.ticket.update({ where: { id: t.id }, data: { qrNonce: qrNonce() } });
+  }
+  return unpaid.length;
+}
+
+/**
+ * Two online purchases of cliente@demo.com paid with Mercado Pago (simulated), on the first
+ * trip with a vehicle and no tickets at least three days ahead: one paid, and one with a ticket cancelled and refunded at the
+ * policy's percentage. Skipped when the customer already has purchases.
+ */
+async function seedOnlinePurchases(prisma: PrismaClient): Promise<number> {
+  const customer = await prisma.user.findUniqueOrThrow({ where: { email: 'cliente@demo.com' } });
+  if ((await prisma.purchase.count({ where: { userId: customer.id } })) > 0) return 0;
+  const settings = await prisma.companySettings.findUniqueOrThrow({ where: { id: 1 } });
+  const trip = await prisma.trip.findFirst({
+    where: {
+      status: 'SCHEDULED',
+      vehicleId: { not: null },
+      // Far enough to be inside the cancellation window.
+      departureAt: { gt: new Date(Date.now() + 3 * 86_400_000) },
+      tickets: { none: {} },
+    },
+    include: {
+      route: { include: { stops: { orderBy: { stopOrder: 'asc' } } } },
+      vehicle: { include: { layout: { include: { seats: true } } } },
+    },
+    orderBy: { departureAt: 'asc' },
+  });
+  if (!trip?.vehicle) return 0;
+  const route = trip.route;
+  const seats = trip.vehicle.layout.seats.map((s) => s.seatNumber).sort((a, b) => a - b);
+  const origin = route.stops[0]!;
+  const destination = route.stops.at(-1)!;
+  const price = segmentPrice(origin.fareFromStart.toString(), destination.fareFromStart.toString());
+  const paidAt = new Date(Date.now() - 2 * 86_400_000);
+
+  const specs = [
+    { seats: [seats[9]!], cancel: 0, passengers: [['Sofía', 'Benítez']] },
+    {
+      seats: [seats[10]!, seats[11]!],
+      cancel: 1,
+      passengers: [
+        ['Sofía', 'Benítez'],
+        ['Tomás', 'Benítez'],
+      ],
+    },
+  ];
+  for (const [n, spec] of specs.entries()) {
+    const total = multiplyPrice(price, spec.seats.length);
+    const refund = percentOf(price, Number(settings.refundPercent));
+    const cancelledAt = new Date(paidAt.getTime() + 86_400_000);
+    const purchase = await prisma.purchase.create({
+      data: {
+        code: code('BL'),
+        userId: customer.id,
+        channel: 'ONLINE',
+        buyerEmail: customer.email,
+        buyerName: customer.fullName,
+        total,
+        status: spec.cancel ? 'PARTIALLY_REFUNDED' : 'PAID',
+        expiresAt: paidAt,
+        mpOrderId: `ORDSEED${n}${trip.id.slice(0, 8).toUpperCase()}`,
+        paidAt,
+        createdAt: paidAt,
+        tickets: {
+          create: spec.seats.map((seatNumber, i) => {
+            const cancelled = i < spec.cancel;
+            const [firstName, lastName] = spec.passengers[i]!;
+            return {
+              code: code('TK'),
+              tripId: trip.id,
+              seatNumber,
+              fromOrder: origin.stopOrder,
+              toOrder: destination.stopOrder,
+              originStopId: origin.stopId,
+              destinationStopId: destination.stopId,
+              passengerFirstName: firstName!,
+              passengerLastName: lastName!,
+              docType: 'DNI' as const,
+              docNumber: String(30_000_000 + randomInt(9_999_999)),
+              price,
+              status: cancelled ? ('CANCELLED' as const) : ('CONFIRMED' as const),
+              qrNonce: cancelled ? null : qrNonce(),
+              cancelledAt: cancelled ? cancelledAt : null,
+              refundAmount: cancelled ? refund : null,
+            };
+          }),
+        },
+      },
+    });
+    const payment = await prisma.payment.create({
+      data: {
+        purchaseId: purchase.id,
+        provider: 'MERCADO_PAGO',
+        providerRef: `PAYSEED${n}${purchase.id.slice(0, 8).toUpperCase()}`,
+        status: 'APPROVED',
+        amount: total,
+        createdAt: paidAt,
+      },
+    });
+    if (spec.cancel) {
+      await prisma.refund.create({
+        data: {
+          purchaseId: purchase.id,
+          paymentId: payment.id,
+          amount: refund,
+          reason: 'Cancelación de 1 boleto',
+          status: 'DONE',
+          providerRef: `REFSEED${purchase.id.slice(0, 8).toUpperCase()}`,
+          requestedById: customer.id,
+          createdAt: cancelledAt,
+        },
+      });
+    }
+  }
+  return specs.length;
+}
+
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('Set DATABASE_URL to run the seed.');
@@ -827,9 +978,11 @@ async function main(): Promise<void> {
     const stage2 = await seedFleetAndNetwork(prisma, passwordHash, terminalIds);
     const stage3 = await seedSchedules(prisma);
     const stage4 = await seedSales(prisma);
+    const cashPayments = await seedBoxOfficePayments(prisma);
+    const online = await seedOnlinePurchases(prisma);
 
     console.log(
-      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}.`,
+      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}, ${cashPayments} cash payments, ${online} online purchases.`,
     );
   } finally {
     await prisma.$disconnect();
