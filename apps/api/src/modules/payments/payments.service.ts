@@ -106,8 +106,15 @@ export class PaymentsService {
     }
 
     const ctx = (await loadPurchaseContext(this.prisma, { id: purchase.id }))!;
+    // Same seats and total reuse the open order; a rejected attempt needs a new one (the same key
+    // would give back the failed order).
+    const failed = purchase.payments.filter(
+      (p) => p.status === 'REJECTED' || p.status === 'CANCELLED',
+    ).length;
     const key = createHash('sha256')
-      .update(`${purchase.id}|${held.map((t) => t.code).join(',')}|${purchase.total.toFixed(2)}`)
+      .update(
+        `${purchase.id}|${held.map((t) => t.code).join(',')}|${purchase.total.toFixed(2)}|${failed}`,
+      )
       .digest('hex');
     const back = (result: string) => `${this.webUrl}/compra/${code}?pago=${result}`;
     const order = await this.mp.createOrder({

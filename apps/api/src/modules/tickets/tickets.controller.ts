@@ -75,6 +75,12 @@ export class TicketsController {
   ): Promise<void> {
     const result = await this.tickets.pdf(code, ticketCode, actorOf(req, user));
     if ('url' in result) {
+      // The web fetches with the access token (not a cookie), so it asks for the URL instead
+      // of following a cross origin redirect.
+      if (req.accepts(['application/pdf', 'application/json']) === 'application/json') {
+        res.status(HttpStatus.OK).json({ url: result.url });
+        return;
+      }
       res.redirect(HttpStatus.FOUND, result.url);
       return;
     }

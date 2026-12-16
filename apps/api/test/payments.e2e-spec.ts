@@ -212,7 +212,11 @@ describe('Payments and tickets (e2e)', () => {
       const detail = (await getPurchase(code, cookie).expect(200)).body as PurchaseDetail;
       expect(detail.status).toBe('PENDING_PAYMENT');
       expect(detail.payment?.state).toBe('REJECTED');
-      await settle(orderId, 'approve');
+      // Retrying gives a new order: the rejected one cannot be paid again.
+      const retry = await checkout(code, cookie);
+      expect(retry).not.toBe(orderId);
+      expect(await checkout(code, cookie)).toBe(retry);
+      await settle(retry, 'approve');
       expect(((await getPurchase(code, cookie)).body as PurchaseDetail).status).toBe('PAID');
     });
 
