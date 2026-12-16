@@ -95,41 +95,8 @@ export class BookingService {
       try {
         const created = await this.prisma.$transaction(async (tx) => {
           await expireHolds(tx, tripId);
-          const trip = await tx.trip.findUnique({
-            where: { id: tripId },
-            include: {
-              route: { include: { stops: { orderBy: { stopOrder: 'asc' } } } },
-              vehicle: { include: { layout: { include: { seats: true } } } },
-            },
-          });
-          if (!trip) throw new NotFoundException('No encontramos el viaje.');
-          if (trip.status !== 'SCHEDULED' || !trip.vehicle)
-            throw new ConflictException(NOT_FOR_SALE);
-
-          const check = checkSegment(trip.route.stops, input.fromStopId, input.toStopId);
-          if (!check.ok) {
-            throw new BadRequestException({
-              message: check.message,
-              details: [{ path: [check.path], message: check.message }],
-            });
-          }
-          const { from, to } = check;
+          const { trip, from, to, price } = await this.validateHold(tx, tripId, input);
           seen.segment = [from.stopOrder, to.stopOrder];
-          const boardingAt = addMinutes(
-            trip.departureAt,
-            from.minutesFromStart + from.dwellMinutes,
-          );
-          if (boardingAt <= new Date()) {
-            throw new ConflictException('El viaje ya salió de esa parada.');
-          }
-          const layoutSeats = new Set(trip.vehicle.layout.seats.map((s) => s.seatNumber));
-          const unknown = input.seats.filter((n) => !layoutSeats.has(n));
-          if (unknown.length) {
-            const message = `${capitalize(describeSeats(unknown))} no existe en este micro.`;
-            throw new BadRequestException({ message, details: [{ path: ['seats'], message }] });
-          }
-
-          const price = segmentPrice(from.fareFromStart.toFixed(2), to.fareFromStart.toFixed(2));
           const expiresAt = addMinutes(new Date(), holdMinutes);
           const seller = user?.role === 'SELLER';
           const customer = user?.role === 'CUSTOMER';
@@ -172,6 +139,73 @@ export class BookingService {
           result: { code: created.code, expiresAt: created.expiresAt.toISOString() },
           token,
         };
+      } catch (error) {
+        if (isExclusionViolation(error) && seen.segment) {
+          throw await this.seatsTaken(tripId, input, seen.segment);
+        }
+        if (isUniqueViolation(error) && attempt < CODE_ATTEMPTS) continue;
+        throw error;
+      }
+    }
+  }
+
+  /**
+   * Changes the seats or the segment of a pending purchase (PUT /purchases/:code/holds), so the
+   * buyer can go back to the map without losing the hold. In one transaction the held tickets
+   * are replaced with the same expiry; passengers carry over by position.
+   * If a seat was taken, the transaction rolls back and the old hold stays as it was.
+   */
+  async changeHolds(code: string, input: CreateHoldInput, actor: Actor): Promise<HoldResult> {
+    const { purchase, tripId } = await this.findWritable(code, actor);
+    const old = purchase.tickets.filter((t) => t.status === 'HELD');
+    const expiresAt = purchase.expiresAt;
+
+    for (let attempt = 1; ; attempt++) {
+      const seen: { segment?: [number, number] } = {};
+      try {
+        const segment = await this.prisma.$transaction(async (tx) => {
+          await expireHolds(tx, tripId);
+          const { trip, from, to, price } = await this.validateHold(tx, tripId, input);
+          seen.segment = [from.stopOrder, to.stopOrder];
+          // Never sold, so they leave no trace: the purchase keeps only its current tickets.
+          await tx.ticket.deleteMany({ where: { purchaseId: purchase.id, status: 'HELD' } });
+          await tx.ticket.createMany({
+            data: input.seats.map((seatNumber, i) => {
+              const before = old[i];
+              return {
+                code: generateCode('TK'),
+                purchaseId: purchase.id,
+                tripId: trip.id,
+                seatNumber,
+                fromOrder: from.stopOrder,
+                toOrder: to.stopOrder,
+                originStopId: from.stopId,
+                destinationStopId: to.stopId,
+                price,
+                holdExpiresAt: expiresAt,
+                passengerFirstName: before?.passengerFirstName ?? null,
+                passengerLastName: before?.passengerLastName ?? null,
+                docType: before?.docType ?? null,
+                docNumber: before?.docNumber ?? null,
+              };
+            }),
+          });
+          await tx.purchase.update({
+            where: { id: purchase.id },
+            data: { total: multiplyPrice(price, input.seats.length) },
+          });
+          return [from.stopOrder, to.stopOrder] as [number, number];
+        });
+        const first = old[0];
+        if (first) {
+          this.emit(SEAT_RELEASED, {
+            tripId,
+            seats: old.map((t) => t.seatNumber),
+            segment: [first.fromOrder, first.toOrder],
+          });
+        }
+        this.emit(SEAT_HELD, { tripId, seats: [...input.seats], segment });
+        return { code: purchase.code, expiresAt: expiresAt.toISOString() };
       } catch (error) {
         if (isExclusionViolation(error) && seen.segment) {
           throw await this.seatsTaken(tripId, input, seen.segment);
@@ -271,6 +305,44 @@ export class BookingService {
 
   private emit(name: string, event: SeatEvent): void {
     this.events.emit(name, event);
+  }
+
+  /**
+   * The checks shared by a new hold and a change of seats: the trip is for sale, the segment is
+   * valid and not departed, and the seats exist in the vehicle.
+   */
+  private async validateHold(tx: Prisma.TransactionClient, tripId: string, input: CreateHoldInput) {
+    const trip = await tx.trip.findUnique({
+      where: { id: tripId },
+      include: {
+        route: { include: { stops: { orderBy: { stopOrder: 'asc' } } } },
+        vehicle: { include: { layout: { include: { seats: true } } } },
+      },
+    });
+    if (!trip) throw new NotFoundException('No encontramos el viaje.');
+    if (trip.status !== 'SCHEDULED' || !trip.vehicle) throw new ConflictException(NOT_FOR_SALE);
+
+    const check = checkSegment(trip.route.stops, input.fromStopId, input.toStopId);
+    if (!check.ok) {
+      throw new BadRequestException({
+        message: check.message,
+        details: [{ path: [check.path], message: check.message }],
+      });
+    }
+    const { from, to } = check;
+    const boardingAt = addMinutes(trip.departureAt, from.minutesFromStart + from.dwellMinutes);
+    if (boardingAt <= new Date()) {
+      throw new ConflictException('El viaje ya salió de esa parada.');
+    }
+    const layoutSeats = new Set(trip.vehicle.layout.seats.map((s) => s.seatNumber));
+    const unknown = input.seats.filter((n) => !layoutSeats.has(n));
+    if (unknown.length) {
+      const message = `${capitalize(describeSeats(unknown))} no existe en este micro.`;
+      throw new BadRequestException({ message, details: [{ path: ['seats'], message }] });
+    }
+
+    const price = segmentPrice(from.fareFromStart.toFixed(2), to.fareFromStart.toFixed(2));
+    return { trip, from, to, price };
   }
 
   /** 409 with the seats that someone else holds or bought in the meantime. */

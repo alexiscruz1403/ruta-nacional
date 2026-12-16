@@ -409,6 +409,75 @@ describe('Search, seats and holds (e2e)', () => {
     });
   });
 
+  describe('change holds', () => {
+    const change = (code: string, cookie: string, seats: number[], from = 0, to = 3) =>
+      ctx.http
+        .put(`${API}/purchases/${code}/holds`)
+        .set('Cookie', cookie)
+        .send({ fromStopId: stopIds[from], toStopId: stopIds[to], seats });
+    const detailOf = async (code: string, cookie: string) =>
+      (await ctx.http.get(`${API}/purchases/${code}`).set('Cookie', cookie).expect(200))
+        .body as PurchaseDetail;
+
+    it('changes seats and segment, keeping the code, the passengers and the expiry', async () => {
+      const { body, cookie } = await holdOk([1, 2]);
+      const before = await detailOf(body.code, cookie);
+      await ctx.http
+        .put(`${API}/purchases/${body.code}/passengers`)
+        .set('Cookie', cookie)
+        .send({
+          buyerEmail: 'lucia@mail.com',
+          passengers: before.tickets.map((t, i) => ({
+            ticketCode: t.code,
+            firstName: ['Ana', 'Bruno'][i]!,
+            lastName: 'Prueba',
+            docType: 'DNI',
+            docNumber: `3000000${i}`,
+          })),
+        })
+        .expect(200);
+
+      // Seat 2 is its own: asking for it again on an overlapping segment is fine.
+      const res = await change(body.code, cookie, [2, 3], 1, 3).expect(200);
+      expect(res.body).toEqual({ code: body.code, expiresAt: body.expiresAt });
+
+      const after = await detailOf(body.code, cookie);
+      expect(after.status).toBe('PENDING_PAYMENT');
+      expect(after.buyerEmail).toBe('lucia@mail.com');
+      expect(after.fromOrder).toBe(2);
+      expect(after.total).toBe('40000.00');
+      const held = after.tickets.filter((t) => t.status === 'HELD');
+      expect(held.map((t) => t.seatNumber)).toEqual([2, 3]);
+      expect(held.map((t) => t.passenger?.firstName)).toEqual(['Ana', 'Bruno']);
+      // The old seats are free again for others.
+      await holdOk([1]);
+    });
+
+    it('keeps the old hold when a seat was taken', async () => {
+      const { body, cookie } = await holdOk([1]);
+      await holdOk([3]);
+      const res = await change(body.code, cookie, [3]).expect(409);
+      expect((res.body as { details: { seats: number[] } }).details.seats).toEqual([3]);
+      const detail = await detailOf(body.code, cookie);
+      expect(detail.tickets.filter((t) => t.status === 'HELD').map((t) => t.seatNumber)).toEqual([
+        1,
+      ]);
+    });
+
+    it('needs the purchase cookie and a live hold', async () => {
+      const { body, cookie } = await holdOk([1]);
+      await ctx.http
+        .put(`${API}/purchases/${body.code}/holds`)
+        .send({ fromStopId: stopIds[0], toStopId: stopIds[3], seats: [2] })
+        .expect(404);
+      await ctx.prisma.purchase.update({
+        where: { code: body.code },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+      await change(body.code, cookie, [2]).expect(409);
+    });
+  });
+
   describe('trips with tickets', () => {
     it('keeps the vehicle and frees holds when the trip is cancelled', async () => {
       const admin = await loginAs(ctx, 'ADMIN');
