@@ -141,7 +141,7 @@ export function StopCombobox({
           id={listId}
           role="listbox"
           aria-label={label}
-          className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-rule bg-paper py-1 shadow-pop"
+          className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-rule bg-paper py-1 text-ink shadow-pop"
         >
           {query.isPending ? (
             <li className="px-3 py-2 text-[13px] text-ink-3">Buscando…</li>
