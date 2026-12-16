@@ -152,7 +152,7 @@ export class SchedulesService {
    * scheduled trips of the schedule are rebuilt up to the last generated day: the ones that no
    * longer match the new times go away, and so do the ones that still carry the old defaults
    * when the defaults changed; then the generator fills the gaps. Trips assigned by hand stay.
-   * TODO(stage 4): skip trips with sold tickets.
+   * Trips with tickets (sold, held or even an expired hold) are left as they are.
    */
   async update(id: string, input: UpdateScheduleInput): Promise<Schedule> {
     const current = await this.find(id);
@@ -170,7 +170,12 @@ export class SchedulesService {
 
           const now = new Date();
           const future = await tx.trip.findMany({
-            where: { scheduleId: id, status: 'SCHEDULED', departureAt: { gt: now } },
+            where: {
+              scheduleId: id,
+              status: 'SCHEDULED',
+              departureAt: { gt: now },
+              tickets: { none: {} },
+            },
             select: {
               id: true,
               departureAt: true,
