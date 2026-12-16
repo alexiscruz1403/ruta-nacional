@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { randomInt } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { hash } from 'argon2';
 import {
@@ -8,8 +9,10 @@ import {
   WORKDAYS_MASK,
   dateInBuenosAires,
   expandSchedule,
+  multiplyPrice,
   numberSeats,
   reverseRouteStops,
+  segmentPrice,
 } from '@boleteria/shared';
 import {
   PrismaClient,
@@ -636,6 +639,129 @@ async function seedSchedules(prisma: PrismaClient): Promise<string> {
   return `${schedules} schedules, ${trips} new trips for the next ${SEED_TRIP_DAYS} days`;
 }
 
+// ─── Stage 4: box office sales ────────────────────────────────────────────────
+
+const PASSENGERS = [
+  ['Juan', 'Pérez'],
+  ['María', 'Gómez'],
+  ['Carlos', 'Fernández'],
+  ['Laura', 'Martínez'],
+  ['Pablo', 'Romero'],
+  ['Valeria', 'Díaz'],
+  ['Andrés', 'Torres'],
+  ['Florencia', 'Ruiz'],
+  ['Martín', 'Álvarez'],
+  ['Camila', 'Herrera'],
+] as const;
+
+const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const code = (prefix: 'BL' | 'TK') =>
+  `${prefix}-${Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('')}`;
+
+interface SaleSpec {
+  seats: number[];
+  from: number;
+  to: number;
+}
+
+/**
+ * Paid box office sales on the next L1 07:00 trips, so the seat map shows seats reused by
+ * segment (Retiro → Rosario and Rosario → Córdoba on the same seats) and a nearly sold out trip.
+ * Trips that already have tickets are left alone, so running it again changes nothing.
+ */
+async function seedSales(prisma: PrismaClient): Promise<string> {
+  const seller = await prisma.user.findUniqueOrThrow({ where: { email: 'vendedor@demo.com' } });
+  const route = await prisma.route.findFirstOrThrow({
+    where: { direction: 'OUTBOUND', line: { code: 'L1' } },
+    include: { stops: { orderBy: { stopOrder: 'asc' } } },
+  });
+  const trips = await prisma.trip.findMany({
+    where: {
+      routeId: route.id,
+      status: 'SCHEDULED',
+      vehicleId: { not: null },
+      departureAt: { gt: new Date(Date.now() + 3 * 3_600_000) },
+      schedule: { firstDeparture: toTime('07:00') },
+    },
+    include: {
+      vehicle: { include: { layout: { include: { seats: true } } } },
+      _count: { select: { tickets: true } },
+    },
+    orderBy: { departureAt: 'asc' },
+    take: 2,
+  });
+  const rosario = route.stops.find((s) => s.stopOrder === 4) ? 4 : 2;
+  const last = route.stops.at(-1)!.stopOrder;
+
+  let purchases = 0;
+  let tickets = 0;
+  for (const [index, trip] of trips.entries()) {
+    if (trip._count.tickets > 0 || !trip.vehicle) continue;
+    const numbers = trip.vehicle.layout.seats.map((s) => s.seatNumber).sort((a, b) => a - b);
+    const sales: SaleSpec[] =
+      index === 0
+        ? [
+            // Seats 1-2 sold twice (both halves), 3-4 free from Rosario, 5-6 free up to it.
+            { seats: numbers.slice(0, 4), from: 1, to: rosario },
+            { seats: [...numbers.slice(0, 2), ...numbers.slice(4, 6)], from: rosario, to: last },
+            { seats: numbers.slice(6, 8), from: 1, to: last },
+          ]
+        : // Nearly sold out: everything but the last three seats, in sales of up to five.
+          Array.from({ length: Math.ceil((numbers.length - 3) / 5) }, (_, i) => ({
+            seats: numbers.slice(0, numbers.length - 3).slice(i * 5, i * 5 + 5),
+            from: 1,
+            to: last,
+          }));
+
+    for (const [n, sale] of sales.entries()) {
+      const origin = route.stops.find((s) => s.stopOrder === sale.from)!;
+      const destination = route.stops.find((s) => s.stopOrder === sale.to)!;
+      const price = segmentPrice(
+        origin.fareFromStart.toString(),
+        destination.fareFromStart.toString(),
+      );
+      const buyer = PASSENGERS[n % PASSENGERS.length]!;
+      const paidAt = new Date();
+      await prisma.purchase.create({
+        data: {
+          code: code('BL'),
+          sellerId: seller.id,
+          branchId: seller.branchId,
+          channel: 'BOX_OFFICE',
+          buyerName: `${buyer[0]} ${buyer[1]}`,
+          total: multiplyPrice(price, sale.seats.length),
+          status: 'PAID',
+          expiresAt: paidAt,
+          paidAt,
+          tickets: {
+            create: sale.seats.map((seatNumber, i) => {
+              const [firstName, lastName] = PASSENGERS[(n + i) % PASSENGERS.length]!;
+              return {
+                code: code('TK'),
+                tripId: trip.id,
+                seatNumber,
+                fromOrder: sale.from,
+                toOrder: sale.to,
+                originStopId: origin.stopId,
+                destinationStopId: destination.stopId,
+                passengerFirstName: firstName,
+                passengerLastName: lastName,
+                docType: 'DNI',
+                docNumber: String(30_000_000 + randomInt(9_999_999)),
+                price,
+                status: 'CONFIRMED',
+              };
+            }),
+          },
+        },
+      });
+      purchases++;
+      tickets += sale.seats.length;
+    }
+  }
+  return `${purchases} box office sales (${tickets} tickets)`;
+}
+
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('Set DATABASE_URL to run the seed.');
@@ -700,9 +826,10 @@ async function main(): Promise<void> {
 
     const stage2 = await seedFleetAndNetwork(prisma, passwordHash, terminalIds);
     const stage3 = await seedSchedules(prisma);
+    const stage4 = await seedSales(prisma);
 
     console.log(
-      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}.`,
+      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}.`,
     );
   } finally {
     await prisma.$disconnect();

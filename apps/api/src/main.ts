@@ -20,6 +20,7 @@ async function bootstrap(): Promise<void> {
       .setVersion('0.1.0')
       .addBearerAuth()
       .addCookieAuth('bl_refresh')
+      .addCookieAuth('bl_purchase')
       .build();
     SwaggerModule.setup('api/docs', app, cleanupOpenApiDoc(SwaggerModule.createDocument(app, doc)));
   }

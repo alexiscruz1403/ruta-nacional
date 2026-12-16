@@ -254,3 +254,20 @@
   border: none;
   font-family: var(--font-sans);
 }
+
+/* A seat someone else just took: red flash and a short shake (docs/DESIGN.md §5.2). */
+@keyframes seat-conflict {
+  0%,
+  40% {
+    background: var(--bad);
+    border-color: var(--bad);
+    color: var(--on-bad);
+  }
+  10%,
+  30% {
+    transform: translateX(-3px);
+  }
+  20% {
+    transform: translateX(3px);
+  }
+}

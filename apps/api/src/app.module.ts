@@ -12,6 +12,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { validateEnv } from './config/env';
 import { AuthModule } from './modules/auth/auth.module';
+import { BookingModule } from './modules/booking/booking.module';
 import { BranchesModule } from './modules/branches/branches.module';
 import { CompanyModule } from './modules/company/company.module';
 import { DriversModule } from './modules/drivers/drivers.module';
@@ -21,6 +22,7 @@ import { HealthModule } from './modules/health/health.module';
 import { MailModule } from './modules/mail/mail.module';
 import { NetworkModule } from './modules/network/network.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
+import { SearchModule } from './modules/search/search.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { TerminalsModule } from './modules/terminals/terminals.module';
 import { TripsModule } from './modules/trips/trips.module';
@@ -70,6 +72,8 @@ const isTest = process.env.NODE_ENV === 'test';
     NetworkModule,
     TripsModule,
     SchedulesModule,
+    SearchModule,
+    BookingModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

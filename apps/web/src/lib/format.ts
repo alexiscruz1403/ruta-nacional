@@ -93,3 +93,42 @@ export function formatDuration(minutes: number): string {
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
 }
+
+const WEEKDAY_LONG = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MONTH_LONG = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+/** `sábado 12 de diciembre`, for a calendar day. */
+export function formatDayLong(day: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  return `${WEEKDAY_LONG[d.getUTCDay()]} ${d.getUTCDate()} de ${MONTH_LONG[d.getUTCMonth()]}`;
+}
+
+/** Calendar day in Argentina of an instant: `2026-12-12`. */
+export function dayOfInstant(iso: string): string {
+  return dayOf.format(new Date(iso));
+}
+
+/** `L1 del sáb 12 dic a las 07:30` (docs/DESIGN.md §1, no "·" separators). */
+export function describeDeparture(lineCode: string, iso: string): string {
+  const [weekday = '', day = '', month = ''] = formatDayShort(dayOfInstant(iso)).split(' ');
+  return `${lineCode} del ${weekday.toLowerCase()} ${day} ${month} a las ${formatTime(iso)}`;
+}
+
+/** `M:SS` for the hold clock. */
+export function formatCountdown(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}

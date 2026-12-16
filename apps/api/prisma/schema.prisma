@@ -77,6 +77,7 @@ model Branch {
 
   users     User[]
   terminals Terminal[]
+  purchases Purchase[]
 
   @@map("branches")
 }
@@ -122,6 +123,8 @@ model User {
   driverProfile       DriverProfile?
   defaultForSchedules Schedule[]     @relation("ScheduleDefaultDriver")
   drivenTrips         Trip[]         @relation("TripDriver")
+  purchases           Purchase[]     @relation("PurchaseBuyer")
+  sales               Purchase[]     @relation("PurchaseSeller")
 
   @@index([role, active])
   @@map("users")
@@ -333,8 +336,10 @@ model Stop {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  terminal   Terminal?   @relation(fields: [terminalId], references: [id], onDelete: SetNull)
-  routeStops RouteStop[]
+  terminal    Terminal?   @relation(fields: [terminalId], references: [id], onDelete: SetNull)
+  routeStops  RouteStop[]
+  ticketsFrom Ticket[]    @relation("TicketOrigin")
+  ticketsTo   Ticket[]    @relation("TicketDestination")
 
   // Trigram indexes for the stop autocomplete (SPEC §5.3).
   @@index([name(ops: raw("gin_trgm_ops"))], map: "stops_name_trgm_idx", type: Gin)
@@ -427,10 +432,118 @@ model Trip {
   schedule Schedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
   vehicle  Vehicle?  @relation(fields: [vehicleId], references: [id])
   driver   User?     @relation("TripDriver", fields: [driverId], references: [id])
+  tickets  Ticket[]
 
   @@unique([scheduleId, departureAt])
   @@index([routeId, departureAt])
   @@index([driverId, serviceDate])
   @@index([departureAt])
   @@map("trips")
+}
+
+// ─── Stage 4: search, seats and purchase ──────────────────────────────────────
+
+enum SaleChannel {
+  ONLINE
+  BOX_OFFICE
+
+  @@map("sale_channel")
+}
+
+enum PurchaseStatus {
+  PENDING_PAYMENT
+  PAID
+  EXPIRED
+  CANCELLED
+  REFUNDED
+  PARTIALLY_REFUNDED
+
+  @@map("purchase_status")
+}
+
+enum TicketStatus {
+  HELD
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+
+  @@map("ticket_status")
+}
+
+enum BoardingStatus {
+  PENDING
+  BOARDED
+  ALIGHTED
+  NO_SHOW
+
+  @@map("boarding_status")
+}
+
+/// A purchase starts as a hold (PENDING_PAYMENT until expires_at) and becomes PAID with the payment.
+/// Partial indexes and CHECKs live in the migration SQL.
+model Purchase {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code            String         @unique @db.VarChar(12)
+  userId          String?        @map("user_id") @db.Uuid
+  sellerId        String?        @map("seller_id") @db.Uuid
+  branchId        String?        @map("branch_id") @db.Uuid
+  channel         SaleChannel    @default(ONLINE)
+  /// Set with the passengers (or from the account); identifies the buyer's tickets.
+  buyerEmail      String?        @map("buyer_email") @db.Citext
+  buyerName       String?        @map("buyer_name") @db.VarChar(150)
+  /// SHA-256 of the purchase token (checkout cookie and signed email links).
+  accessTokenHash String?        @map("access_token_hash") @db.VarChar(64)
+  total           Decimal        @db.Decimal(12, 2)
+  status          PurchaseStatus @default(PENDING_PAYMENT)
+  expiresAt       DateTime       @map("expires_at") @db.Timestamptz(6)
+  mpOrderId       String?        @map("mp_order_id") @db.VarChar(64)
+  paidAt          DateTime?      @map("paid_at") @db.Timestamptz(6)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user    User?    @relation("PurchaseBuyer", fields: [userId], references: [id], onDelete: SetNull)
+  seller  User?    @relation("PurchaseSeller", fields: [sellerId], references: [id], onDelete: SetNull)
+  branch  Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  tickets Ticket[]
+
+  @@index([userId, createdAt(sort: Desc)], map: "purchases_user_created_idx")
+  @@index([buyerEmail], map: "purchases_buyer_email_idx")
+  @@map("purchases")
+}
+
+/// One seat on a segment of a trip. The generated `segment` column and the no_double_booking
+/// EXCLUDE constraint (SPEC §5.4) live in the migration SQL: Prisma never writes `segment`.
+/// When `migrate dev` generates a new migration, delete the `ALTER TABLE "tickets" DROP COLUMN
+/// "segment"` it adds (same as the DROP INDEX of route_stops).
+model Ticket {
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code               String         @unique @db.VarChar(12)
+  purchaseId         String         @map("purchase_id") @db.Uuid
+  tripId             String         @map("trip_id") @db.Uuid
+  seatNumber         Int            @map("seat_number")
+  fromOrder          Int            @map("from_order") @db.SmallInt
+  toOrder            Int            @map("to_order") @db.SmallInt
+  originStopId       String         @map("origin_stop_id") @db.Uuid
+  destinationStopId  String         @map("destination_stop_id") @db.Uuid
+  passengerFirstName String?        @map("passenger_first_name") @db.VarChar(75)
+  passengerLastName  String?        @map("passenger_last_name") @db.VarChar(75)
+  docType            String?        @map("doc_type") @db.VarChar(20)
+  docNumber          String?        @map("doc_number") @db.VarChar(20)
+  price              Decimal        @db.Decimal(12, 2)
+  status             TicketStatus   @default(HELD)
+  holdExpiresAt      DateTime?      @map("hold_expires_at") @db.Timestamptz(6)
+  boardingStatus     BoardingStatus @default(PENDING) @map("boarding_status")
+  boardedAt          DateTime?      @map("boarded_at") @db.Timestamptz(6)
+  alightedAt         DateTime?      @map("alighted_at") @db.Timestamptz(6)
+  qrNonce            String?        @map("qr_nonce") @db.VarChar(32)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  purchase        Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  trip            Trip     @relation(fields: [tripId], references: [id])
+  originStop      Stop     @relation("TicketOrigin", fields: [originStopId], references: [id])
+  destinationStop Stop     @relation("TicketDestination", fields: [destinationStopId], references: [id])
+
+  @@index([purchaseId])
+  @@map("tickets")
 }

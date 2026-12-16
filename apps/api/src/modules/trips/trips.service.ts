@@ -141,6 +141,7 @@ export class TripsService {
   async assign(id: string, input: AssignTripInput): Promise<TripDetail> {
     const trip = await this.find(id);
     this.assertEditable(trip);
+    if (input.vehicleId !== trip.vehicleId) await this.assertNoActiveTickets(id);
     try {
       const row = await this.prisma.$transaction(async (tx) => {
         await this.assignment.validate(this.windowOf(trip), input, tx);
@@ -154,19 +155,37 @@ export class TripsService {
   }
 
   /**
-   * Cancelled trips free the vehicle and driver (the EXCLUDE constraints skip them).
-   * Refunds of sold tickets arrive with the payments (stage 5).
+   * Cancelled trips free the vehicle and driver (the EXCLUDE constraints skip them) and the
+   * seats on hold: those purchases are cancelled. Refunds of sold tickets arrive with the
+   * payments (stage 5).
    */
   async cancel(id: string, input: CancelTripInput): Promise<TripDetail> {
     const trip = await this.find(id);
     if (trip.status !== 'SCHEDULED') {
       throw new ConflictException('Solo se pueden cancelar los viajes programados.');
     }
-    const row = await this.prisma.trip.update({
-      where: { id },
-      data: { status: 'CANCELLED', cancelReason: input.reason },
-      include: tripInclude,
-    });
+    // Sold tickets need refunds, which arrive with payments (stage 5).
+    const sold = await this.prisma.ticket.count({ where: { tripId: id, status: 'CONFIRMED' } });
+    if (sold > 0) {
+      throw new ConflictException(
+        `El viaje tiene ${sold === 1 ? '1 boleto vendido' : `${sold} boletos vendidos`}: todavía no se puede cancelar con reintegros.`,
+      );
+    }
+    const [, , row] = await this.prisma.$transaction([
+      this.prisma.purchase.updateMany({
+        where: { status: 'PENDING_PAYMENT', tickets: { some: { tripId: id } } },
+        data: { status: 'CANCELLED' },
+      }),
+      this.prisma.ticket.updateMany({
+        where: { tripId: id, status: 'HELD' },
+        data: { status: 'EXPIRED' },
+      }),
+      this.prisma.trip.update({
+        where: { id },
+        data: { status: 'CANCELLED', cancelReason: input.reason },
+        include: tripInclude,
+      }),
+    ]);
     return toTripDetail(row);
   }
 
@@ -200,6 +219,21 @@ export class TripsService {
     }
     if (trip.departureAt <= new Date()) {
       throw new ConflictException('El viaje ya salió: no se puede cambiar la asignación.');
+    }
+  }
+
+  /** Seats are numbers of the vehicle's layout: a trip with tickets keeps its vehicle. */
+  private async assertNoActiveTickets(tripId: string): Promise<void> {
+    const count = await this.prisma.ticket.count({
+      where: {
+        tripId,
+        OR: [{ status: 'CONFIRMED' }, { status: 'HELD', holdExpiresAt: { gt: new Date() } }],
+      },
+    });
+    if (count > 0) {
+      throw new ConflictException(
+        'El viaje tiene asientos vendidos o reservados: no se puede cambiar el vehículo.',
+      );
     }
   }
 

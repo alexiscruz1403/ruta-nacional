@@ -7,5 +7,6 @@ import { CompanyService } from './company.service';
   imports: [FilesModule],
   controllers: [CompanyController],
   providers: [CompanyService],
+  exports: [CompanyService],
 })
 export class CompanyModule {}
