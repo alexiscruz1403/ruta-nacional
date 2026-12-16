@@ -31,6 +31,9 @@ export default async function SeatsPage({
       initialTo={from && to && from < to ? to : null}
       initialPassengers={passengers}
       expired={raw.vencido === '1'}
+      initialPurchase={
+        typeof raw.compra === 'string' && /^BL-/.test(raw.compra) ? raw.compra : null
+      }
     />
   );
 }

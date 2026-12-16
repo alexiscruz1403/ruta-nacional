@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
-import { PurchaseSteps } from '@/components/purchase-steps';
+import { StepsBar } from '@/components/purchase-steps';
 import { RouteStrip } from '@/components/route-strip/route-strip';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
@@ -26,7 +26,7 @@ import { HoldClock } from './hold-clock';
 import { CheckoutGrid } from './checkout-grid';
 import { PurchaseAside } from './purchase-aside';
 import { PurchaseState } from './purchase-state';
-import { usePurchase, useReleaseHolds } from './use-purchase';
+import { searchUrl, seatsUrl, usePurchase, useReleaseHolds } from './use-purchase';
 
 /** Summary and payment step (docs/DESIGN.md §6.1). Online payment arrives in stage 5. */
 export function SummaryStep({ code }: { code: string }) {
@@ -43,7 +43,19 @@ export function SummaryStep({ code }: { code: string }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-6">
-      <PurchaseSteps current={4} />
+      <StepsBar
+        current={4}
+        back={purchase ? `/checkout/${purchase.code}` : undefined}
+        hrefs={
+          purchase
+            ? {
+                1: searchUrl(purchase),
+                2: seatsUrl(purchase, 'kept'),
+                3: `/checkout/${purchase.code}`,
+              }
+            : undefined
+        }
+      />
       {purchase && purchase.status === 'PENDING_PAYMENT' && !incomplete ? (
         <SummaryView purchase={purchase} onExpire={onExpire} />
       ) : (

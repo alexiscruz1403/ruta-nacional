@@ -6,14 +6,30 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useTransition } from 'react';
 import { toast } from 'sonner';
 import { api, toQuery } from '@/lib/api-client';
+import { dayOfInstant } from '@/lib/format';
+import { clearActiveHold } from './active-hold';
 
-/** Back to the seats step with the same trip, segment and passenger count. */
-export function seatsUrl(p: PurchaseDetail, expired = false): string {
+/**
+ * Back to the seats step with the same trip, segment and passenger count. With the hold kept
+ * the purchase goes along, so the map shows its seats as the buyer's own.
+ */
+export function seatsUrl(p: PurchaseDetail, hold: 'kept' | 'released' | 'expired'): string {
   return `/viaje/${p.trip.id}/asientos${toQuery({
     from: p.fromOrder,
     to: p.toOrder,
     passengers: p.tickets.length,
-    vencido: expired ? 1 : undefined,
+    compra: hold === 'kept' ? p.code : undefined,
+    vencido: hold === 'expired' ? 1 : undefined,
+  })}`;
+}
+
+/** Back to the results of the search that led to this purchase's segment and day. */
+export function searchUrl(p: PurchaseDetail): string {
+  return `/buscar${toQuery({
+    origin: p.origin.stopId,
+    destination: p.destination.stopId,
+    date: dayOfInstant(p.segmentDepartureAt),
+    passengers: p.tickets.length,
   })}`;
 }
 
@@ -33,19 +49,22 @@ export function usePurchase(code: string) {
   const purchase = query.data;
   useEffect(() => {
     if (purchase && purchase.status !== 'PENDING_PAYMENT') {
-      router.replace(seatsUrl(purchase, true));
+      clearActiveHold(purchase.code);
+      router.replace(seatsUrl(purchase, 'expired'));
     }
   }, [purchase, router]);
 
   const onExpire = useCallback(() => {
-    if (purchase) router.replace(seatsUrl(purchase, true));
+    if (!purchase) return;
+    clearActiveHold(purchase.code);
+    router.replace(seatsUrl(purchase, 'expired'));
   }, [purchase, router]);
 
   return { query, purchase, onExpire };
 }
 
 /**
- * "Cambiar asientos" and "Liberar asientos": drops the hold and goes back to the map.
+ * "Liberar asientos y volver": drops the hold and goes back to the map.
  * `isPending` lasts until the seats page is ready.
  */
 export function useReleaseHolds(purchase: PurchaseDetail | undefined) {
@@ -55,7 +74,9 @@ export function useReleaseHolds(purchase: PurchaseDetail | undefined) {
     mutationFn: () =>
       api<void>(`/purchases/${encodeURIComponent(purchase!.code)}/holds`, { method: 'DELETE' }),
     onSuccess: () => {
-      if (purchase) startNavigation(() => router.push(seatsUrl(purchase)));
+      if (!purchase) return;
+      clearActiveHold(purchase.code);
+      startNavigation(() => router.push(seatsUrl(purchase, 'released')));
     },
     onError: () => toast.error('No pudimos liberar los asientos. Probá de nuevo.'),
   });
