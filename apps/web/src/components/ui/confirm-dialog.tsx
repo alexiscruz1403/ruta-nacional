@@ -14,6 +14,10 @@ interface ConfirmDialogProps {
   busy?: boolean;
   onConfirm(): void;
   error?: ReactNode;
+  /** Keeps the confirm button off until the form inside is ready (e.g. typing CANCELAR). */
+  confirmDisabled?: boolean;
+  /** `act` for confirmations that are not destructive (a refund, a sale). */
+  variant?: 'danger' | 'act';
 }
 
 /** Destructive confirmation, 480 px centered, with concrete consequences (docs/DESIGN.md §3.3). */
@@ -27,12 +31,14 @@ export function ConfirmDialog({
   busy,
   onConfirm,
   error,
+  confirmDisabled,
+  variant = 'danger',
 }: ConfirmDialogProps) {
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] animate-[fade-in_var(--dur-2)_var(--ease)]" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-paper p-6 shadow-pop animate-[fade-in_var(--dur-2)_var(--ease)]">
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-32px)] max-h-[calc(100dvh-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg bg-paper p-6 shadow-pop animate-[fade-in_var(--dur-2)_var(--ease)]">
           <Dialog.Title className="h2">{title}</Dialog.Title>
           <Dialog.Description asChild>
             <div className="mt-3 text-ink-2">{children}</div>
@@ -44,7 +50,7 @@ export function ConfirmDialog({
                 Volver
               </Button>
             </Dialog.Close>
-            <Button variant="danger" loading={busy} onClick={onConfirm}>
+            <Button variant={variant} loading={busy} disabled={confirmDisabled} onClick={onConfirm}>
               {busy ? busyLabel : confirmLabel}
             </Button>
           </div>

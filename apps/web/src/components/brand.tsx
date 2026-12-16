@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 /** Route shield "RN" + name (docs/DESIGN.md §3.2). */
-export function Brand({ href = '/' }: { href?: string }) {
+export function Brand({ href = '/', compact = false }: { href?: string; compact?: boolean }) {
   return (
     <Link href={href} className="inline-flex items-center gap-2.5 text-on-shell">
       <span
@@ -10,7 +10,10 @@ export function Brand({ href = '/' }: { href?: string }) {
       >
         RN
       </span>
-      <span className="font-display text-[22px] font-bold uppercase tracking-[0.02em]">
+      {/* Compact: only the shield on narrow screens, the name stays for screen readers. */}
+      <span
+        className={`font-display text-[22px] font-bold uppercase tracking-[0.02em]${compact ? ' max-sm:sr-only' : ''}`}
+      >
         Boletería
       </span>
     </Link>

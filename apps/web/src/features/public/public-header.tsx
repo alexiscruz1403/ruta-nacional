@@ -1,7 +1,7 @@
 'use client';
 
 import { isBackofficeRole } from '@boleteria/shared';
-import { LogOut, Ticket, UserRound } from 'lucide-react';
+import { type LucideIcon, LogOut, Receipt, Ticket, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Brand } from '@/components/brand';
@@ -20,26 +20,20 @@ export function PublicHeader() {
     pathname.startsWith('/buscar') ||
     pathname.startsWith('/viaje') ||
     pathname.startsWith('/checkout');
+  const onAccount = pathname.startsWith('/cuenta') || pathname.startsWith('/compra/');
   const next = encodeURIComponent(pathname);
 
   return (
     <header className="sticky top-0 z-40 bg-shell text-on-shell">
-      <div className="mx-auto flex h-[var(--shell-h)] max-w-[1280px] items-center gap-6 px-4 sm:px-6">
-        <Brand />
-        <nav aria-label="Principal" className="hidden sm:block">
-          <Link
-            href="/"
-            aria-current={onTickets ? 'page' : undefined}
-            className={cn(
-              'inline-flex h-[var(--shell-h)] items-center gap-2 border-b-[3px] px-1 pt-[3px] font-semibold',
-              onTickets
-                ? 'border-signal'
-                : 'border-transparent text-on-shell-2 hover:text-on-shell',
-            )}
-          >
-            <Ticket aria-hidden className="size-[18px]" />
+      <div className="mx-auto flex h-[var(--shell-h)] max-w-[1280px] items-center gap-3 px-4 sm:gap-6 sm:px-6">
+        <Brand compact />
+        <nav aria-label="Principal" className="flex">
+          <NavLink href="/" icon={Ticket} current={onTickets} className="max-sm:hidden">
             Pasajes
-          </Link>
+          </NavLink>
+          <NavLink href="/cuenta" icon={Receipt} current={onAccount}>
+            Mis compras
+          </NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-2 text-[15px]">
           {status === 'loading' ? null : user ? (
@@ -62,7 +56,7 @@ export function PublicHeader() {
                 className="inline-flex items-center gap-2 rounded-md px-3 py-2 font-semibold hover:bg-on-shell/10"
               >
                 <LogOut aria-hidden className="size-[18px]" />
-                Salir
+                <span className="max-sm:sr-only">Salir</span>
               </button>
             </>
           ) : (
@@ -84,5 +78,34 @@ export function PublicHeader() {
         </div>
       </div>
     </header>
+  );
+}
+
+function NavLink({
+  href,
+  icon: Icon,
+  current,
+  className,
+  children,
+}: {
+  href: string;
+  icon: LucideIcon;
+  current: boolean;
+  className?: string;
+  children: string;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={current ? 'page' : undefined}
+      className={cn(
+        'inline-flex h-[var(--shell-h)] items-center gap-2 border-b-[3px] px-2 pt-[3px] font-semibold whitespace-nowrap',
+        current ? 'border-signal' : 'border-transparent text-on-shell-2 hover:text-on-shell',
+        className,
+      )}
+    >
+      <Icon aria-hidden className="size-[18px]" />
+      {children}
+    </Link>
   );
 }

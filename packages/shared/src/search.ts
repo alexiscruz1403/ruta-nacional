@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { toCents } from './money';
 import { type DeckSize, type SeatType } from './seat-layouts';
 import { dateSchema } from './time';
 
@@ -138,8 +139,6 @@ export interface TripSeats {
 }
 
 // ─── Rules shared by the API and the web ──────────────────────────────────────
-
-const toCents = (amount: string | number) => Math.round(Number(amount) * 100);
 
 /** Price of a segment: fare(to) − fare(from), computed in cents (SPEC RNF17). */
 export function segmentPrice(fareFrom: string | number, fareTo: string | number): string {

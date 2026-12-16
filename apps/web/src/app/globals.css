@@ -127,6 +127,8 @@
   --color-on-bad: var(--on-bad);
   --color-info: var(--info);
   --color-info-t: var(--info-t);
+  --color-qr-bg: var(--qr-bg);
+  --color-qr-fg: var(--qr-fg);
 
   /* shadcn/ui names (DESIGN.md §2.1 mapping) */
   --color-background: var(--ground);
@@ -275,5 +277,21 @@
   }
   20% {
     transform: translateX(3px);
+  }
+}
+
+/* Box office ticket (docs/DESIGN.md §6.2): only the printable area goes to paper. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
   }
 }

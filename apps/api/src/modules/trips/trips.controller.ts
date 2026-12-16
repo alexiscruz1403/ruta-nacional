@@ -4,6 +4,7 @@ import {
   type AssignmentOptions,
   type Paginated,
   type TripDetail,
+  type TripSales,
   type TripSummary,
   assignTripSchema,
   cancelTripSchema,
@@ -47,6 +48,13 @@ export class TripsController {
   @Roles('ADMIN', 'OPERATOR', 'SELLER', 'DRIVER')
   get(@Param('id', UuidPipe) id: string, @CurrentUser() user: RequestUser): Promise<TripDetail> {
     return this.trips.get(id, user);
+  }
+
+  /** Sold tickets and the total a cancellation would refund. */
+  @Get(':id/sales')
+  @Roles('ADMIN', 'OPERATOR')
+  sales(@Param('id', UuidPipe) id: string): Promise<TripSales> {
+    return this.trips.sales(id);
   }
 
   /** Vehicles and drivers with the reason they cannot take the trip, for live validation. */

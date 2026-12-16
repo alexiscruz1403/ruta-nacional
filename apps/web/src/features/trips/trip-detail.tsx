@@ -1,6 +1,6 @@
 'use client';
 
-import { ROUTE_DIRECTION_LABELS, type TripDetail } from '@boleteria/shared';
+import { ROUTE_DIRECTION_LABELS, type TripDetail, type TripSales } from '@boleteria/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, UserRoundCog, X } from 'lucide-react';
 import Link from 'next/link';
@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { RouteStrip } from '@/components/route-strip/route-strip';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Field, Textarea } from '@/components/ui/field';
+import { Field, Input, Textarea } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
@@ -21,7 +21,9 @@ import {
   formatArrivalText,
   formatDayShort,
   formatDuration,
+  formatMoney,
   formatTime,
+  plural,
 } from '@/lib/format';
 import { vehicleLabel } from '../schedules/options';
 import { AssignmentPanel } from './assignment-panel';
@@ -211,13 +213,28 @@ function CancelTripDialog({
 }) {
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
+  const [word, setWord] = useState('');
   const [touched, setTouched] = useState(false);
+  const sales = useQuery({
+    queryKey: ['trip-sales', trip.id],
+    queryFn: () => api<TripSales>(`/trips/${trip.id}/sales`),
+    enabled: open,
+    staleTime: 0,
+  });
+  const hasSales = (sales.data?.tickets ?? 0) > 0;
+  // A trip with sales is a massive, irreversible action: typing the word unlocks it.
+  const locked = !sales.data || (hasSales && word.trim().toUpperCase() !== 'CANCELAR');
   const cancel = useMutation({
     mutationFn: () =>
       api<TripDetail>(`/trips/${trip.id}/cancel`, { method: 'POST', json: { reason } }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['trips'] });
-      toast(`Viaje cancelado: ${trip.lineCode} de las ${formatTime(trip.departureAt)}`);
+      await queryClient.invalidateQueries({ queryKey: ['purchases'] });
+      toast(
+        hasSales
+          ? `Viaje cancelado: ${trip.lineCode} de las ${formatTime(trip.departureAt)}. Reintegro de ${formatMoney(sales.data!.total)}.`
+          : `Viaje cancelado: ${trip.lineCode} de las ${formatTime(trip.departureAt)}`,
+      );
       onOpenChange(false);
     },
   });
@@ -231,6 +248,7 @@ function CancelTripDialog({
       confirmLabel="Cancelar viaje"
       busyLabel="Cancelando…"
       busy={cancel.isPending}
+      confirmDisabled={locked}
       onConfirm={() => {
         setTouched(true);
         if (!empty) cancel.mutate();
@@ -244,10 +262,25 @@ function CancelTripDialog({
       }
     >
       <p>
-        El vehículo y el conductor quedan libres. Si hay asientos reservados sin pagar, esas
-        reservas se cancelan y los asientos se liberan. Un viaje con boletos vendidos todavía no se
-        puede cancelar. No se puede deshacer.
+        El vehículo y el conductor quedan libres y las reservas sin pagar se cancelan. No se puede
+        deshacer.
       </p>
+      {sales.isError ? (
+        <Notice tone="bad" title="No pudimos ver las ventas" className="mt-4">
+          Cerrá y volvé a abrir para reintentar.
+        </Notice>
+      ) : !sales.data ? (
+        <div aria-busy="true" aria-label="Cargando las ventas" className="skeleton mt-4 h-16" />
+      ) : hasSales ? (
+        <Notice tone="warn" title="Este viaje tiene boletos vendidos" className="mt-4">
+          Se cancelan {plural(sales.data.tickets, 'boleto')} de{' '}
+          {plural(sales.data.purchases, 'compra')} y se reintegra el 100 %:{' '}
+          <strong className="text-ink">{formatMoney(sales.data.total)}</strong>. Cada comprador
+          recibe un email con el motivo.
+        </Notice>
+      ) : (
+        <p className="mt-2">No tiene boletos vendidos, así que no hay reintegros.</p>
+      )}
       <Field
         label="Motivo"
         hint="Lo ven los pasajeros."
@@ -263,6 +296,18 @@ function CancelTripDialog({
           />
         )}
       </Field>
+      {hasSales ? (
+        <Field label="Escribí CANCELAR para confirmar" className="mt-4">
+          {(p) => (
+            <Input
+              {...p}
+              autoComplete="off"
+              value={word}
+              onChange={(e) => setWord(e.target.value)}
+            />
+          )}
+        </Field>
+      ) : null}
     </ConfirmDialog>
   );
 }

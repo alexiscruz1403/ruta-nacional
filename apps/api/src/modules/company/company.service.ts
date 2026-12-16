@@ -1,5 +1,10 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { type Company, type PublicCompany, type UpdateCompanyInput } from '@boleteria/shared';
+import {
+  type CancellationPolicy,
+  type Company,
+  type PublicCompany,
+  type UpdateCompanyInput,
+} from '@boleteria/shared';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FilesService } from '../files/files.service';
@@ -47,6 +52,18 @@ export class CompanyService {
       select: { seatHoldMinutes: true },
     });
     return row?.seatHoldMinutes ?? 10;
+  }
+
+  /** Hours before departure and % refunded when a buyer cancels (SPEC RF23). */
+  async cancellationPolicy(): Promise<CancellationPolicy> {
+    const row = await this.prisma.companySettings.findUnique({
+      where: { id: 1 },
+      select: { cancelMinHours: true, refundPercent: true },
+    });
+    return {
+      cancelMinHours: row?.cancelMinHours ?? 24,
+      refundPercent: row?.refundPercent.toFixed(2) ?? '80.00',
+    };
   }
 
   async update(input: UpdateCompanyInput): Promise<Company> {

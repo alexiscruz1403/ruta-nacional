@@ -1,6 +1,7 @@
 import { type Role } from '@boleteria/shared';
 import {
   Armchair,
+  Banknote,
   Building,
   Building2,
   Bus,
@@ -10,6 +11,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   MapPin,
+  Receipt,
   Route,
   Settings,
   Users,
@@ -51,6 +53,18 @@ export const NAV: NavGroup[] = [
         href: '/admin/viajes',
         label: 'Viajes',
         icon: CalendarDays,
+        roles: ['ADMIN', 'OPERATOR', 'SELLER'],
+      },
+      {
+        href: '/admin/ventanilla',
+        label: 'Ventanilla',
+        icon: Banknote,
+        roles: ['ADMIN', 'SELLER'],
+      },
+      {
+        href: '/admin/compras',
+        label: 'Compras',
+        icon: Receipt,
         roles: ['ADMIN', 'OPERATOR', 'SELLER'],
       },
     ],

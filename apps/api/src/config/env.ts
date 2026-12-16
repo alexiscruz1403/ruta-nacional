@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 /** Optional variable: an empty value counts as unset (so a .env copied from the example boots). */
@@ -35,14 +36,20 @@ const envSchema = z.object({
   MAIL_FROM: z.string().default('Boletería <no-reply@boleteria.localhost>'),
   // Days ahead that the nightly job generates from the active schedules (SPEC §9, stage 3).
   TRIP_GENERATION_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  // Mercado Pago (SPEC §6.4). Without a token, development and tests pay in a local simulator;
+  // production answers 503 to online checkout. The webhook secret comes from MP's dashboard.
+  MP_ACCESS_TOKEN: optional(z.string()),
+  MP_WEBHOOK_SECRET: optional(z.string()),
+  // Signs ticket QRs and the purchase links of the emails. Unset, it is derived from
+  // JWT_ACCESS_SECRET (rotating that one then invalidates QRs and links).
+  SIGNING_SECRET: optional(z.string().min(32, 'SIGNING_SECRET necesita al menos 32 caracteres')),
 });
 
 /** Only for development and tests: production must set its own secret. */
 const DEV_JWT_SECRET = 'dev-only-secret-do-not-use-in-production-0123456789';
 
 const envWithDefaults = envSchema.transform((env, ctx) => {
-  if (env.JWT_ACCESS_SECRET) return { ...env, JWT_ACCESS_SECRET: env.JWT_ACCESS_SECRET };
-  if (env.NODE_ENV === 'production') {
+  if (!env.JWT_ACCESS_SECRET && env.NODE_ENV === 'production') {
     ctx.addIssue({
       code: 'custom',
       path: ['JWT_ACCESS_SECRET'],
@@ -50,7 +57,13 @@ const envWithDefaults = envSchema.transform((env, ctx) => {
     });
     return z.NEVER;
   }
-  return { ...env, JWT_ACCESS_SECRET: DEV_JWT_SECRET };
+  const jwtSecret = env.JWT_ACCESS_SECRET ?? DEV_JWT_SECRET;
+  return {
+    ...env,
+    JWT_ACCESS_SECRET: jwtSecret,
+    SIGNING_SECRET:
+      env.SIGNING_SECRET ?? createHash('sha256').update(`signing:${jwtSecret}`).digest('hex'),
+  };
 });
 
 export type Env = z.infer<typeof envWithDefaults>;

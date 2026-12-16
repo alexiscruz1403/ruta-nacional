@@ -13,3 +13,6 @@ process.env.R2_BUCKET = 'test-bucket';
 process.env.R2_PUBLIC_URL = 'https://files.example.test';
 process.env.R2_PREFIX = 'boleteria/';
 process.env.PUBLIC_WEB_URL = 'https://boleteria.example.test';
+// Mercado Pago: never the real API in tests. Without a token the simulator answers.
+process.env.MP_ACCESS_TOKEN = '';
+process.env.MP_WEBHOOK_SECRET = 'test-webhook-secret';

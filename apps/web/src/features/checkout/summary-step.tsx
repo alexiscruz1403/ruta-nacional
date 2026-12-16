@@ -1,12 +1,14 @@
 'use client';
 
 import {
+  type CheckoutResult,
   DOC_TYPE_LABELS,
   type PublicCompany,
   type PurchaseDetail,
   SERVICE_LABELS,
 } from '@boleteria/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
@@ -14,7 +16,7 @@ import { StepsBar } from '@/components/purchase-steps';
 import { RouteStrip } from '@/components/route-strip/route-strip';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
-import { api } from '@/lib/api-client';
+import { ApiRequestError, api } from '@/lib/api-client';
 import {
   describeDeparture,
   formatArrivalText,
@@ -28,7 +30,7 @@ import { PurchaseAside } from './purchase-aside';
 import { PurchaseState } from './purchase-state';
 import { searchUrl, seatsUrl, usePurchase, useReleaseHolds } from './use-purchase';
 
-/** Summary and payment step (docs/DESIGN.md §6.1). Online payment arrives in stage 5. */
+/** Summary and payment step (docs/DESIGN.md §6.1): accept the terms and go to Mercado Pago. */
 export function SummaryStep({ code }: { code: string }) {
   const router = useRouter();
   const { query, purchase, onExpire } = usePurchase(code);
@@ -77,12 +79,22 @@ function cancelText(company: PublicCompany | undefined): string {
 function SummaryView({ purchase, onExpire }: { purchase: PurchaseDetail; onExpire(): void }) {
   const termsId = useId();
   const [accepted, setAccepted] = useState(false);
+  const [mustAccept, setMustAccept] = useState(false);
   const release = useReleaseHolds(purchase);
+  const checkout = useMutation({
+    mutationFn: () =>
+      api<CheckoutResult>(`/purchases/${encodeURIComponent(purchase.code)}/checkout`, {
+        method: 'POST',
+      }),
+    onSuccess: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
+  });
+
   const company = useQuery({
     queryKey: ['company', 'public'],
     queryFn: () => api<PublicCompany>('/company/public'),
     staleTime: 5 * 60_000,
   });
+  if (checkout.data) return <Redirecting url={checkout.data.checkoutUrl} />;
 
   const tickets = [...purchase.tickets].sort((a, b) => a.seatNumber - b.seatNumber);
   const stops = purchase.trip.stops;
@@ -116,15 +128,29 @@ function SummaryView({ purchase, onExpire }: { purchase: PurchaseDetail; onExpir
             />
             Leí y acepto las condiciones de compra y la política de cancelación.
           </label>
-          <Button size="lg" className="w-full" disabled aria-describedby="pay-soon">
-            Pagar con Mercado Pago
+          {mustAccept && !accepted ? (
+            <p role="alert" className="text-[13px] text-bad">
+              Para pagar, aceptá las condiciones de compra.
+            </p>
+          ) : null}
+          <Button
+            size="lg"
+            className="w-full"
+            loading={checkout.isPending}
+            onClick={() => {
+              setMustAccept(true);
+              if (accepted) checkout.mutate();
+            }}
+          >
+            {checkout.isPending ? 'Preparando el pago…' : 'Pagar con Mercado Pago'}
           </Button>
-          <Notice tone="info" title="El pago online llega pronto" className="p-3 text-[13px]">
-            <span id="pay-soon">
-              Todavía no se puede pagar desde el sitio. Tus asientos quedan reservados hasta que
-              termine el reloj.
-            </span>
-          </Notice>
+          {checkout.isError ? (
+            <Notice tone="bad" title="No pudimos iniciar el pago" className="p-3 text-[13px]">
+              {checkout.error instanceof ApiRequestError
+                ? checkout.error.message
+                : 'Probá de nuevo en unos segundos.'}
+            </Notice>
+          ) : null}
           <Button
             variant="quiet"
             className="w-full"
@@ -247,5 +273,25 @@ function SummaryView({ purchase, onExpire }: { purchase: PurchaseDetail; onExpir
         {cancelText(company.data)}
       </Notice>
     </CheckoutGrid>
+  );
+}
+
+/** "Te llevamos a Mercado Pago": spinner and a fallback link (docs/DESIGN.md §6.1). */
+function Redirecting({ url }: { url: string }) {
+  return (
+    <div
+      role="status"
+      className="mx-auto flex max-w-[480px] flex-col items-center gap-4 px-6 py-16 text-center"
+    >
+      <LoaderCircle aria-hidden className="size-10 animate-spin text-act" />
+      <h1 className="h1">Te llevamos a Mercado Pago</h1>
+      <p className="text-ink-2">
+        Tus asientos siguen reservados mientras pagás. Si en unos segundos no pasa nada, usá el
+        botón.
+      </p>
+      <Button asChild variant="line">
+        <a href={url}>Ir a Mercado Pago</a>
+      </Button>
+    </div>
   );
 }

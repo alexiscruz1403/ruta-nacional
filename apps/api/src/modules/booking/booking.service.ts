@@ -5,26 +5,36 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
+  type CancellationPolicy,
   type CreateHoldInput,
+  type PaymentProvider,
+  type PurchasePayment,
   type HoldResult,
   type PassengersInput,
   type PurchaseDetail,
   type SeatConflictDetails,
   type SeatType,
   type DocType,
+  changeDue,
   multiplyPrice,
+  paymentStateOf,
   segmentPrice,
   serviceOf,
+  sumMoney,
 } from '@boleteria/shared';
 import { type RequestUser } from '../../common/auth/auth-user';
 import { isExclusionViolation, isUniqueViolation } from '../../common/prisma/errors';
+import { type Env } from '../../config/env';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { generateToken, hashToken } from '../auth/tokens';
 import { CompanyService } from '../company/company.service';
 import { takenSeats } from '../search/availability';
+import { isPurchaseLinkToken } from '../tickets/purchase-link';
+import { qrContent, qrPayload } from '../tickets/qr';
 import { toSegmentStops } from '../search/segment';
 import { addMinutes } from '../trips/trip-rules';
 import {
@@ -54,22 +64,36 @@ const tripInclude = {
   vehicle: { include: { layout: { include: { seats: { select: { seatType: true } } } } } },
 } as const satisfies Prisma.TripInclude;
 
-type PurchaseRow = Prisma.PurchaseGetPayload<{ include: { tickets: true } }>;
+export const purchaseInclude = {
+  tickets: { orderBy: { seatNumber: 'asc' } },
+  payments: { orderBy: { createdAt: 'asc' } },
+  refunds: { orderBy: { createdAt: 'asc' }, include: { payment: { select: { provider: true } } } },
+  branch: { select: { name: true } },
+} as const satisfies Prisma.PurchaseInclude;
+
+export type PurchaseRow = Prisma.PurchaseGetPayload<{ include: typeof purchaseInclude }>;
 type TripRow = Prisma.TripGetPayload<{ include: typeof tripInclude }>;
 
 /** The purchase holds tickets of one trip and one segment. */
-interface LoadedPurchase {
+export interface LoadedPurchase {
   purchase: PurchaseRow;
   tripId: string;
 }
 
 @Injectable()
 export class BookingService {
+  private readonly signingSecret: string;
+  private readonly webUrl: string;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly company: CompanyService,
     private readonly events: EventEmitter2,
-  ) {}
+    config: ConfigService<Env, true>,
+  ) {
+    this.signingSecret = config.get('SIGNING_SECRET', { infer: true });
+    this.webUrl = config.get('PUBLIC_WEB_URL', { infer: true }).replace(/\/+$/, '');
+  }
 
   /**
    * Holds seats on a segment (SPEC §5.4), in one transaction: expire stale holds of the trip,
@@ -98,7 +122,8 @@ export class BookingService {
           const { trip, from, to, price } = await this.validateHold(tx, tripId, input);
           seen.segment = [from.stopOrder, to.stopOrder];
           const expiresAt = addMinutes(new Date(), holdMinutes);
-          const seller = user?.role === 'SELLER';
+          // Staff holds are box office sales (admins sell without a branch).
+          const seller = user?.role === 'SELLER' || user?.role === 'ADMIN';
           const customer = user?.role === 'CUSTOMER';
           const purchase = await tx.purchase.create({
             data: {
@@ -217,23 +242,28 @@ export class BookingService {
   }
 
   async get(code: string, actor: Actor): Promise<PurchaseDetail> {
-    const { purchase, tripId } = await this.find(code, actor, 'read');
-    const trip = await this.prisma.trip.findUniqueOrThrow({
-      where: { id: tripId },
-      include: tripInclude,
-    });
-    return this.toDetail(purchase, trip, actor);
+    return this.detailOf(await this.find(code, actor, 'read'), actor);
+  }
+
+  /** The detail of an already loaded purchase (after the payment or a cancellation). */
+  async detailOf({ purchase, tripId }: LoadedPurchase, actor: Actor): Promise<PurchaseDetail> {
+    const [trip, policy] = await Promise.all([
+      this.prisma.trip.findUniqueOrThrow({ where: { id: tripId }, include: tripInclude }),
+      this.company.cancellationPolicy(),
+    ]);
+    return this.toDetail(purchase, trip, actor, policy);
   }
 
   /**
    * Buyer's email and one passenger per ticket. A customer's purchase uses the account email;
-   * anyone else has to send it (the tickets are identified by it, SPEC RF18).
+   * anyone else has to send it (the tickets are identified by it, SPEC RF18), except at the box
+   * office, where the ticket is printed and the email is optional.
    */
   async setPassengers(code: string, input: PassengersInput, actor: Actor): Promise<PurchaseDetail> {
     const { purchase } = await this.findWritable(code, actor);
     const ownAccount = actor.user?.role === 'CUSTOMER' && purchase.userId === actor.user.id;
     const buyerEmail = ownAccount ? purchase.buyerEmail : (input.buyerEmail ?? null);
-    if (!buyerEmail) {
+    if (!buyerEmail && purchase.channel !== 'BOX_OFFICE') {
       const message = 'Ingresá el email al que te enviamos los boletos.';
       throw new BadRequestException({ message, details: [{ path: ['buyerEmail'], message }] });
     }
@@ -247,12 +277,21 @@ export class BookingService {
     }
 
     const first = input.passengers[0]!;
+    // Purchases made with the email of a confirmed account show up in its history (SPEC RF21).
+    const account =
+      buyerEmail && !purchase.userId
+        ? await this.prisma.user.findFirst({
+            where: { email: buyerEmail, role: 'CUSTOMER', emailVerifiedAt: { not: null } },
+            select: { id: true },
+          })
+        : null;
     await this.prisma.$transaction([
       this.prisma.purchase.update({
         where: { id: purchase.id },
         data: {
           buyerEmail,
-          buyerName: purchase.buyerName ?? `${first.firstName} ${first.lastName}`,
+          buyerName: ownAccount ? purchase.buyerName : `${first.firstName} ${first.lastName}`,
+          ...(account ? { userId: account.id } : {}),
         },
       }),
       ...held.map((t) => {
@@ -369,6 +408,16 @@ export class BookingService {
     return loaded;
   }
 
+  /** For the payments and tickets modules: same access rules as the purchase routes. */
+  load(code: string, actor: Actor, mode: 'read' | 'write'): Promise<LoadedPurchase> {
+    return this.find(code, actor, mode);
+  }
+
+  /** True when the token is the signed link of the purchase's emails. */
+  isLinkToken(code: string, token: string | undefined): boolean {
+    return !!token && isPurchaseLinkToken(this.signingSecret, code, token);
+  }
+
   /**
    * Loads the purchase if the actor may use it; any other case is a 404, so codes cannot be
    * probed. A hold past its expiry is expired on the spot.
@@ -378,9 +427,12 @@ export class BookingService {
     await this.withBranch(actor);
     let purchase = await this.prisma.purchase.findUnique({
       where: { code },
-      include: { tickets: { orderBy: { seatNumber: 'asc' } } },
+      include: purchaseInclude,
     });
-    if (!purchase || !canAccess(purchase, actor, mode)) throw new NotFoundException(NOT_FOUND);
+    const link = this.isLinkToken(code, actor.token);
+    if (!purchase || !canAccess(purchase, actor, mode, link)) {
+      throw new NotFoundException(NOT_FOUND);
+    }
     if (purchase.status === 'PENDING_PAYMENT' && purchase.expiresAt <= new Date()) {
       await this.expire(purchase.id);
       purchase = {
@@ -419,7 +471,12 @@ export class BookingService {
     actor.branchId = seller?.branchId ?? null;
   }
 
-  private toDetail(p: PurchaseRow, trip: TripRow, actor: Actor): PurchaseDetail {
+  private toDetail(
+    p: PurchaseRow,
+    trip: TripRow,
+    actor: Actor,
+    policy: CancellationPolicy,
+  ): PurchaseDetail {
     const stops = toSegmentStops(trip.departureAt, trip.route.stops);
     const first = p.tickets[0]!;
     const from = stops.find((s) => s.stopOrder === first.fromOrder)!;
@@ -453,6 +510,12 @@ export class BookingService {
         seatNumber: t.seatNumber,
         price: t.price.toFixed(2),
         status: t.status,
+        qr:
+          t.status === 'CONFIRMED' && t.qrNonce
+            ? qrContent(this.webUrl, qrPayload(this.signingSecret, t.id, t.qrNonce))
+            : null,
+        refundAmount: t.refundAmount?.toFixed(2) ?? null,
+        cancelledAt: t.cancelledAt?.toISOString() ?? null,
         passenger:
           t.passengerFirstName && t.passengerLastName && t.docType && t.docNumber
             ? {
@@ -463,9 +526,43 @@ export class BookingService {
               }
             : null,
       })),
+      payment: toPayment(p.payments),
+      refunds: p.refunds.map((r) => ({
+        amount: r.amount.toFixed(2),
+        reason: r.reason,
+        status: r.status,
+        provider: r.payment.provider as PaymentProvider,
+        automatic: r.requestedById === null,
+        createdAt: r.createdAt.toISOString(),
+      })),
+      refundedTotal: sumMoney(p.refunds.map((r) => r.amount.toFixed(2))),
+      cancellation:
+        (p.status === 'PAID' || p.status === 'PARTIALLY_REFUNDED') &&
+        p.tickets.some((t) => t.status === 'CONFIRMED')
+          ? policy
+          : null,
+      branchName: p.branch?.name ?? null,
       createdAt: p.createdAt.toISOString(),
+      paidAt: p.paidAt?.toISOString() ?? null,
     };
   }
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The accepted payment, or the latest attempt (SPEC §5.2: never the card nor the raw answer). */
+function toPayment(payments: PurchaseRow['payments']): PurchasePayment | null {
+  const p =
+    payments.find((x) => x.status === 'APPROVED' || x.status === 'REFUNDED') ?? payments.at(-1);
+  if (!p) return null;
+  const received = p.amountReceived?.toFixed(2) ?? null;
+  return {
+    provider: p.provider,
+    state: paymentStateOf(p.status),
+    operationNumber: p.provider === 'CASH' ? null : p.providerRef.replace(/^CARD-BL-\w+-/, ''),
+    amount: p.amount.toFixed(2),
+    amountReceived: received,
+    change: received ? changeDue(p.amount.toFixed(2), received) : null,
+    createdAt: p.createdAt.toISOString(),
+  };
+}

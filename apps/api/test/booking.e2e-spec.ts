@@ -502,22 +502,5 @@ describe('Search, seats and holds (e2e)', () => {
       const purchase = await ctx.prisma.purchase.findUniqueOrThrow({ where: { code: body.code } });
       expect(purchase.status).toBe('CANCELLED');
     });
-
-    it('refuses to cancel a trip with sold tickets until refunds exist', async () => {
-      const admin = await loginAs(ctx, 'ADMIN');
-      const { body } = await holdOk([2]);
-      await ctx.prisma.ticket.updateMany({
-        where: { purchase: { code: body.code } },
-        data: { status: 'CONFIRMED' },
-      });
-      const res = await ctx.http
-        .post(`${API}/trips/${tripId}/cancel`)
-        .set(admin.auth)
-        .send({ reason: 'Paro' })
-        .expect(409);
-      expect(res.body.message).toBe(
-        'El viaje tiene 1 boleto vendido: todavía no se puede cancelar con reintegros.',
-      );
-    });
   });
 });

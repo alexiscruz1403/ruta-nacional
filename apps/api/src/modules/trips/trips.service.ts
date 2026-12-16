@@ -12,9 +12,11 @@ import {
   type ListTripsQuery,
   type Paginated,
   type TripDetail,
+  type TripSales,
   type TripSummary,
   addDays,
   dateInBuenosAires,
+  sumMoney,
   zonedToUtc,
 } from '@boleteria/shared';
 import { type RequestUser } from '../../common/auth/auth-user';
@@ -22,6 +24,7 @@ import { pageArgs, paginated } from '../../common/dto/pagination';
 import { isExclusionViolation } from '../../common/prisma/errors';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { RefundsService } from '../payments/refunds.service';
 import { AssignmentService, type TripWindow } from './assignment.service';
 import {
   ASSIGNMENT_TAKEN,
@@ -44,6 +47,7 @@ export class TripsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly assignment: AssignmentService,
+    private readonly refunds: RefundsService,
   ) {}
 
   async list(q: ListTripsQuery): Promise<Paginated<TripSummary>> {
@@ -154,22 +158,29 @@ export class TripsService {
     }
   }
 
+  /** Sold tickets the cancellation would refund (the cancel dialog shows them). */
+  async sales(id: string): Promise<TripSales> {
+    await this.find(id);
+    const tickets = await this.prisma.ticket.findMany({
+      where: { tripId: id, status: 'CONFIRMED' },
+      select: { purchaseId: true, price: true },
+    });
+    return {
+      purchases: new Set(tickets.map((t) => t.purchaseId)).size,
+      tickets: tickets.length,
+      total: sumMoney(tickets.map((t) => t.price.toFixed(2))),
+    };
+  }
+
   /**
    * Cancelled trips free the vehicle and driver (the EXCLUDE constraints skip them) and the
-   * seats on hold: those purchases are cancelled. Refunds of sold tickets arrive with the
-   * payments (stage 5).
+   * seats on hold: those purchases are cancelled. Every sold ticket is cancelled and refunded in
+   * full, and each buyer gets an email with the reason.
    */
   async cancel(id: string, input: CancelTripInput): Promise<TripDetail> {
     const trip = await this.find(id);
     if (trip.status !== 'SCHEDULED') {
       throw new ConflictException('Solo se pueden cancelar los viajes programados.');
-    }
-    // Sold tickets need refunds, which arrive with payments (stage 5).
-    const sold = await this.prisma.ticket.count({ where: { tripId: id, status: 'CONFIRMED' } });
-    if (sold > 0) {
-      throw new ConflictException(
-        `El viaje tiene ${sold === 1 ? '1 boleto vendido' : `${sold} boletos vendidos`}: todavía no se puede cancelar con reintegros.`,
-      );
     }
     const [, , row] = await this.prisma.$transaction([
       this.prisma.purchase.updateMany({
@@ -186,6 +197,8 @@ export class TripsService {
         include: tripInclude,
       }),
     ]);
+    // After the trip is CANCELLED: a payment arriving now cannot confirm its seats.
+    await this.refunds.refundCancelledTrip(id, input.reason);
     return toTripDetail(row);
   }
 

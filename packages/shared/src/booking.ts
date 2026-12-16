@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { emailSchema, requiredText } from './common';
+import { type CancellationPolicy, type PurchasePayment, type PurchaseRefund } from './payments';
 import { MAX_PASSENGERS, type SegmentStop, type ServiceKind, type StopRef } from './search';
 
 // ─── States (docs/DESIGN.md §7) ───────────────────────────────────────────────
@@ -13,6 +14,7 @@ export const PURCHASE_STATUSES = [
   'PARTIALLY_REFUNDED',
 ] as const;
 export type PurchaseStatus = (typeof PURCHASE_STATUSES)[number];
+export const purchaseStatusSchema = z.enum(PURCHASE_STATUSES, { error: 'Estado inválido.' });
 export const PURCHASE_STATUS_LABELS: Record<PurchaseStatus, string> = {
   PENDING_PAYMENT: 'Esperando pago',
   PAID: 'Pagada',
@@ -33,6 +35,7 @@ export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
 
 export const SALE_CHANNELS = ['ONLINE', 'BOX_OFFICE'] as const;
 export type SaleChannel = (typeof SALE_CHANNELS)[number];
+export const saleChannelSchema = z.enum(SALE_CHANNELS, { error: 'Canal inválido.' });
 export const SALE_CHANNEL_LABELS: Record<SaleChannel, string> = {
   ONLINE: 'Online',
   BOX_OFFICE: 'Ventanilla',
@@ -152,6 +155,11 @@ export interface PurchaseTicket {
   price: string;
   status: TicketStatus;
   passenger: TicketPassenger | null;
+  /** Content of the QR (a verification URL with the signed payload); only confirmed tickets. */
+  qr: string | null;
+  /** Given back when it was cancelled. */
+  refundAmount: string | null;
+  cancelledAt: string | null;
 }
 
 export interface PurchaseTrip {
@@ -184,5 +192,14 @@ export interface PurchaseDetail {
   segmentDepartureAt: string;
   segmentArrivalAt: string;
   tickets: PurchaseTicket[];
+  /** The accepted payment, or the latest attempt. */
+  payment: PurchasePayment | null;
+  refunds: PurchaseRefund[];
+  refundedTotal: string;
+  /** Policy to cancel tickets of a paid purchase; null when nothing can be cancelled. */
+  cancellation: CancellationPolicy | null;
+  /** Box office sale: the branch that sold it. */
+  branchName: string | null;
   createdAt: string;
+  paidAt: string | null;
 }

@@ -32,8 +32,12 @@ if [[ ! -f "$API_ENV" ]]; then
     echo "# Email (Resend). Without a key the API only logs the emails:"
     echo "RESEND_API_KEY="
     echo "MAIL_FROM=Boletería <no-reply@alexis-cruz.website>"
+    echo "# Mercado Pago (production credentials of a test seller user; see deploy/README.md)."
+    echo "# Without a token online payment answers 503:"
+    echo "MP_ACCESS_TOKEN="
+    echo "MP_WEBHOOK_SECRET="
   } > "$API_ENV"
-  echo "✓ Created $API_ENV (DATABASE_URL and JWT_ACCESS_SECRET are added on the first deploy)"
+  echo "✓ Created $API_ENV (DATABASE_URL, JWT_ACCESS_SECRET and SIGNING_SECRET are added on the first deploy)"
 fi
 
 echo "Done. Next step: bash deploy/deploy.sh"

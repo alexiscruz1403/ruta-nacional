@@ -2,11 +2,17 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { type Env } from '../../config/env';
 
+export interface MailAttachment {
+  filename: string;
+  content: Buffer;
+}
+
 export interface MailMessage {
   to: string;
   subject: string;
   text: string;
   html: string;
+  attachments?: MailAttachment[];
 }
 
 /**
@@ -34,13 +40,23 @@ export class MailService {
       return;
     }
     if (!this.apiKey) {
-      this.logger.log(`Mail to ${message.to}: ${message.subject}\n${message.text}`);
+      const files = message.attachments?.map((a) => a.filename).join(', ');
+      this.logger.log(
+        `Mail to ${message.to}: ${message.subject}\n${message.text}${files ? `\nAttachments: ${files}` : ''}`,
+      );
       return;
     }
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: this.from, ...message }),
+      body: JSON.stringify({
+        from: this.from,
+        ...message,
+        attachments: message.attachments?.map((a) => ({
+          filename: a.filename,
+          content: a.content.toString('base64'),
+        })),
+      }),
     });
     if (!res.ok) {
       // A failed email must not break the request that triggered it.

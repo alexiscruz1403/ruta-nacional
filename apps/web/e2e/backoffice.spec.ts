@@ -55,10 +55,12 @@ test('the admin sees the whole rail and the session survives a reload', async ({
   await expect(page.getByRole('heading', { level: 1, name: 'Tablero' })).toBeVisible();
 });
 
-test('a seller only sees the dashboard and gets a 403 screen elsewhere', async ({ page }) => {
+test('a seller only sees the sales screens and gets a 403 screen elsewhere', async ({ page }) => {
   await login(page, 'vendedor@demo.com');
   const rail = page.getByRole('navigation', { name: 'Backoffice' });
-  await expect(rail.getByRole('link', { name: 'Tablero' })).toBeVisible();
+  for (const item of ['Tablero', 'Ventanilla', 'Compras']) {
+    await expect(rail.getByRole('link', { name: item })).toBeVisible();
+  }
   await expect(rail.getByRole('link', { name: 'Usuarios' })).toHaveCount(0);
 
   await page.goto('/admin/usuarios');
@@ -250,4 +252,48 @@ test.describe('on mobile', () => {
     await list.getByRole('button', { name: /Casa central Retiro/ }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
   });
+});
+
+/** Tomorrow in Argentina, when the seed's trips still have free seats. */
+function tomorrow(): string {
+  const day = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+  }).format(new Date());
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+test('the seller sells a ticket at the box office in cash with change', async ({ page }) => {
+  await login(page, 'vendedor@demo.com', '/admin/ventanilla');
+  await expect(page.getByRole('heading', { level: 1, name: 'Ventanilla' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Día' }).fill(tomorrow());
+  await page.getByRole('list', { name: 'Viajes del día' }).getByRole('button').first().click();
+
+  await page
+    .getByRole('button', { name: /^Asiento \d+, .*, libre$/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Reservar 1 asiento' }).click();
+
+  await page.getByLabel('Nombre', { exact: true }).fill('Bruno');
+  await page.getByLabel('Apellido').fill('Ventanilla');
+  await page.getByLabel('Número', { exact: true }).fill('29444555');
+
+  const cobro = page.getByRole('complementary').filter({ hasText: 'Cobro' });
+  await cobro.getByLabel('Recibido').fill('1');
+  const charge = cobro.getByRole('button', { name: /^Cobrar \$/ });
+  await charge.click();
+  await expect(cobro.getByText(/^Faltan /)).toBeVisible();
+
+  await cobro.getByLabel('Recibido').fill('500000');
+  await expect(cobro.getByText('Vuelto')).toBeVisible();
+  await charge.click();
+
+  const dialog = page.getByRole('dialog', { name: 'Venta registrada' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('en efectivo en ventanilla');
+  await expect(dialog).toContainText('VENTANILLA, Bruno');
+  await dialog.getByRole('button', { name: 'Nueva venta' }).click();
+  await expect(dialog).toBeHidden();
 });
