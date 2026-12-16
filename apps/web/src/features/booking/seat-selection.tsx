@@ -1,0 +1,392 @@
+'use client';
+
+import {
+  type CreateHoldInput,
+  type HoldResult,
+  MAX_PASSENGERS,
+  type PickState,
+  type SeatConflictDetails,
+  SERVICE_LABELS,
+  type TripSeats,
+  multiplyPrice,
+  nextPick,
+  segmentPrice,
+} from '@boleteria/shared';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { Minus, Plus } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { PurchaseSteps } from '@/components/purchase-steps';
+import { RouteStrip } from '@/components/route-strip/route-strip';
+import { SeatMap } from '@/components/seat-map/seat-map';
+import { Button } from '@/components/ui/button';
+import { Notice } from '@/components/ui/notice';
+import { EmptyState, ErrorState } from '@/components/ui/states';
+import { CheckoutGrid } from '@/features/checkout/checkout-grid';
+import { PurchaseAside } from '@/features/checkout/purchase-aside';
+import { ApiRequestError, api, toQuery } from '@/lib/api-client';
+import { describeDeparture, formatArrival, formatMoney, formatTime, plural } from '@/lib/format';
+
+interface SeatSelectionProps {
+  tripId: string;
+  initialFrom: number | null;
+  initialTo: number | null;
+  initialPassengers: number;
+  /** Came back from an expired hold (`?vencido=1`). */
+  expired: boolean;
+}
+
+/**
+ * Segment and seats step (docs/DESIGN.md §5.1, §5.2, §6.1): pick the segment on the strip,
+ * the seats on the map, and continue. Continuing creates the hold; a 409 shakes the seats
+ * someone else just took and refreshes the map.
+ */
+export function SeatSelection({
+  tripId,
+  initialFrom,
+  initialTo,
+  initialPassengers,
+  expired,
+}: SeatSelectionProps) {
+  const router = useRouter();
+  const [chosen, setPick] = useState<PickState | null>(
+    initialFrom && initialTo ? { from: initialFrom, to: initialTo, next: 'from' } : null,
+  );
+  const [passengers, setPassengers] = useState(initialPassengers);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [conflict, setConflict] = useState<{ seats: Set<number>; message: string } | null>(null);
+  const [showExpired, setShowExpired] = useState(expired);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const conflictRef = useRef<HTMLDivElement>(null);
+
+  // Without a segment in the URL, the first request asks for the whole route.
+  const from = chosen?.from ?? 1;
+  const to = chosen?.to ?? 0;
+  const seats = useQuery({
+    queryKey: ['trip-seats', tripId, from, to],
+    queryFn: async () => {
+      if (to > 0) return api<TripSeats>(`/trips/${tripId}/seats${toQuery({ from, to })}`);
+      // Learn the route from a two stop request, then ask for the whole route.
+      const first = await api<TripSeats>(`/trips/${tripId}/seats${toQuery({ from: 1, to: 2 })}`);
+      const last = first.stops.at(-1)?.stopOrder ?? 2;
+      return api<TripSeats>(`/trips/${tripId}/seats${toQuery({ from: 1, to: last })}`);
+    },
+    placeholderData: keepPreviousData,
+  });
+  const data = seats.data;
+
+  // Without a segment in the URL, the one the API answered with.
+  const pick: PickState | null =
+    chosen ?? (data ? { from: data.from, to: data.to, next: 'from' } : null);
+
+  // Keep the URL in step (without a server round trip), so a reload or the back button
+  // returns to the same choice.
+  const urlFrom = pick?.from;
+  const urlTo = pick?.to;
+  useEffect(() => {
+    if (!urlFrom || !urlTo) return;
+    const query = toQuery({ from: urlFrom, to: urlTo, passengers });
+    window.history.replaceState(null, '', `/viaje/${tripId}/asientos${query}`);
+  }, [tripId, urlFrom, urlTo, passengers]);
+
+  // A seat that stopped being free on the new segment leaves the selection (adjusted while
+  // rendering when fresh seats arrive).
+  const fresh = seats.isPlaceholderData ? undefined : data;
+  const [checkedData, setCheckedData] = useState(fresh);
+  if (fresh && fresh !== checkedData) {
+    setCheckedData(fresh);
+    const free = new Set(fresh.seats.filter((s) => s.state === 'FREE').map((s) => s.number));
+    const kept = [...selected].filter((n) => free.has(n));
+    if (kept.length !== selected.size) setSelected(new Set(kept));
+  }
+
+  const stops = data?.stops ?? [];
+  const fromStop = stops.find((s) => s.stopOrder === pick?.from);
+  const toStop = stops.find((s) => s.stopOrder === pick?.to);
+  const price =
+    fromStop && toStop ? segmentPrice(fromStop.fareFromStart, toStop.fareFromStart) : null;
+  const missing = passengers - selected.size;
+  const sorted = useMemo(() => [...selected].sort((a, b) => a - b), [selected]);
+
+  const hold = useMutation({
+    mutationFn: (input: CreateHoldInput) =>
+      api<HoldResult>(`/trips/${tripId}/holds`, { method: 'POST', json: input }),
+    onSuccess: (result) => router.push(`/checkout/${result.code}`),
+    onError: (error) => {
+      const details = error instanceof ApiRequestError ? error.body.details : undefined;
+      const taken =
+        error instanceof ApiRequestError && error.status === 409 && details
+          ? new Set((details as SeatConflictDetails).seats ?? [])
+          : new Set<number>();
+      setConflict({
+        seats: taken,
+        message:
+          error instanceof ApiRequestError
+            ? error.message
+            : 'No pudimos reservar los asientos. Probá de nuevo.',
+      });
+      if (taken.size > 0) {
+        setSelected((current) => new Set([...current].filter((n) => !taken.has(n))));
+      }
+      void seats.refetch();
+      requestAnimationFrame(() => conflictRef.current?.focus());
+    },
+  });
+
+  if (seats.isError && !data) {
+    const notForSale =
+      seats.error instanceof ApiRequestError &&
+      (seats.error.status === 404 || seats.error.status === 400);
+    return (
+      <div className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6">
+        {notForSale ? (
+          <EmptyState
+            title="Este viaje no está a la venta"
+            action={
+              <Button asChild>
+                <Link href="/">Buscar otro viaje</Link>
+              </Button>
+            }
+          >
+            Puede que ya haya salido o que lo hayan cancelado. Buscá otro horario.
+          </EmptyState>
+        ) : (
+          <ErrorState error={seats.error} onRetry={() => void seats.refetch()} />
+        )}
+      </div>
+    );
+  }
+
+  const onPickStop = (index: number) => {
+    const stop = stops[index];
+    if (!pick || !stop) return;
+    const next = nextPick(pick, stop.stopOrder, stops);
+    if (next) {
+      setPick(next);
+      setConflict(null);
+    }
+  };
+
+  const onToggle = (seat: number) => {
+    setConflict(null);
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(seat)) {
+        next.delete(seat);
+      } else if (next.size >= passengers) {
+        toast.warning(`Ya elegiste ${plural(passengers, 'asiento')}`, {
+          description: 'Sumá un pasajero para elegir otro, o tocá uno elegido para soltarlo.',
+        });
+        return current;
+      } else {
+        next.add(seat);
+      }
+      return next;
+    });
+  };
+
+  const changePassengers = (value: number) => {
+    const count = Math.min(Math.max(value, 1), MAX_PASSENGERS);
+    setPassengers(count);
+    if (selected.size > count) setSelected(new Set(sorted.slice(0, count)));
+  };
+
+  const submit = () => {
+    if (!fromStop || !toStop || missing > 0) return;
+    hold.mutate({ fromStopId: fromStop.stopId, toStopId: toStop.stopId, seats: sorted });
+  };
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-6">
+      <PurchaseSteps current={2} />
+      {showExpired ? (
+        <Notice
+          tone="warn"
+          title="Se liberaron tus asientos"
+          action={
+            <Button
+              variant="line"
+              size="sm"
+              onClick={() => {
+                setShowExpired(false);
+                mapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }}
+            >
+              Volver a reservar
+            </Button>
+          }
+        >
+          Pasó el tiempo de la reserva. Elegí los asientos de nuevo para seguir.
+        </Notice>
+      ) : null}
+      <CheckoutGrid
+        aside={
+          <PurchaseAside
+            title={
+              data && fromStop && toStop ? (
+                <>
+                  <p className="font-semibold">
+                    {fromStop.name} a {toStop.name}
+                  </p>
+                  <p className="text-[13px] text-ink-3">
+                    Sale {formatTime(fromStop.departureAt)}, llega{' '}
+                    {formatArrival(fromStop.departureAt, toStop.arrivalAt)}
+                  </p>
+                </>
+              ) : (
+                <div className="skeleton h-10" />
+              )
+            }
+            lines={[
+              {
+                label: 'Asientos',
+                value: sorted.length > 0 ? sorted.join(', ') : 'Ninguno todavía',
+              },
+              ...(price ? [{ label: 'Por pasajero', value: formatMoney(price) }] : []),
+            ]}
+            total={price ? multiplyPrice(price, selected.size) : null}
+          >
+            <Button
+              size="lg"
+              className="w-full"
+              disabled={missing > 0 || !price}
+              loading={hold.isPending}
+              onClick={submit}
+            >
+              {hold.isPending
+                ? 'Reservando…'
+                : missing > 0
+                  ? `Elegí ${plural(missing, 'asiento')} más`
+                  : 'Cargar pasajeros'}
+            </Button>
+            <p className="text-center text-[13px] text-ink-3">
+              Al seguir, reservamos tus asientos unos minutos mientras completás la compra.
+            </p>
+          </PurchaseAside>
+        }
+      >
+        <header className="flex flex-col gap-1">
+          <h1 className="h1">
+            {fromStop && toStop ? (
+              <>
+                {fromStop.name} <span aria-hidden>→</span>
+                <span className="sr-only">a</span> {toStop.name}
+              </>
+            ) : (
+              'Elegí tramo y asientos'
+            )}
+          </h1>
+          {data && fromStop ? (
+            <p className="text-ink-2">
+              {describeDeparture(data.lineCode, fromStop.departureAt)},{' '}
+              {SERVICE_LABELS[data.service]}
+            </p>
+          ) : (
+            <div className="skeleton h-5 w-64" />
+          )}
+        </header>
+
+        <section aria-labelledby="segment-title" className="flex flex-col gap-3">
+          <h2 id="segment-title" className="label-caps">
+            Tocá dónde subís y dónde bajás
+          </h2>
+          {data && pick ? (
+            <RouteStrip
+              label={`Recorrido ${data.routeName}: elegí la parada de ${pick.next === 'from' ? 'subida' : 'bajada'}`}
+              stops={stops.map((s, i) => ({
+                key: s.stopId,
+                name: s.name,
+                detail: formatTime(i === stops.length - 1 ? s.arrivalAt : s.departureAt),
+                isTerminal: s.isTerminal,
+              }))}
+              segment={{
+                from: stops.findIndex((s) => s.stopOrder === pick.from),
+                to: stops.findIndex((s) => s.stopOrder === pick.to),
+              }}
+              onPick={onPickStop}
+              canPick={(i) => {
+                const s = stops[i];
+                return Boolean(s && nextPick(pick, s.stopOrder, stops));
+              }}
+            />
+          ) : (
+            <div className="skeleton h-16" />
+          )}
+          <p className="text-[13px] text-ink-3" aria-live="polite">
+            {pick?.next === 'to'
+              ? 'Ahora tocá la parada donde bajás.'
+              : 'El primer toque fija la subida y el segundo, la bajada.'}
+          </p>
+        </section>
+
+        <section aria-labelledby="seats-title" className="flex flex-col gap-3" ref={mapRef}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="seats-title" className="label-caps">
+              Elegí {plural(passengers, 'asiento')}
+            </h2>
+            <PassengerStepper value={passengers} onChange={changePassengers} />
+          </div>
+          {conflict ? (
+            <Notice ref={conflictRef} tone="bad" title="No pudimos reservar">
+              {conflict.seats.size > 0
+                ? `${conflict.message} El plano ya está actualizado.`
+                : conflict.message}
+            </Notice>
+          ) : null}
+          {data ? (
+            <div
+              aria-busy={seats.isFetching}
+              className="rounded-lg border border-rule bg-paper p-4"
+            >
+              <SeatMap
+                decks={data.decks}
+                seats={data.seats}
+                selected={selected}
+                onToggle={onToggle}
+                conflict={conflict?.seats}
+              />
+            </div>
+          ) : (
+            <div className="skeleton h-72" />
+          )}
+        </section>
+      </CheckoutGrid>
+    </div>
+  );
+}
+
+function PassengerStepper({ value, onChange }: { value: number; onChange(value: number): void }) {
+  return (
+    <div role="group" aria-label="Pasajeros" className="flex items-center gap-2">
+      <span className="text-[13px] font-semibold text-ink-2">Pasajeros</span>
+      <Button
+        variant="line"
+        size="icon"
+        className="size-9"
+        aria-label="Un pasajero menos"
+        disabled={value <= 1}
+        onClick={() => onChange(value - 1)}
+      >
+        <Minus aria-hidden />
+      </Button>
+      <output
+        aria-live="polite"
+        className="w-6 text-center font-display text-[20px] font-bold tabular"
+      >
+        {value}
+      </output>
+      <Button
+        variant="line"
+        size="icon"
+        className="size-9"
+        aria-label="Un pasajero más"
+        disabled={value >= MAX_PASSENGERS}
+        onClick={() => onChange(value + 1)}
+      >
+        <Plus aria-hidden />
+      </Button>
+    </div>
+  );
+}
