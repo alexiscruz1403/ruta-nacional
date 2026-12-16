@@ -233,8 +233,9 @@ function CancelTripDialog({
       }
     >
       <p>
-        El vehículo y el conductor quedan libres. Este viaje no tiene boletos vendidos, así que no
-        hay reintegros. No se puede deshacer.
+        El vehículo y el conductor quedan libres. Si hay asientos reservados sin pagar, esas
+        reservas se cancelan y los asientos se liberan. Un viaje con boletos vendidos todavía no se
+        puede cancelar. No se puede deshacer.
       </p>
       <Field
         label="Motivo"

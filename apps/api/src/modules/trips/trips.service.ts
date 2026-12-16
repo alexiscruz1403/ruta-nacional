@@ -164,6 +164,13 @@ export class TripsService {
     if (trip.status !== 'SCHEDULED') {
       throw new ConflictException('Solo se pueden cancelar los viajes programados.');
     }
+    // Sold tickets need refunds, which arrive with payments (stage 5).
+    const sold = await this.prisma.ticket.count({ where: { tripId: id, status: 'CONFIRMED' } });
+    if (sold > 0) {
+      throw new ConflictException(
+        `El viaje tiene ${sold === 1 ? '1 boleto vendido' : `${sold} boletos vendidos`}: todavía no se puede cancelar con reintegros.`,
+      );
+    }
     const [, , row] = await this.prisma.$transaction([
       this.prisma.purchase.updateMany({
         where: { status: 'PENDING_PAYMENT', tickets: { some: { tripId: id } } },
