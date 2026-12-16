@@ -9,6 +9,8 @@ describe('back office navigation', () => {
     expect(labels('ADMIN')).toEqual([
       'Tablero',
       'Viajes',
+      'Ventanilla',
+      'Compras',
       'Líneas',
       'Paradas',
       'Horarios',
@@ -23,7 +25,8 @@ describe('back office navigation', () => {
   });
 
   it('hides the company group from sellers and operators', () => {
-    expect(labels('SELLER')).toEqual(['Tablero', 'Viajes']);
+    expect(labels('SELLER')).toEqual(['Tablero', 'Viajes', 'Ventanilla', 'Compras']);
+    expect(canOpen('OPERATOR', '/admin/ventanilla')).toBe(false);
     expect(navFor('OPERATOR').map((g) => g.label)).toEqual(['Operación', 'Red', 'Flota']);
   });
 
