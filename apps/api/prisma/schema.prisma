@@ -125,6 +125,8 @@ model User {
   drivenTrips         Trip[]         @relation("TripDriver")
   purchases           Purchase[]     @relation("PurchaseBuyer")
   sales               Purchase[]     @relation("PurchaseSeller")
+  recordedPayments    Payment[]
+  requestedRefunds    Refund[]
 
   @@index([role, active])
   @@map("users")
@@ -180,6 +182,7 @@ model StoredFile {
   uploadedBy      User?             @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   companyLogoFor  CompanySettings[]
   vehiclePhotoFor Vehicle[]
+  ticketPdfFor    Ticket[]
 
   @@index([status, createdAt])
   @@map("files")
@@ -502,11 +505,14 @@ model Purchase {
 
   user    User?    @relation("PurchaseBuyer", fields: [userId], references: [id], onDelete: SetNull)
   seller  User?    @relation("PurchaseSeller", fields: [sellerId], references: [id], onDelete: SetNull)
-  branch  Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  tickets Ticket[]
+  branch   Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  tickets  Ticket[]
+  payments Payment[]
+  refunds  Refund[]
 
   @@index([userId, createdAt(sort: Desc)], map: "purchases_user_created_idx")
   @@index([buyerEmail], map: "purchases_buyer_email_idx")
+  @@index([mpOrderId])
   @@map("purchases")
 }
 
@@ -535,14 +541,96 @@ model Ticket {
   boardedAt          DateTime?      @map("boarded_at") @db.Timestamptz(6)
   alightedAt         DateTime?      @map("alighted_at") @db.Timestamptz(6)
   qrNonce            String?        @map("qr_nonce") @db.VarChar(32)
+  cancelledAt        DateTime?      @map("cancelled_at") @db.Timestamptz(6)
+  /// Money given back for this ticket when it was cancelled (policy % or 100 % if the trip was cancelled).
+  refundAmount       Decimal?       @map("refund_amount") @db.Decimal(12, 2)
+  pdfFileId          String?        @map("pdf_file_id") @db.Uuid
   createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  purchase        Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  purchase        Purchase    @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  pdf             StoredFile? @relation(fields: [pdfFileId], references: [id], onDelete: SetNull)
   trip            Trip     @relation(fields: [tripId], references: [id])
   originStop      Stop     @relation("TicketOrigin", fields: [originStopId], references: [id])
   destinationStop Stop     @relation("TicketDestination", fields: [destinationStopId], references: [id])
 
   @@index([purchaseId])
   @@map("tickets")
+}
+
+// ─── Stage 5: payment and ticket ──────────────────────────────────────────────
+
+enum PaymentProvider {
+  MERCADO_PAGO
+  CASH
+  CARD
+
+  @@map("payment_provider")
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REFUNDED
+  CANCELLED
+
+  @@map("payment_status")
+}
+
+enum RefundStatus {
+  PENDING
+  DONE
+  FAILED
+
+  @@map("refund_status")
+}
+
+/// One payment attempt of a purchase. `provider_ref` is the idempotency key: the Mercado Pago
+/// payment id, the card terminal's operation number or a generated id for cash.
+model Payment {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  purchaseId     String          @map("purchase_id") @db.Uuid
+  provider       PaymentProvider
+  providerRef    String          @unique @map("provider_ref") @db.VarChar(64)
+  status         PaymentStatus
+  amount         Decimal         @db.Decimal(12, 2)
+  /// Cash handed over at the box office (the change is amount_received - amount).
+  amountReceived Decimal?        @map("amount_received") @db.Decimal(12, 2)
+  /// Latest provider answer. Never shown in the interface (SPEC §5.2).
+  raw            Json?
+  recordedById   String?         @map("recorded_by") @db.Uuid
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  purchase   Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  recordedBy User?    @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  refunds    Refund[]
+
+  @@index([purchaseId])
+  @@map("payments")
+}
+
+/// Money given back on a payment: ticket cancellation, cancelled trip, late payment or manual.
+model Refund {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  purchaseId    String       @map("purchase_id") @db.Uuid
+  paymentId     String       @map("payment_id") @db.Uuid
+  amount        Decimal      @db.Decimal(12, 2)
+  reason        String       @db.VarChar(300)
+  status        RefundStatus @default(PENDING)
+  /// Mercado Pago refund id; null for cash and card (given back at the branch).
+  providerRef   String?      @unique @map("provider_ref") @db.VarChar(64)
+  /// Null when an automatic process made it.
+  requestedById String?      @map("requested_by") @db.Uuid
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  purchase    Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  payment     Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  requestedBy User?    @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@index([purchaseId])
+  @@index([status])
+  @@map("refunds")
 }
