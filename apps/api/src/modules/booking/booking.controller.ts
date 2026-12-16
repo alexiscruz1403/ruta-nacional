@@ -125,6 +125,6 @@ export class BookingController {
   }
 }
 
-function actorOf(req: Request, user: RequestUser | undefined): Actor {
+export function actorOf(req: Request, user: RequestUser | undefined): Actor {
   return { token: readPurchaseToken(req), user };
 }

@@ -19,3 +19,10 @@ export function parseMoney(value: string): string | null {
   const v = value.trim();
   return MONEY_PATTERN.test(v) ? fromCents(toCents(v.replace(',', '.'))) : null;
 }
+
+const ARS = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
+
+/** "$ 15.400,00" (API messages and emails; the web has its own formatter). */
+export function formatArs(amount: string | number): string {
+  return ARS.format(Number(amount));
+}

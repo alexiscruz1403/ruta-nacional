@@ -61,6 +61,14 @@ export const cancelTripSchema = z.object({
 });
 export type CancelTripInput = z.infer<typeof cancelTripSchema>;
 
+/** GET /trips/:id/sales: what cancelling the trip gives back (every sold ticket, 100 %). */
+export interface TripSales {
+  purchases: number;
+  tickets: number;
+  /** Decimal string. */
+  total: string;
+}
+
 /** Half open ranges [aStart, aEnd) and [bStart, bEnd) share time (same as tstzrange &&). */
 export function rangesOverlap(
   aStart: Date | number,

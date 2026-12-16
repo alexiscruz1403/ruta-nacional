@@ -1,5 +1,6 @@
-import { randomInt, timingSafeEqual } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { type RequestUser } from '../../common/auth/auth-user';
+import { safeEqual } from '../../common/signing';
 import { hashToken } from '../auth/tokens';
 
 /** Without 0/O, 1/I/L: readable on a phone and over the counter. */
@@ -65,7 +66,7 @@ export interface PurchaseOwnership {
 }
 
 export interface Actor {
-  /** Token from the purchase cookie (or, later, the signed email link). */
+  /** Token from the purchase cookie: the checkout's random token or the email link's signature. */
   token?: string;
   user?: RequestUser;
   /** Branch of a signed in seller. */
@@ -76,7 +77,14 @@ export interface Actor {
  * Who can see or change a purchase (SPEC §4): the holder of its token, the customer who owns
  * it, a seller of its branch and admins; operations only read.
  */
-export function canAccess(p: PurchaseOwnership, actor: Actor, mode: 'read' | 'write'): boolean {
+export function canAccess(
+  p: PurchaseOwnership,
+  actor: Actor,
+  mode: 'read' | 'write',
+  /** The actor's token is the purchase's signed email link. */
+  linkToken = false,
+): boolean {
+  if (linkToken) return true;
   if (actor.token && p.accessTokenHash && sameHash(hashToken(actor.token), p.accessTokenHash)) {
     return true;
   }
@@ -97,7 +105,11 @@ export function canAccess(p: PurchaseOwnership, actor: Actor, mode: 'read' | 'wr
 }
 
 function sameHash(a: string, b: string): boolean {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
+  return safeEqual(a, b);
+}
+
+/** Staff that can sell at the box office, cancel and see purchases of others (SPEC §4). */
+export function isStaff(actor: Actor): boolean {
+  const role = actor.user?.role;
+  return role === 'ADMIN' || role === 'OPERATOR' || role === 'SELLER';
 }

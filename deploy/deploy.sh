@@ -32,6 +32,10 @@ if ! grep -q '^JWT_ACCESS_SECRET=..*' "$API_ENV"; then
   (umask 077 && echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)" >> "$API_ENV")
   echo "✓ Generated JWT_ACCESS_SECRET"
 fi
+if ! grep -q '^SIGNING_SECRET=..*' "$API_ENV"; then
+  (umask 077 && echo "SIGNING_SECRET=$(openssl rand -hex 32)" >> "$API_ENV")
+  echo "✓ Generated SIGNING_SECRET (ticket QRs and purchase links)"
+fi
 
 echo "→ Build images"
 app --profile tools build
