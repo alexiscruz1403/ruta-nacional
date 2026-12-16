@@ -21,11 +21,11 @@ internet ─ 80/443 ─ │ portfolio-caddy ─┬─ boleteria-web:3000        
 
 ## Archivos en la VPS (fuera de git, `chmod 600`)
 
-| Archivo                         | Contenido                                                                                                                                                         |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `~/portfolio/secrets.env`       | Compartido: `ACME_EMAIL` y credenciales de R2 para backups (`BACKUP_BUCKET`, `AWS_*`)                                                                             |
-| `~/portfolio/infra/.env`        | Compartido: `PORTFOLIO_DIR`, `POSTGRES_PASSWORD`                                                                                                                  |
-| `~/portfolio/boleteria/api.env` | Entorno de la API: `DATABASE_URL` y `JWT_ACCESS_SECRET` (generadas por `deploy.sh`), `CORS_ORIGIN`, `PUBLIC_WEB_URL`, `R2_*`, `RESEND_API_KEY`, `MAIL_FROM`, etc. |
+| Archivo                         | Contenido                                                                                                                                                                                                              |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `~/portfolio/secrets.env`       | Compartido: `ACME_EMAIL` y credenciales de R2 para backups (`BACKUP_BUCKET`, `AWS_*`)                                                                                                                                  |
+| `~/portfolio/infra/.env`        | Compartido: `PORTFOLIO_DIR`, `POSTGRES_PASSWORD`                                                                                                                                                                       |
+| `~/portfolio/boleteria/api.env` | Entorno de la API: `DATABASE_URL` y `JWT_ACCESS_SECRET` (generadas por `deploy.sh`), `CORS_ORIGIN`, `PUBLIC_WEB_URL`, `R2_*`, `RESEND_API_KEY`, `MAIL_FROM`, `MP_*`, `SIGNING_SECRET` (generada por `deploy.sh`), etc. |
 
 ## Primer despliegue
 
@@ -55,6 +55,21 @@ R2_PREFIX=boleteria/
 ```
 
 `deploy/app.sh` toma `R2_PUBLIC_URL` como `NEXT_PUBLIC_ASSETS_URL` al construir la web. El bucket necesita una regla de CORS que permita `PUT` y `GET` desde `PUBLIC_WEB_URL`. Sin estas variables la API arranca igual y el almacenamiento responde 503.
+
+## Pagos (Mercado Pago)
+
+Para cobrar online, completar en `~/portfolio/boleteria/api.env` las credenciales de la aplicación de Mercado Pago (las de prueba para el sandbox, las productivas para cobrar de verdad):
+
+```bash
+MP_ACCESS_TOKEN=...      # Access Token de la aplicación
+MP_WEBHOOK_SECRET=...    # clave secreta de las notificaciones (Webhooks)
+```
+
+En el panel de Mercado Pago, configurar las notificaciones Webhooks del evento Order hacia `https://boleteria.alexis-cruz.website/api/v1/payments/webhooks/mercadopago`. La API rechaza con 401 las notificaciones sin una firma válida, y cada 2 minutos concilia las compras pendientes por si se pierde alguna.
+
+Sin `MP_ACCESS_TOKEN` en producción la API arranca igual, pero "Pagar con Mercado Pago" responde 503; la venta en ventanilla sigue funcionando. Fuera de producción, sin token se usa el simulador local (`/pago-de-prueba/:orderId`).
+
+`SIGNING_SECRET` firma los QR de los boletos y los enlaces del email. `deploy.sh` la genera en el primer deploy; cambiarla invalida los QR y los enlaces ya enviados.
 
 ## Deploys siguientes (GitHub Actions)
 
