@@ -63,8 +63,11 @@ export interface ApiOptions extends Omit<RequestInit, 'body'> {
   noRefresh?: boolean;
 }
 
-/** Typed fetch against the API, with the access token and one automatic refresh on 401. */
-export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+/**
+ * Raw response from the API, with the access token and one automatic refresh on 401. Errors
+ * (status >= 400) are thrown as ApiRequestError.
+ */
+export async function apiResponse(path: string, options: ApiOptions = {}): Promise<Response> {
   const { json, noRefresh, ...init } = options;
   const send = () =>
     fetch(`${API_BASE}${path}`, {
@@ -93,9 +96,17 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
       message: 'No pudimos conectarnos. Revisá tu conexión y probá de nuevo.',
     });
   }
+  if (!res.ok) {
+    const body: unknown = await res.json().catch(() => undefined);
+    throw new ApiRequestError(res.status, toApiError(res, body));
+  }
+  return res;
+}
 
+/** Typed fetch against the API (JSON in and out). */
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const res = await apiResponse(path, options);
   const body: unknown = res.status === 204 ? undefined : await res.json().catch(() => undefined);
-  if (!res.ok) throw new ApiRequestError(res.status, toApiError(res, body));
   return body as T;
 }
 
