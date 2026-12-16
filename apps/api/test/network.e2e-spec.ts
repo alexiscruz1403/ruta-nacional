@@ -97,6 +97,20 @@ describe('Network (e2e)', () => {
       expect(staff.body.data.map((s: { id: string }) => s.id)).toEqual([rosario]);
     });
 
+    it('ignores accents and case, and takes % and _ literally', async () => {
+      await createStop('Terminal de Córdoba', 'Córdoba');
+      await createStop('Villa María', 'Villa María');
+      const names = async (q: string) =>
+        (await ctx.http.get(`${API}/stops?q=${encodeURIComponent(q)}`).expect(200)).body.data.map(
+          (s: { name: string }) => s.name,
+        );
+      expect(await names('cordoba')).toEqual(['Terminal de Córdoba']);
+      expect(await names('CÓRDOBA')).toEqual(['Terminal de Córdoba']);
+      expect(await names('maria')).toEqual(['Villa María']);
+      expect(await names('%')).toEqual([]);
+      expect(await names('_')).toEqual([]);
+    });
+
     it('does not retire a stop of an active route', async () => {
       const { routeId } = await createLineWithRoute();
       const a = await createStop('A');
