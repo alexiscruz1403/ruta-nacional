@@ -8,22 +8,55 @@ import { Input } from '@/components/ui/field';
 import { api, toQuery } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 
+/** What the input shows once a stop is chosen. */
+export interface PickedStop {
+  id: string;
+  name: string;
+  city: string;
+}
+
 interface StopComboboxProps {
   label: string;
   /** Stops that cannot be picked again (already in the route). */
   exclude?: ReadonlySet<string>;
   onPick(stop: Stop): void;
+  /**
+   * Chosen stop (trip finder): the input shows it and keeps it after picking. Without it the
+   * input clears after each pick (route editor).
+   */
+  selected?: PickedStop | null;
+  /** Visible label above the input instead of a screen reader only one. */
+  showLabel?: boolean;
+  placeholder?: string;
+  invalid?: boolean;
+  className?: string;
 }
 
 /**
  * Stop autocomplete (docs/DESIGN.md §4.2): ARIA combobox with arrows, Enter and Escape.
  * Each option shows a terminal or stop icon, name, city and province.
  */
-export function StopCombobox({ label, exclude, onPick }: StopComboboxProps) {
+export function StopCombobox({
+  label,
+  exclude,
+  onPick,
+  selected,
+  showLabel = false,
+  placeholder,
+  invalid,
+  className,
+}: StopComboboxProps) {
   const id = useId();
   const listId = `${id}-list`;
-  const [text, setText] = useState('');
+  const shown = selected ? `${selected.name} (${selected.city})` : '';
+  const [text, setText] = useState(shown);
   const [q, setQ] = useState('');
+  // Follow the chosen stop when it changes from outside (swap button, back navigation).
+  const [lastShown, setLastShown] = useState(shown);
+  if (shown !== lastShown) {
+    setLastShown(shown);
+    setText(shown);
+  }
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
@@ -34,7 +67,8 @@ export function StopCombobox({ label, exclude, onPick }: StopComboboxProps) {
 
   const query = useQuery({
     queryKey: ['stops', 'combobox', q],
-    queryFn: () => api<Paginated<Stop>>(`/stops${toQuery({ q, active: true, limit: 8 })}`),
+    queryFn: () =>
+      api<Paginated<Stop>>(`/stops${toQuery({ q: q === shown ? '' : q, active: true, limit: 8 })}`),
     enabled: open,
     staleTime: 30_000,
   });
@@ -42,7 +76,7 @@ export function StopCombobox({ label, exclude, onPick }: StopComboboxProps) {
 
   const pick = (stop: Stop) => {
     onPick(stop);
-    setText('');
+    setText(selected !== undefined ? `${stop.name} (${stop.city})` : '');
     setOpen(false);
     setActive(0);
   };
@@ -66,8 +100,11 @@ export function StopCombobox({ label, exclude, onPick }: StopComboboxProps) {
   };
 
   return (
-    <div className="relative w-full max-w-md">
-      <label htmlFor={id} className="sr-only">
+    <div className={cn('relative w-full', className ?? 'max-w-md')}>
+      <label
+        htmlFor={id}
+        className={showLabel ? 'mb-1.5 block text-[13px] font-semibold text-ink-2' : 'sr-only'}
+      >
         {label}
       </label>
       <Input
@@ -78,15 +115,25 @@ export function StopCombobox({ label, exclude, onPick }: StopComboboxProps) {
         aria-autocomplete="list"
         aria-activedescendant={open && options[active] ? `${id}-${options[active].id}` : undefined}
         autoComplete="off"
-        placeholder={label}
+        placeholder={placeholder ?? label}
+        aria-invalid={invalid || undefined}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
           setOpen(true);
           setActive(0);
         }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        onFocus={(e) => {
+          e.target.select();
+          setOpen(true);
+        }}
+        onBlur={() =>
+          setTimeout(() => {
+            setOpen(false);
+            // Typing without picking keeps the chosen stop.
+            if (selected !== undefined) setText(shown);
+          }, 120)
+        }
         onKeyDown={onKeyDown}
       />
       {open ? (

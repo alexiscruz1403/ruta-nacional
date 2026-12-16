@@ -25,6 +25,9 @@ services:
         NEXT_PUBLIC_ASSETS_URL: ${NEXT_PUBLIC_ASSETS_URL:-}
     image: boleteria-web:latest
     restart: unless-stopped
+    environment:
+      # Server Components (search results) call the API over the Docker network
+      API_INTERNAL_URL: http://boleteria-api:4000
     mem_limit: 512m
     depends_on: [api]
     networks:
