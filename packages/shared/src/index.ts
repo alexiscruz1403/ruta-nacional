@@ -1,5 +1,6 @@
 export * from './api';
 export * from './auth';
+export * from './booking';
 export * from './branches';
 export * from './common';
 export * from './company';
@@ -10,6 +11,7 @@ export * from './pagination';
 export * from './provinces';
 export * from './routes';
 export * from './schedules';
+export * from './search';
 export * from './seat-layouts';
 export * from './stops';
 export * from './terminals';

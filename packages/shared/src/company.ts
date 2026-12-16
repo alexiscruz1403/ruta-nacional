@@ -46,3 +46,16 @@ export interface Company {
   cancelPolicy: string | null;
   updatedAt: string;
 }
+
+/** What the public site needs: contact, hold minutes and cancellation policy (GET /company/public). */
+export interface PublicCompany {
+  legalName: string;
+  tradeName: string;
+  taxId: string;
+  email: string | null;
+  phone: string | null;
+  seatHoldMinutes: number;
+  cancelMinHours: number;
+  refundPercent: string;
+  cancelPolicy: string | null;
+}
