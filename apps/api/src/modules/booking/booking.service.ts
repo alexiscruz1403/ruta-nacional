@@ -311,7 +311,13 @@ export class BookingService {
     if (!purchase || !canAccess(purchase, actor, mode)) throw new NotFoundException(NOT_FOUND);
     if (purchase.status === 'PENDING_PAYMENT' && purchase.expiresAt <= new Date()) {
       await this.expire(purchase.id);
-      purchase = { ...purchase, status: 'EXPIRED' };
+      purchase = {
+        ...purchase,
+        status: 'EXPIRED',
+        tickets: purchase.tickets.map((t) =>
+          t.status === 'HELD' ? { ...t, status: 'EXPIRED' as const } : t,
+        ),
+      };
     }
     const tripId = purchase.tickets[0]?.tripId;
     if (!tripId) throw new NotFoundException(NOT_FOUND);
