@@ -130,7 +130,7 @@ export function passengersFormSchema(withSession: boolean) {
         ctx.addIssue({
           code: 'custom',
           path: ['buyerEmail'],
-          message: email.error.issues[0]?.message ?? 'Ingres� un email v�lido.',
+          message: email.error.issues[0]?.message ?? 'Ingresá un email válido.',
         });
         return;
       }
