@@ -21,10 +21,12 @@ import { FleetModule } from './modules/fleet/fleet.module';
 import { HealthModule } from './modules/health/health.module';
 import { MailModule } from './modules/mail/mail.module';
 import { NetworkModule } from './modules/network/network.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
 import { SearchModule } from './modules/search/search.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { TerminalsModule } from './modules/terminals/terminals.module';
+import { TicketsModule } from './modules/tickets/tickets.module';
 import { TripsModule } from './modules/trips/trips.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -74,6 +76,8 @@ const isTest = process.env.NODE_ENV === 'test';
     SchedulesModule,
     SearchModule,
     BookingModule,
+    PaymentsModule,
+    TicketsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
