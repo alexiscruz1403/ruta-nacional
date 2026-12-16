@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { type Company, updateCompanySchema } from '@boleteria/shared';
+import { type Company, type PublicCompany, updateCompanySchema } from '@boleteria/shared';
 import { createZodDto } from 'nestjs-zod';
+import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CompanyService } from './company.service';
 
@@ -17,6 +18,13 @@ export class CompanyController {
   @Roles('ADMIN', 'OPERATOR', 'SELLER')
   get(): Promise<Company> {
     return this.company.get();
+  }
+
+  /** What the public site shows: contact, hold minutes and cancellation policy. */
+  @Public()
+  @Get('public')
+  getPublic(): Promise<PublicCompany> {
+    return this.company.getPublic();
   }
 
   @Put()

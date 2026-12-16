@@ -1,5 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { type Company, type UpdateCompanyInput } from '@boleteria/shared';
+import { type Company, type PublicCompany, type UpdateCompanyInput } from '@boleteria/shared';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FilesService } from '../files/files.service';
@@ -22,6 +22,31 @@ export class CompanyService {
     });
     if (!row) throw new NotFoundException('La empresa todavía no está configurada.');
     return this.toCompany(row);
+  }
+
+  /** Contact, hold minutes and cancellation policy for the public site. */
+  async getPublic(): Promise<PublicCompany> {
+    const c = await this.get();
+    return {
+      legalName: c.legalName,
+      tradeName: c.tradeName,
+      taxId: c.taxId,
+      email: c.email,
+      phone: c.phone,
+      seatHoldMinutes: c.seatHoldMinutes,
+      cancelMinHours: c.cancelMinHours,
+      refundPercent: c.refundPercent,
+      cancelPolicy: c.cancelPolicy,
+    };
+  }
+
+  /** Minutes a hold lasts (SPEC §5.4); the default applies before the company is set up. */
+  async seatHoldMinutes(): Promise<number> {
+    const row = await this.prisma.companySettings.findUnique({
+      where: { id: 1 },
+      select: { seatHoldMinutes: true },
+    });
+    return row?.seatHoldMinutes ?? 10;
   }
 
   async update(input: UpdateCompanyInput): Promise<Company> {
