@@ -255,6 +255,12 @@
   font-family: var(--font-sans);
 }
 
+/* The description follows the toast's own text (sonner's default gray is lost on --ink). */
+[data-sonner-toaster] [data-sonner-toast].toast [data-description] {
+  color: var(--ground);
+  opacity: 0.85;
+}
+
 /* A seat someone else just took: red flash and a short shake (docs/DESIGN.md §5.2). */
 @keyframes seat-conflict {
   0%,

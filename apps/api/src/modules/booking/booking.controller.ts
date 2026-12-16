@@ -97,6 +97,20 @@ export class BookingController {
     return this.booking.setPassengers(code, body, actorOf(req, user));
   }
 
+  @Put('purchases/:code/holds')
+  @Throttle(HOLD_LIMIT)
+  @ApiOperation({
+    summary: 'Cambiar asientos o tramo de la reserva, con el mismo vencimiento (409 si se tomaron)',
+  })
+  changeHolds(
+    @Param('code') code: string,
+    @Body() body: CreateHoldDto,
+    @Req() req: Request,
+    @CurrentUser() user: RequestUser | undefined,
+  ): Promise<HoldResult> {
+    return this.booking.changeHolds(code, body, actorOf(req, user));
+  }
+
   @Delete('purchases/:code/holds')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Liberar los asientos reservados (abandonar la compra)' })

@@ -5,29 +5,35 @@ import {
   type HoldResult,
   MAX_PASSENGERS,
   type PickState,
+  type PurchaseDetail,
   type SeatConflictDetails,
   SERVICE_LABELS,
+  type TripSeat,
   type TripSeats,
   multiplyPrice,
   nextPick,
   segmentPrice,
 } from '@boleteria/shared';
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle, Minus, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { toast } from 'sonner';
-import { PurchaseSteps } from '@/components/purchase-steps';
+import { StepsBar } from '@/components/purchase-steps';
 import { RouteStrip } from '@/components/route-strip/route-strip';
 import { SeatMap } from '@/components/seat-map/seat-map';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { EmptyState, ErrorState } from '@/components/ui/states';
+import { clearActiveHold, readActiveHold, saveActiveHold } from '@/features/checkout/active-hold';
 import { CheckoutGrid } from '@/features/checkout/checkout-grid';
+import { HoldClock } from '@/features/checkout/hold-clock';
 import { PurchaseAside } from '@/features/checkout/purchase-aside';
+import { purchaseKey } from '@/features/checkout/use-purchase';
 import { ApiRequestError, api, toQuery } from '@/lib/api-client';
 import {
+  dayOfInstant,
   describeDeparture,
   formatArrivalText,
   formatMoney,
@@ -43,6 +49,8 @@ interface SeatSelectionProps {
   initialPassengers: number;
   /** Came back from an expired hold (`?vencido=1`). */
   expired: boolean;
+  /** Came back from a later step with the hold kept (`?compra=BL-…`). */
+  initialPurchase: string | null;
 }
 
 /**
@@ -56,8 +64,10 @@ export function SeatSelection({
   initialTo,
   initialPassengers,
   expired,
+  initialPurchase,
 }: SeatSelectionProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [chosen, setPick] = useState<PickState | null>(
     initialFrom && initialTo ? { from: initialFrom, to: initialTo, next: 'from' } : null,
   );
@@ -67,6 +77,43 @@ export function SeatSelection({
   const [showExpired, setShowExpired] = useState(expired);
   const mapRef = useRef<HTMLDivElement>(null);
   const conflictRef = useRef<HTMLDivElement>(null);
+
+  // The buyer's pending purchase in this tab, if any: going back from a later step (or with the
+  // browser's back button) keeps the hold, and its seats are the buyer's own on the map.
+  // sessionStorage only exists in the browser; the purchase is fetched after hydration anyway.
+  const [ownCode, setOwnCode] = useState<string | null>(
+    () =>
+      initialPurchase ?? (typeof window === 'undefined' ? null : (readActiveHold()?.code ?? null)),
+  );
+  const own = useQuery({
+    queryKey: purchaseKey(ownCode ?? ''),
+    queryFn: () => api<PurchaseDetail>(`/purchases/${encodeURIComponent(ownCode!)}`),
+    enabled: Boolean(ownCode),
+    staleTime: 0,
+    retry: false,
+  });
+  const ownPurchase = own.data?.status === 'PENDING_PAYMENT' ? own.data : undefined;
+  const ownHere = ownPurchase?.trip.id === tripId ? ownPurchase : undefined;
+  const ownSeats = useMemo(
+    () =>
+      new Set((ownHere?.tickets ?? []).filter((t) => t.status === 'HELD').map((t) => t.seatNumber)),
+    [ownHere],
+  );
+  // A hold that ended (or a purchase this tab cannot read) is forgotten.
+  const ownGone = Boolean(ownCode) && (own.isError || (own.data && !ownPurchase));
+  useEffect(() => {
+    if (ownGone && ownCode) clearActiveHold(ownCode);
+  }, [ownGone, ownCode]);
+
+  // Coming back to the hold: start from its segment, seats and passenger count (adjusted
+  // while rendering, once per purchase).
+  const [resumed, setResumed] = useState<string | null>(null);
+  if (ownHere && resumed !== ownHere.code) {
+    setResumed(ownHere.code);
+    setPick({ from: ownHere.fromOrder, to: ownHere.toOrder, next: 'from' });
+    setPassengers(Math.max(ownSeats.size, 1));
+    setSelected(new Set(ownSeats));
+  }
 
   // Without a segment in the URL, the first request asks for the whole route.
   const from = chosen?.from ?? 1;
@@ -82,7 +129,20 @@ export function SeatSelection({
     },
     placeholderData: keepPreviousData,
   });
-  const data = seats.data;
+  // The buyer's own held seats can be picked again.
+  const asOwn = useMemo(
+    () => (list: TripSeat[]) =>
+      ownSeats.size === 0
+        ? list
+        : list.map((s) =>
+            s.state === 'HELD' && ownSeats.has(s.number) ? { ...s, state: 'FREE' as const } : s,
+          ),
+    [ownSeats],
+  );
+  const data = useMemo(
+    () => (seats.data ? { ...seats.data, seats: asOwn(seats.data.seats) } : undefined),
+    [seats.data, asOwn],
+  );
 
   // Without a segment in the URL, the one the API answered with.
   const pick: PickState | null =
@@ -100,11 +160,15 @@ export function SeatSelection({
 
   // A seat that stopped being free on the new segment leaves the selection (adjusted while
   // rendering when fresh seats arrive).
-  const fresh = seats.isPlaceholderData ? undefined : data;
+  const fresh = seats.isPlaceholderData ? undefined : seats.data;
   const [checkedData, setCheckedData] = useState(fresh);
   if (fresh && fresh !== checkedData) {
     setCheckedData(fresh);
-    const free = new Set(fresh.seats.filter((s) => s.state === 'FREE').map((s) => s.number));
+    const free = new Set(
+      asOwn(fresh.seats)
+        .filter((s) => s.state === 'FREE')
+        .map((s) => s.number),
+    );
     const kept = [...selected].filter((n) => free.has(n));
     if (kept.length !== selected.size) setSelected(new Set(kept));
   }
@@ -119,10 +183,26 @@ export function SeatSelection({
 
   const [navigating, startNavigation] = useTransition();
   const hold = useMutation({
+    // With a hold on this trip, the same purchase changes its seats; otherwise a new one.
     mutationFn: (input: CreateHoldInput) =>
-      api<HoldResult>(`/trips/${tripId}/holds`, { method: 'POST', json: input }),
-    // The button keeps loading until the passengers page is ready.
-    onSuccess: (result) => startNavigation(() => router.push(`/checkout/${result.code}`)),
+      ownHere
+        ? api<HoldResult>(`/purchases/${encodeURIComponent(ownHere.code)}/holds`, {
+            method: 'PUT',
+            json: input,
+          })
+        : api<HoldResult>(`/trips/${tripId}/holds`, { method: 'POST', json: input }),
+    onSuccess: (result) => {
+      // A hold left on another trip is given back.
+      if (ownPurchase && ownPurchase.code !== result.code) {
+        void api(`/purchases/${encodeURIComponent(ownPurchase.code)}/holds`, {
+          method: 'DELETE',
+        }).catch(() => undefined);
+      }
+      saveActiveHold({ code: result.code, tripId });
+      void queryClient.invalidateQueries({ queryKey: purchaseKey(result.code) });
+      // The button keeps loading until the passengers page is ready.
+      startNavigation(() => router.push(`/checkout/${result.code}`));
+    },
     onError: (error) => {
       const details = error instanceof ApiRequestError ? error.body.details : undefined;
       const taken =
@@ -206,12 +286,42 @@ export function SeatSelection({
 
   const submit = () => {
     if (!fromStop || !toStop || missing > 0) return;
+    // Nothing changed since the hold: straight back to the passengers.
+    if (
+      ownHere &&
+      ownHere.fromOrder === fromStop.stopOrder &&
+      ownHere.toOrder === toStop.stopOrder &&
+      sorted.length === ownSeats.size &&
+      sorted.every((n) => ownSeats.has(n))
+    ) {
+      startNavigation(() => router.push(`/checkout/${ownHere.code}`));
+      return;
+    }
     hold.mutate({ fromStopId: fromStop.stopId, toStopId: toStop.stopId, seats: sorted });
+  };
+
+  // Back to the results of this segment and day.
+  const searchHref =
+    fromStop && toStop
+      ? `/buscar${toQuery({
+          origin: fromStop.stopId,
+          destination: toStop.stopId,
+          date: dayOfInstant(fromStop.departureAt),
+          passengers,
+        })}`
+      : undefined;
+
+  const onOwnExpire = () => {
+    if (!ownCode) return;
+    clearActiveHold(ownCode);
+    setOwnCode(null);
+    setShowExpired(true);
+    void seats.refetch();
   };
 
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-6">
-      <PurchaseSteps current={2} />
+      <StepsBar current={2} back={searchHref} hrefs={{ 1: searchHref }} />
       {showExpired ? (
         <Notice
           tone="warn"
@@ -232,7 +342,16 @@ export function SeatSelection({
           Pasó el tiempo de la reserva. Elegí los asientos de nuevo para seguir.
         </Notice>
       ) : null}
+      {ownHere ? (
+        <Notice tone="info" title="Tus asientos siguen reservados">
+          Podés cambiar el tramo o los asientos: la reserva se actualiza y mantiene el tiempo que le
+          queda. Los datos de los pasajeros no se pierden.
+        </Notice>
+      ) : null}
       <CheckoutGrid
+        clock={
+          ownHere ? <HoldClock expiresAt={ownHere.expiresAt} onExpire={onOwnExpire} /> : undefined
+        }
         aside={
           <PurchaseAside
             title={

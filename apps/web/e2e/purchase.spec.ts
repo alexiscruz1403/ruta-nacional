@@ -64,6 +64,35 @@ test('anonymous purchase: search, segment and seat, passengers and summary', asy
   await expect(page.getByRole('button', { name: 'Pagar con Mercado Pago' })).toBeDisabled();
   await expect(page.getByText('El pago online llega pronto')).toBeVisible();
 
+  // Back to the map from the steps: the hold is kept and its seat is still chosen.
+  const code = /BL-[2-9A-Z]{6}/.exec(page.url())![0];
+  await page.getByRole('link', { name: 'Volver a Tramo y asientos' }).click();
+  await expect(page.getByText('Tus asientos siguen reservados')).toBeVisible();
+  const chosen = page.getByRole('button', { name: /, elegido$/ });
+  await expect(chosen).toHaveCount(1);
+
+  // Another seat: the same purchase changes it and the passenger is still there.
+  await chosen.click();
+  await page
+    .getByRole('button', { name: /^Asiento \d+, .*, libre$/ })
+    .last()
+    .click();
+  await page.getByRole('button', { name: 'Cargar pasajeros' }).click();
+  await expect(page).toHaveURL(new RegExp(`/checkout/${code}$`));
+  await expect(page.getByLabel('Nombre', { exact: true })).toHaveValue('Ana');
+
+  // The browser's back button also finds the hold, with the seat free to pick for this buyer.
+  await page.goBack();
+  await expect(page.getByText('Tus asientos siguen reservados')).toBeVisible();
+  await expect(page.getByRole('button', { name: /, elegido$/ })).toHaveCount(1);
+  await page.goForward();
+  await page.getByRole('button', { name: 'Ver el resumen' }).click();
+  await expect(page).toHaveURL(/\/resumen$/);
+  await page.getByRole('link', { name: 'Volver al paso anterior' }).click();
+  await expect(page).toHaveURL(new RegExp(`/checkout/${code}$`));
+  await page.getByRole('button', { name: 'Ver el resumen' }).click();
+  await expect(page).toHaveURL(/\/resumen$/);
+
   // Releasing goes back to the map with the same segment.
   await page.getByRole('button', { name: 'Liberar asientos y volver' }).click();
   await expect(page).toHaveURL(/\/viaje\/[^/]+\/asientos\?from=4&to=6/);

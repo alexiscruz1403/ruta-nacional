@@ -9,10 +9,11 @@ import {
   passengersFormSchema,
 } from '@boleteria/shared';
 import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { type FieldErrors, useForm } from 'react-hook-form';
-import { PurchaseSteps } from '@/components/purchase-steps';
+import { StepBack, StepsBar } from '@/components/purchase-steps';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
@@ -20,11 +21,12 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
 import { formatArrivalText, formatMoney, formatTime, plural } from '@/lib/format';
+import { clearPassengersDraft, readPassengersDraft, savePassengersDraft } from './active-hold';
 import { HoldClock } from './hold-clock';
 import { CheckoutGrid } from './checkout-grid';
 import { PurchaseAside } from './purchase-aside';
 import { PurchaseState } from './purchase-state';
-import { purchaseKey, seatsUrl, usePurchase, useReleaseHolds } from './use-purchase';
+import { purchaseKey, searchUrl, seatsUrl, usePurchase } from './use-purchase';
 
 const select =
   'h-[42px] w-full rounded-md border border-rule-2 bg-paper px-3 text-[15px] text-ink hover:border-ink-3 aria-[invalid=true]:border-bad';
@@ -54,7 +56,11 @@ export function PassengersStep({ code }: { code: string }) {
   const { query, purchase, onExpire } = usePurchase(code);
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-6">
-      <PurchaseSteps current={3} />
+      <StepsBar
+        current={3}
+        back={purchase ? seatsUrl(purchase, 'kept') : undefined}
+        hrefs={purchase ? { 1: searchUrl(purchase), 2: seatsUrl(purchase, 'kept') } : undefined}
+      />
       {purchase && purchase.status === 'PENDING_PAYMENT' ? (
         <PassengersFormView purchase={purchase} onExpire={onExpire} />
       ) : (
@@ -75,25 +81,32 @@ function PassengersFormView({
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const withSession = purchase.ownedByAccount;
-  const release = useReleaseHolds(purchase);
   const summaryRef = useRef<HTMLDivElement>(null);
   const [general, setGeneral] = useState<string | null>(null);
   const [summary, setSummary] = useState<{ path: string; text: string }[]>([]);
 
   const tickets = [...purchase.tickets].sort((a, b) => a.seatNumber - b.seatNumber);
+  // What was typed and not saved yet wins over what the server has (the buyer may have gone
+  // back to the map in between); by position, since a change of seats renews the tickets.
+  const [draft] = useState(() =>
+    typeof window === 'undefined' ? null : readPassengersDraft<PassengersForm>(purchase.code),
+  );
   const form = useForm<PassengersForm>({
     resolver: zodResolver(passengersFormSchema(withSession)),
     // The error summary takes the focus instead (docs/DESIGN.md §6.1).
     shouldFocusError: false,
     defaultValues: {
-      buyerEmail: withSession ? '' : (purchase.buyerEmail ?? ''),
-      passengers: tickets.map((t) => ({
-        ticketCode: t.code,
-        firstName: t.passenger?.firstName ?? '',
-        lastName: t.passenger?.lastName ?? '',
-        docType: t.passenger?.docType ?? 'DNI',
-        docNumber: t.passenger?.docNumber ?? '',
-      })),
+      buyerEmail: withSession ? '' : draft?.buyerEmail || (purchase.buyerEmail ?? ''),
+      passengers: tickets.map((t, i) => {
+        const typed = draft?.passengers?.[i];
+        return {
+          ticketCode: t.code,
+          firstName: typed?.firstName || (t.passenger?.firstName ?? ''),
+          lastName: typed?.lastName || (t.passenger?.lastName ?? ''),
+          docType: typed?.docType || (t.passenger?.docType ?? 'DNI'),
+          docNumber: typed?.docNumber || (t.passenger?.docNumber ?? ''),
+        };
+      }),
     },
   });
   const { errors, isSubmitting } = form.formState;
@@ -132,10 +145,11 @@ function PassengersFormView({
           },
         );
         queryClient.setQueryData(purchaseKey(purchase.code), updated);
+        clearPassengersDraft(purchase.code);
         startNavigation(() => router.push(`/checkout/${purchase.code}/resumen`));
       } catch (e) {
         if (e instanceof ApiRequestError && e.status === 409) {
-          router.replace(seatsUrl(purchase, true));
+          router.replace(seatsUrl(purchase, 'expired'));
           return;
         }
         const message = applyApiErrors(e, form.setError);
@@ -179,13 +193,8 @@ function PassengersFormView({
           }))}
           total={purchase.total}
         >
-          <Button
-            variant="line"
-            className="w-full"
-            loading={release.isPending}
-            onClick={() => release.mutate()}
-          >
-            Cambiar asientos
+          <Button asChild variant="line" className="w-full">
+            <Link href={seatsUrl(purchase, 'kept')}>Cambiar asientos</Link>
           </Button>
           <p className="text-center text-[13px] text-ink-3">
             {plural(tickets.length, 'asiento')} reservados para vos.
@@ -193,7 +202,13 @@ function PassengersFormView({
         </PurchaseAside>
       }
     >
-      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
+      <form
+        noValidate
+        onSubmit={onSubmit}
+        // Keep what is typed for this tab, so going back and forth does not lose it.
+        onChange={() => savePassengersDraft(purchase.code, form.getValues())}
+        className="flex flex-col gap-6"
+      >
         <header className="flex flex-col gap-1">
           <h1 className="h1">Pasajeros</h1>
           <p className="text-ink-2">
@@ -317,7 +332,8 @@ function PassengersFormView({
           );
         })}
 
-        <div className="flex flex-wrap justify-end gap-3">
+        <div className="flex flex-wrap justify-between gap-3">
+          <StepBack href={seatsUrl(purchase, 'kept')} className="h-12" />
           <Button type="submit" size="lg" loading={saving}>
             {saving ? 'Guardando…' : 'Ver el resumen'}
           </Button>
