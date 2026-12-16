@@ -701,9 +701,10 @@ async function seedSales(prisma: PrismaClient): Promise<string> {
     const sales: SaleSpec[] =
       index === 0
         ? [
+            // Seats 1-2 sold twice (both halves), 3-4 free from Rosario, 5-6 free up to it.
             { seats: numbers.slice(0, 4), from: 1, to: rosario },
-            { seats: numbers.slice(0, 4), from: rosario, to: last },
-            { seats: numbers.slice(4, 6), from: 1, to: last },
+            { seats: [...numbers.slice(0, 2), ...numbers.slice(4, 6)], from: rosario, to: last },
+            { seats: numbers.slice(6, 8), from: 1, to: last },
           ]
         : // Nearly sold out: everything but the last three seats, in sales of up to five.
           Array.from({ length: Math.ceil((numbers.length - 3) / 5) }, (_, i) => ({
