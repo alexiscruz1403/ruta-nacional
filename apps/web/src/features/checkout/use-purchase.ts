@@ -3,7 +3,7 @@
 import { type PurchaseDetail } from '@boleteria/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useTransition } from 'react';
 import { toast } from 'sonner';
 import { api, toQuery } from '@/lib/api-client';
 
@@ -44,15 +44,20 @@ export function usePurchase(code: string) {
   return { query, purchase, onExpire };
 }
 
-/** "Cambiar asientos" and "Liberar asientos": drops the hold and goes back to the map. */
+/**
+ * "Cambiar asientos" and "Liberar asientos": drops the hold and goes back to the map.
+ * `isPending` lasts until the seats page is ready.
+ */
 export function useReleaseHolds(purchase: PurchaseDetail | undefined) {
   const router = useRouter();
-  return useMutation({
+  const [navigating, startNavigation] = useTransition();
+  const mutation = useMutation({
     mutationFn: () =>
       api<void>(`/purchases/${encodeURIComponent(purchase!.code)}/holds`, { method: 'DELETE' }),
     onSuccess: () => {
-      if (purchase) router.push(seatsUrl(purchase));
+      if (purchase) startNavigation(() => router.push(seatsUrl(purchase)));
     },
     onError: () => toast.error('No pudimos liberar los asientos. Probá de nuevo.'),
   });
+  return { mutate: () => mutation.mutate(), isPending: mutation.isPending || navigating };
 }

@@ -46,17 +46,16 @@ test('anonymous purchase: search, segment and seat, passengers and summary', asy
 
   await expect(page).toHaveURL(/\/checkout\/BL-[2-9A-Z]{6}$/);
   await expect(page.getByRole('timer')).toBeVisible();
-  await page.getByLabel('Email', { exact: true }).fill('pasajera@example.com');
-  await page.getByLabel('Repetí el email').fill('otra@example.com');
+  await page.getByLabel('Email', { exact: true }).fill('pasajera@');
   await page.getByLabel('Nombre', { exact: true }).fill('Ana');
   await page.getByLabel('Apellido').fill('Prueba');
   await page.getByLabel('Número de documento').fill('30123456');
   await page.getByRole('button', { name: 'Ver el resumen' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Revisá estos datos' })).toContainText(
-    'Los emails no coinciden.',
+    'Email: Ingresá un email válido.',
   );
 
-  await page.getByLabel('Repetí el email').fill('pasajera@example.com');
+  await page.getByLabel('Email', { exact: true }).fill('pasajera@example.com');
   await page.getByRole('button', { name: 'Ver el resumen' }).click();
 
   await expect(page).toHaveURL(/\/resumen$/);

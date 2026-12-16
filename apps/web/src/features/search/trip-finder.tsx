@@ -3,13 +3,14 @@
 import { MAX_PASSENGERS } from '@boleteria/shared';
 import { ArrowLeftRight, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
 import { type PickedStop, StopCombobox } from '@/features/stops/stop-combobox';
 import { toQuery } from '@/lib/api-client';
 import { dayOfInstant } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { useSearchNavigation } from './search-navigation';
 
 export interface TripFinderValues {
   origin: PickedStop | null;
@@ -26,6 +27,9 @@ const cellLabel = 'mb-1.5 block text-[13px] font-semibold text-on-shell-2';
  */
 export function TripFinder({ initial }: { initial?: Partial<TripFinderValues> }) {
   const router = useRouter();
+  const nav = useSearchNavigation();
+  const [navigating, startTransition] = useTransition();
+  const searching = navigating || Boolean(nav?.pending);
   const today = dayOfInstant(new Date().toISOString());
   const [origin, setOrigin] = useState<PickedStop | null>(initial?.origin ?? null);
   const [destination, setDestination] = useState<PickedStop | null>(initial?.destination ?? null);
@@ -45,9 +49,10 @@ export function TripFinder({ initial }: { initial?: Partial<TripFinderValues> })
       return setError(`Pueden viajar de 1 a ${MAX_PASSENGERS} pasajeros por compra.`);
     }
     setError(null);
-    router.push(
-      `/buscar${toQuery({ origin: origin.id, destination: destination.id, date, passengers: count })}`,
-    );
+    const href = `/buscar${toQuery({ origin: origin.id, destination: destination.id, date, passengers: count })}`;
+    // On the results page the search shows its skeleton; elsewhere the button keeps loading.
+    if (nav) nav.navigate(href);
+    else startTransition(() => router.push(href));
   };
 
   const swap = () => {
@@ -117,9 +122,10 @@ export function TripFinder({ initial }: { initial?: Partial<TripFinderValues> })
           variant="signal"
           size="lg"
           className={cn('h-[42px] md:col-span-3 lg:col-span-1')}
+          loading={searching}
         >
-          <Search aria-hidden />
-          Buscar
+          {searching ? null : <Search aria-hidden />}
+          {searching ? 'Buscando…' : 'Buscar'}
         </Button>
       </div>
       {error ? (

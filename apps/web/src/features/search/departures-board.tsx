@@ -1,18 +1,19 @@
 'use client';
 
 import { SERVICE_LABELS, type ServiceKind, type TripOption, seatsLeft } from '@boleteria/shared';
-import Link from 'next/link';
+import { ArrowRight, LoaderCircle } from 'lucide-react';
+import Link, { useLinkStatus } from 'next/link';
 import { useState } from 'react';
 import { RouteStrip } from '@/components/route-strip/route-strip';
 import { Button } from '@/components/ui/button';
 import { toQuery } from '@/lib/api-client';
-import { formatArrival, formatDuration, formatMoney, formatTime } from '@/lib/format';
+import { arrivalDayNote, formatDuration, formatMoney, formatTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const ROW = cn(
   'grid items-center gap-x-4 gap-y-3 px-4 py-4',
-  "grid-cols-[auto_auto_1fr] [grid-template-areas:'dep_arr_price'_'svc_svc_svc'_'strip_strip_strip'_'free_free_pick']",
-  "min-[1081px]:grid-cols-[84px_96px_130px_minmax(0,1fr)_100px_130px_120px] min-[1081px]:[grid-template-areas:'dep_arr_svc_strip_free_price_pick'] min-[1081px]:gap-y-0",
+  "grid-cols-[auto_auto_auto_1fr] [grid-template-areas:'dep_arrow_arr_price'_'svc_svc_svc_svc'_'strip_strip_strip_strip'_'free_free_free_pick']",
+  "min-[1081px]:grid-cols-[84px_116px_130px_minmax(0,1fr)_100px_130px_120px] min-[1081px]:[grid-template-areas:'dep_arr_svc_strip_free_price_pick'] min-[1081px]:gap-y-0",
 );
 
 /**
@@ -83,6 +84,7 @@ function DepartureRow({ trip, passengers }: { trip: TripOption; passengers: numb
     to: trip.toOrder,
     passengers: Math.min(passengers, trip.freeSeats),
   })}`;
+  const arrivalNote = arrivalDayNote(trip.departureAt, trip.arrivalAt);
   const origin = trip.stops[from]?.name ?? '';
   const destination = trip.stops[to]?.name ?? '';
 
@@ -99,6 +101,11 @@ function DepartureRow({ trip, passengers }: { trip: TripOption; passengers: numb
           {formatTime(trip.departureAt)}
         </span>
       </p>
+      {/* Mobile cards have no column headers: the arrow tells departure from arrival. */}
+      <ArrowRight
+        aria-hidden
+        className="[grid-area:arrow] size-5 self-start mt-1.5 text-ink-3 min-[1081px]:hidden"
+      />
       <p className="[grid-area:arr]">
         <span className="sr-only">Llega </span>
         <span
@@ -107,8 +114,9 @@ function DepartureRow({ trip, passengers }: { trip: TripOption; passengers: numb
             soldOut && 'text-ink-3 line-through',
           )}
         >
-          {formatArrival(trip.departureAt, trip.arrivalAt)}
+          {formatTime(trip.arrivalAt)}
         </span>
+        {arrivalNote ? <span className="block text-[13px] text-ink-3">{arrivalNote}</span> : null}
         <span className="block text-[13px] text-ink-3">{formatDuration(trip.durationMinutes)}</span>
       </p>
       <p className="[grid-area:svc] text-[13px] text-ink-2 min-[1081px]:text-[15px]">
@@ -160,11 +168,24 @@ function DepartureRow({ trip, passengers }: { trip: TripOption; passengers: numb
               href={href}
               aria-label={`Elegir el viaje de las ${formatTime(trip.departureAt)} a ${destination}`}
             >
-              Elegir
+              <PickLabel />
             </Link>
           </Button>
         )}
       </div>
     </li>
+  );
+}
+
+/** "Elegir", with a spinner while the seats page opens. */
+function PickLabel() {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <>
+      <LoaderCircle aria-hidden className="animate-spin !size-4" />
+      Abriendo…
+    </>
+  ) : (
+    'Elegir'
   );
 }

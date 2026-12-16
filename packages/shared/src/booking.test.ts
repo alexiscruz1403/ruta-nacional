@@ -32,23 +32,19 @@ describe('passengerSchema', () => {
 });
 
 describe('passengersFormSchema', () => {
-  it('needs both emails to match without a session', () => {
-    const r = passengersFormSchema(false).safeParse({
-      buyerEmail: 'lucia@mail.com',
-      buyerEmailConfirm: 'lucia@mail.co',
+  it('needs a valid email without a session', () => {
+    const missing = passengersFormSchema(false).safeParse({ passengers: [passenger] });
+    expect(missing.error?.issues[0]?.path).toEqual(['buyerEmail']);
+    const invalid = passengersFormSchema(false).safeParse({
+      buyerEmail: 'lucia@',
       passengers: [passenger],
     });
-    expect(r.success).toBe(false);
-    expect(r.error?.issues[0]?.message).toBe('Los emails no coinciden.');
-  });
-
-  it('ignores case when comparing', () => {
-    const r = passengersFormSchema(false).safeParse({
+    expect(invalid.error?.issues[0]?.message).toBe('Ingresá un email válido.');
+    const ok = passengersFormSchema(false).safeParse({
       buyerEmail: 'Lucia@mail.com',
-      buyerEmailConfirm: 'lucia@MAIL.com',
       passengers: [passenger],
     });
-    expect(r.success).toBe(true);
+    expect(ok.success).toBe(true);
   });
 
   it('does not ask for the email with a session', () => {
