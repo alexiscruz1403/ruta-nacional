@@ -7,7 +7,7 @@ import {
   type UpdateStopInput,
 } from '@boleteria/shared';
 import { pageArgs, paginated } from '../../common/dto/pagination';
-import { type Prisma } from '../../generated/prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 const include = {
@@ -41,18 +41,9 @@ export class StopsService {
   /** `onlyActive` is forced for the public and for roles that do not manage the network. */
   async list(q: ListStopsQuery, onlyActive: boolean): Promise<Paginated<Stop>> {
     const active = onlyActive ? true : q.active;
-    // ILIKE '%q%' is served by the trigram indexes on name and city.
     const where: Prisma.StopWhereInput = {
       ...(active === undefined ? {} : { active }),
-      ...(q.q
-        ? {
-            OR: [
-              { name: { contains: q.q, mode: 'insensitive' } },
-              { city: { contains: q.q, mode: 'insensitive' } },
-              { province: { contains: q.q, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
+      ...(q.q ? { id: { in: await this.matching(q.q) } } : {}),
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.stop.findMany({
@@ -64,6 +55,20 @@ export class StopsService {
       this.prisma.stop.count({ where }),
     ]);
     return paginated(rows.map(toStop), total, q);
+  }
+
+  /**
+   * Stops whose name, city or province contain `text`, ignoring case and accents ("cordoba"
+   * finds "Córdoba"). Served by the trigram indexes on immutable_unaccent(...).
+   */
+  private async matching(text: string): Promise<string[]> {
+    const pattern = `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT id FROM stops
+      WHERE immutable_unaccent(name) ILIKE immutable_unaccent(${pattern})
+         OR immutable_unaccent(city) ILIKE immutable_unaccent(${pattern})
+         OR immutable_unaccent(province) ILIKE immutable_unaccent(${pattern})`);
+    return rows.map((r) => r.id);
   }
 
   async create(input: CreateStopInput): Promise<Stop> {

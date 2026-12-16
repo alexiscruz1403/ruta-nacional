@@ -341,9 +341,8 @@ model Stop {
   ticketsFrom Ticket[]    @relation("TicketOrigin")
   ticketsTo   Ticket[]    @relation("TicketDestination")
 
-  // Trigram indexes for the stop autocomplete (SPEC §5.3).
-  @@index([name(ops: raw("gin_trgm_ops"))], map: "stops_name_trgm_idx", type: Gin)
-  @@index([city(ops: raw("gin_trgm_ops"))], map: "stops_city_trgm_idx", type: Gin)
+  // The autocomplete's trigram indexes are on immutable_unaccent(name|city|province) and live
+  // only in the migration SQL: Prisma does not model expression indexes and leaves them alone.
   @@map("stops")
 }
 
