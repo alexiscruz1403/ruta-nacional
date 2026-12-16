@@ -15,7 +15,13 @@ import { RouteStrip } from '@/components/route-strip/route-strip';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { api } from '@/lib/api-client';
-import { describeDeparture, formatArrival, formatMoney, formatTime, plural } from '@/lib/format';
+import {
+  describeDeparture,
+  formatArrivalText,
+  formatMoney,
+  formatTime,
+  plural,
+} from '@/lib/format';
 import { HoldClock } from './hold-clock';
 import { CheckoutGrid } from './checkout-grid';
 import { PurchaseAside } from './purchase-aside';
@@ -145,7 +151,7 @@ function SummaryView({ purchase, onExpire }: { purchase: PurchaseDetail; onExpir
         />
         <p className="text-ink-2">
           Sale {formatTime(purchase.segmentDepartureAt)} de {purchase.origin.name} y llega{' '}
-          {formatArrival(purchase.segmentDepartureAt, purchase.segmentArrivalAt)} a{' '}
+          {formatArrivalText(purchase.segmentDepartureAt, purchase.segmentArrivalAt)} a{' '}
           {purchase.destination.name}.
         </p>
       </section>

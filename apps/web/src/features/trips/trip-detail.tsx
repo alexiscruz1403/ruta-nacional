@@ -16,7 +16,13 @@ import { Sheet } from '@/components/ui/sheet';
 import { ErrorState, TableSkeleton } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ApiRequestError, api } from '@/lib/api-client';
-import { formatArrival, formatDayShort, formatDuration, formatTime } from '@/lib/format';
+import {
+  arrivalDayNote,
+  formatArrivalText,
+  formatDayShort,
+  formatDuration,
+  formatTime,
+} from '@/lib/format';
 import { vehicleLabel } from '../schedules/options';
 import { AssignmentPanel } from './assignment-panel';
 import { TripStatusTag, UnassignedTag } from './trip-tags';
@@ -65,7 +71,7 @@ export function TripDetailPage({ id }: { id: string }) {
       </Link>
       <PageHeader
         title={`${trip.lineCode} ${route}`}
-        description={`${formatDayShort(trip.serviceDate)}, sale ${formatTime(trip.departureAt)} y llega ${formatArrival(trip.departureAt, trip.arrivalAt)}`}
+        description={`${formatDayShort(trip.serviceDate)}, sale ${formatTime(trip.departureAt)} y llega ${formatArrivalText(trip.departureAt, trip.arrivalAt)}`}
         badge={<TripStatusTag status={trip.status} />}
         actions={
           canManage && editable ? (
@@ -108,7 +114,7 @@ export function TripDetailPage({ id }: { id: string }) {
             stops={trip.stops.map((s) => ({
               key: s.routeStopId,
               name: s.stopName,
-              detail: formatArrival(trip.departureAt, s.arrivalAt),
+              detail: formatArrivalText(trip.departureAt, s.arrivalAt),
               isTerminal: s.isTerminal,
             }))}
           />
@@ -158,8 +164,13 @@ export function TripDetailPage({ id }: { id: string }) {
                     </span>
                     <span className="text-right">
                       <span className="block font-display text-[18px] font-bold tabular">
-                        {formatArrival(trip.departureAt, s.arrivalAt)}
+                        {formatTime(s.arrivalAt)}
                       </span>
+                      {arrivalDayNote(trip.departureAt, s.arrivalAt) ? (
+                        <span className="block text-[13px] text-ink-3">
+                          {arrivalDayNote(trip.departureAt, s.arrivalAt)}
+                        </span>
+                      ) : null}
                       {dwell ? (
                         <span className="block text-[13px] text-ink-3 tabular">
                           sale {formatTime(s.departureAt)}

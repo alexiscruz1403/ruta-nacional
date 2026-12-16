@@ -10,7 +10,7 @@ import {
 } from '@boleteria/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { type FieldErrors, useForm } from 'react-hook-form';
 import { PurchaseSteps } from '@/components/purchase-steps';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ import { Notice } from '@/components/ui/notice';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
-import { formatArrival, formatMoney, formatTime, plural } from '@/lib/format';
+import { formatArrivalText, formatMoney, formatTime, plural } from '@/lib/format';
 import { HoldClock } from './hold-clock';
 import { CheckoutGrid } from './checkout-grid';
 import { PurchaseAside } from './purchase-aside';
@@ -87,7 +87,6 @@ function PassengersFormView({
     shouldFocusError: false,
     defaultValues: {
       buyerEmail: withSession ? '' : (purchase.buyerEmail ?? ''),
-      buyerEmailConfirm: withSession ? '' : (purchase.buyerEmail ?? ''),
       passengers: tickets.map((t) => ({
         ticketCode: t.code,
         firstName: t.passenger?.firstName ?? '',
@@ -98,10 +97,12 @@ function PassengersFormView({
     },
   });
   const { errors, isSubmitting } = form.formState;
+  // Saving lasts until the summary is ready.
+  const [navigating, startNavigation] = useTransition();
+  const saving = isSubmitting || navigating;
 
   const labels: Record<string, string> = {
     buyerEmail: 'Email',
-    buyerEmailConfirm: 'Repetí el email',
   };
   tickets.forEach((t, i) => {
     labels[`passengers.${i}.firstName`] = `Asiento ${t.seatNumber}, nombre`;
@@ -131,7 +132,7 @@ function PassengersFormView({
           },
         );
         queryClient.setQueryData(purchaseKey(purchase.code), updated);
-        router.push(`/checkout/${purchase.code}/resumen`);
+        startNavigation(() => router.push(`/checkout/${purchase.code}/resumen`));
       } catch (e) {
         if (e instanceof ApiRequestError && e.status === 409) {
           router.replace(seatsUrl(purchase, true));
@@ -168,7 +169,7 @@ function PassengersFormView({
               </p>
               <p className="text-[13px] text-ink-3">
                 {purchase.trip.lineCode}, sale {formatTime(purchase.segmentDepartureAt)} y llega{' '}
-                {formatArrival(purchase.segmentDepartureAt, purchase.segmentArrivalAt)}
+                {formatArrivalText(purchase.segmentDepartureAt, purchase.segmentArrivalAt)}
               </p>
             </>
           }
@@ -232,34 +233,22 @@ function PassengersFormView({
               el email de tu cuenta.
             </p>
           ) : (
-            <>
-              <p className="text-ink-2">
-                Ahí te mandamos los boletos. No hace falta crear una cuenta.
-              </p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Email" error={errors.buyerEmail?.message}>
-                  {(p) => (
-                    <Input
-                      type="email"
-                      autoComplete="email"
-                      {...p}
-                      {...form.register('buyerEmail')}
-                    />
-                  )}
-                </Field>
-                <Field label="Repetí el email" error={errors.buyerEmailConfirm?.message}>
-                  {(p) => (
-                    <Input
-                      type="email"
-                      autoComplete="email"
-                      {...p}
-                      onPaste={(e) => e.preventDefault()}
-                      {...form.register('buyerEmailConfirm')}
-                    />
-                  )}
-                </Field>
-              </div>
-            </>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Email"
+                error={errors.buyerEmail?.message}
+                hint="Ahí te mandamos los boletos. No hace falta crear una cuenta."
+              >
+                {(p) => (
+                  <Input
+                    type="email"
+                    autoComplete="email"
+                    {...p}
+                    {...form.register('buyerEmail')}
+                  />
+                )}
+              </Field>
+            </div>
           )}
         </fieldset>
 
@@ -329,8 +318,8 @@ function PassengersFormView({
         })}
 
         <div className="flex flex-wrap justify-end gap-3">
-          <Button type="submit" size="lg" loading={isSubmitting}>
-            {isSubmitting ? 'Guardando…' : 'Ver el resumen'}
+          <Button type="submit" size="lg" loading={saving}>
+            {saving ? 'Guardando…' : 'Ver el resumen'}
           </Button>
         </div>
       </form>

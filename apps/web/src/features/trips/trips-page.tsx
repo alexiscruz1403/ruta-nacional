@@ -29,7 +29,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
 import { api, toQuery } from '@/lib/api-client';
-import { formatArrival, formatDayMonth, formatDayShort, formatTime } from '@/lib/format';
+import { arrivalDayNote, formatDayMonth, formatDayShort, formatTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useLineOptions, vehicleLabel } from '../schedules/options';
 import { TripForm } from './trip-form';
@@ -62,11 +62,17 @@ const columns: TableColumn<TripSummary>[] = col.columns([
   }),
   col.accessor('arrivalAt', {
     header: 'Llega',
-    cell: (c) => (
-      <span className="font-display text-[18px] font-semibold text-ink-2 tabular">
-        {formatArrival(c.row.original.departureAt, c.getValue())}
-      </span>
-    ),
+    cell: (c) => {
+      const note = arrivalDayNote(c.row.original.departureAt, c.getValue());
+      return (
+        <span className="block leading-tight">
+          <span className="font-display text-[18px] font-semibold text-ink-2 tabular">
+            {formatTime(c.getValue())}
+          </span>
+          {note ? <span className="block text-[12px] text-ink-3">{note}</span> : null}
+        </span>
+      );
+    },
   }),
   col.accessor('lineCode', {
     header: 'Línea',

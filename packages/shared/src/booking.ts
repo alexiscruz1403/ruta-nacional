@@ -113,14 +113,13 @@ export const passengersSchema = z.object({
 export type PassengersInput = z.infer<typeof passengersSchema>;
 
 /**
- * The checkout form: without a session the buyer types the email twice
- * (docs/DESIGN.md §6.1, "Los emails no coinciden"); with a session the account's email is used.
+ * The checkout form: without a session the buyer types the email the tickets go to; with a
+ * session the account's email is used.
  */
 export function passengersFormSchema(withSession: boolean) {
   return z
     .object({
       buyerEmail: z.string().trim().optional(),
-      buyerEmailConfirm: z.string().trim().optional(),
       passengers: passengersSchema.shape.passengers,
     })
     .superRefine((form, ctx) => {
@@ -131,14 +130,6 @@ export function passengersFormSchema(withSession: boolean) {
           code: 'custom',
           path: ['buyerEmail'],
           message: email.error.issues[0]?.message ?? 'Ingresá un email válido.',
-        });
-        return;
-      }
-      if ((form.buyerEmailConfirm ?? '').toLowerCase() !== email.data) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['buyerEmailConfirm'],
-          message: 'Los emails no coinciden.',
         });
       }
     });

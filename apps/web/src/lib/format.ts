@@ -29,15 +29,21 @@ export function formatTime(iso: string): string {
   return time.format(new Date(iso));
 }
 
-/** Arrival time with `⁺¹` when it lands on a later day than the departure: `07:15⁺¹`. */
-export function formatArrival(departureIso: string, arrivalIso: string): string {
-  const days = Math.round(
-    (Date.parse(dayOf.format(new Date(arrivalIso))) -
-      Date.parse(dayOf.format(new Date(departureIso)))) /
-      86_400_000,
-  );
-  const sup = ['', '⁺¹', '⁺²', '⁺³'][Math.min(days, 3)] ?? '';
-  return `${formatTime(arrivalIso)}${sup}`;
+/**
+ * `del 17/12/2026` when the arrival lands on a later day (in Argentina) than the departure,
+ * shown in small type under the time; null on the same day.
+ */
+export function arrivalDayNote(departureIso: string, arrivalIso: string): string | null {
+  const arrivalDay = dayOf.format(new Date(arrivalIso));
+  return arrivalDay === dayOf.format(new Date(departureIso))
+    ? null
+    : `del ${formatDate(arrivalDay)}`;
+}
+
+/** Arrival for running text: `08:45` or `08:45 del 17/12/2026`. */
+export function formatArrivalText(departureIso: string, arrivalIso: string): string {
+  const note = arrivalDayNote(departureIso, arrivalIso);
+  return note ? `${formatTime(arrivalIso)} ${note}` : formatTime(arrivalIso);
 }
 
 const WEEKDAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];

@@ -13,10 +13,10 @@ import {
   segmentPrice,
 } from '@boleteria/shared';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { Minus, Plus } from 'lucide-react';
+import { LoaderCircle, Minus, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { PurchaseSteps } from '@/components/purchase-steps';
 import { RouteStrip } from '@/components/route-strip/route-strip';
@@ -27,7 +27,14 @@ import { EmptyState, ErrorState } from '@/components/ui/states';
 import { CheckoutGrid } from '@/features/checkout/checkout-grid';
 import { PurchaseAside } from '@/features/checkout/purchase-aside';
 import { ApiRequestError, api, toQuery } from '@/lib/api-client';
-import { describeDeparture, formatArrival, formatMoney, formatTime, plural } from '@/lib/format';
+import {
+  describeDeparture,
+  formatArrivalText,
+  formatMoney,
+  formatTime,
+  plural,
+} from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 interface SeatSelectionProps {
   tripId: string;
@@ -110,10 +117,12 @@ export function SeatSelection({
   const missing = passengers - selected.size;
   const sorted = useMemo(() => [...selected].sort((a, b) => a - b), [selected]);
 
+  const [navigating, startNavigation] = useTransition();
   const hold = useMutation({
     mutationFn: (input: CreateHoldInput) =>
       api<HoldResult>(`/trips/${tripId}/holds`, { method: 'POST', json: input }),
-    onSuccess: (result) => router.push(`/checkout/${result.code}`),
+    // The button keeps loading until the passengers page is ready.
+    onSuccess: (result) => startNavigation(() => router.push(`/checkout/${result.code}`)),
     onError: (error) => {
       const details = error instanceof ApiRequestError ? error.body.details : undefined;
       const taken =
@@ -134,6 +143,8 @@ export function SeatSelection({
       requestAnimationFrame(() => conflictRef.current?.focus());
     },
   });
+  const reserving = hold.isPending || navigating;
+  const updating = seats.isPlaceholderData && seats.isFetching;
 
   if (seats.isError && !data) {
     const notForSale =
@@ -232,7 +243,7 @@ export function SeatSelection({
                   </p>
                   <p className="text-[13px] text-ink-3">
                     Sale {formatTime(fromStop.departureAt)}, llega{' '}
-                    {formatArrival(fromStop.departureAt, toStop.arrivalAt)}
+                    {formatArrivalText(fromStop.departureAt, toStop.arrivalAt)}
                   </p>
                 </>
               ) : (
@@ -252,10 +263,10 @@ export function SeatSelection({
               size="lg"
               className="w-full"
               disabled={missing > 0 || !price}
-              loading={hold.isPending}
+              loading={reserving}
               onClick={submit}
             >
-              {hold.isPending
+              {reserving
                 ? 'Reservando…'
                 : missing > 0
                   ? `Elegí ${plural(missing, 'asiento')} más`
@@ -338,15 +349,33 @@ export function SeatSelection({
           {data ? (
             <div
               aria-busy={seats.isFetching}
-              className="rounded-lg border border-rule bg-paper p-4"
+              className="relative rounded-lg border border-rule bg-paper p-4"
             >
-              <SeatMap
-                decks={data.decks}
-                seats={data.seats}
-                selected={selected}
-                onToggle={onToggle}
-                conflict={conflict?.seats}
-              />
+              {/* A new segment shows the previous map until its seats arrive: dim it. */}
+              <div
+                inert={updating}
+                className={cn(
+                  'transition-opacity duration-[var(--dur-2)]',
+                  updating && 'opacity-40',
+                )}
+              >
+                <SeatMap
+                  decks={data.decks}
+                  seats={data.seats}
+                  selected={selected}
+                  onToggle={onToggle}
+                  conflict={conflict?.seats}
+                />
+              </div>
+              {updating ? (
+                <p
+                  role="status"
+                  className="absolute inset-x-0 top-6 mx-auto flex w-fit items-center gap-2 rounded-md bg-paper px-4 py-2 font-semibold shadow-pop"
+                >
+                  <LoaderCircle aria-hidden className="size-4 animate-spin" />
+                  Actualizando asientos…
+                </p>
+              ) : null}
             </div>
           ) : (
             <div className="skeleton h-72" />

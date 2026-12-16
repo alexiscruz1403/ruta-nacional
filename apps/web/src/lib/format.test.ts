@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   describeDeparture,
-  formatArrival,
+  arrivalDayNote,
+  formatArrivalText,
   formatCountdown,
   formatDayLong,
   formatDayMonth,
@@ -14,9 +15,16 @@ describe('trip formats', () => {
     expect(formatTime('2026-12-24T09:00:00Z')).toBe('06:00');
   });
 
-  it('marks arrivals on the next day', () => {
-    expect(formatArrival('2026-12-24T23:00:00Z', '2026-12-25T10:15:00Z')).toBe('07:15⁺¹');
-    expect(formatArrival('2026-12-24T09:00:00Z', '2026-12-24T13:00:00Z')).toBe('10:00');
+  it('notes the day of arrivals on a later day', () => {
+    expect(arrivalDayNote('2026-12-24T23:00:00Z', '2026-12-25T10:15:00Z')).toBe('del 25/12/2026');
+    expect(arrivalDayNote('2026-12-24T09:00:00Z', '2026-12-24T13:00:00Z')).toBeNull();
+    // 23:30 of Dec 31 in Argentina is already Jan 1 in UTC: same day there.
+    expect(arrivalDayNote('2026-12-31T20:00:00Z', '2027-01-01T02:30:00Z')).toBeNull();
+    expect(arrivalDayNote('2026-12-31T23:00:00Z', '2027-01-01T06:00:00Z')).toBe('del 01/01/2027');
+    expect(formatArrivalText('2026-12-24T23:00:00Z', '2026-12-25T10:15:00Z')).toBe(
+      '07:15 del 25/12/2026',
+    );
+    expect(formatArrivalText('2026-12-24T09:00:00Z', '2026-12-24T13:00:00Z')).toBe('10:00');
   });
 
   it('names days like the lists of the design', () => {
