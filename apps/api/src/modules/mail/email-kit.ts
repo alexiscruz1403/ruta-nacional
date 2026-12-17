@@ -57,6 +57,11 @@ export function formatDate(date: Date): string {
   return `${parts.day}/${parts.month}/${parts.year}`;
 }
 
+/** "16/12/2026 19:20" in Buenos Aires. */
+export function formatDateTime(date: Date): string {
+  return `${formatDate(date)} ${formatTime(date)}`;
+}
+
 /** "06:00" in Buenos Aires. */
 export function formatTime(date: Date): string {
   return new Intl.DateTimeFormat('es-AR', {

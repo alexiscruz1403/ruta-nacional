@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatPrice, formatShortDay } from './email-kit';
+import { formatDate, formatDateTime, formatPrice, formatShortDay } from './email-kit';
 import { formatDeparture, ticketsMessage } from './templates';
 
 const message = () =>
@@ -43,6 +43,7 @@ describe('email formats', () => {
     expect(formatShortDay(new Date('2026-12-18T10:00:00Z'))).toBe('vie 18 dic');
     // Buenos Aires is UTC−3: 01:30 UTC is still the day before.
     expect(formatDate(new Date('2026-01-05T01:30:00Z'))).toBe('04/01/2026');
+    expect(formatDateTime(new Date('2026-12-16T22:20:00Z'))).toBe('16/12/2026 19:20');
     expect(formatPrice('42000.00')).toBe('$ 42.000');
     expect(formatPrice('13200.50')).toBe('$ 13.200,5');
   });

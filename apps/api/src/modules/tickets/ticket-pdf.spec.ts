@@ -17,7 +17,7 @@ const TICKET: TicketPdfData = {
   document: 'DNI 30123456',
   price: '$ 42.000',
   qr: 'https://example.com/verificar/x',
-  internalNumber: '101',
+  issuedAt: '16/12/2026 19:20',
 };
 
 /** Text drawn on each page: pdfkit writes it hex encoded (WinAnsi) in deflated streams. */
@@ -52,6 +52,9 @@ describe('renderTicketPdf', () => {
     expect(pages[0]).toContain('19/12/2026');
     expect(pages[0]).toContain('22:30');
     expect(pages[0]).toContain('Retiro');
+    expect(pages[0]).toContain('FECHA DE EMISIÓN'.replace('Ó', '\xd3'));
+    expect(pages[0]).toContain('16/12/2026 19:20');
+    expect(pages[0]).not.toContain('INTERNO');
   });
 
   it('cuts long stop and passenger names instead of running into the rest', async () => {
