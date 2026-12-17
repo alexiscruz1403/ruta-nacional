@@ -1,6 +1,6 @@
 'use client';
 
-import { type Paginated, type PurchaseListItem } from '@boleteria/shared';
+import { type Paginated, type PurchaseListItem, isBackofficeRole } from '@boleteria/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -10,6 +10,7 @@ import { Paginator } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
+import { canOpen } from '@/features/admin/nav';
 import { useAuth } from '@/features/auth/auth-provider';
 import { PurchasesTable } from '@/features/purchase/purchases-table';
 import { api, toQuery } from '@/lib/api-client';
@@ -24,12 +25,12 @@ export function MyPurchases() {
   const { status, user } = useAuth();
   const router = useRouter();
   const [page, setPage] = useState(1);
-  const customer = user?.role === 'CUSTOMER';
+  const staff = user ? isBackofficeRole(user.role) : false;
   const query = useQuery({
     queryKey: ['purchases', 'mine', page],
     queryFn: () =>
       api<Paginated<PurchaseListItem>>(`/me/purchases${toQuery({ page, limit: LIMIT })}`),
-    enabled: customer,
+    enabled: Boolean(user),
     placeholderData: keepPreviousData,
   });
 
@@ -38,9 +39,18 @@ export function MyPurchases() {
       <PageHeader
         title="Mis compras"
         description={
-          customer
+          user
             ? 'Las compras hechas con el email de tu cuenta, también las que hiciste sin ingresar.'
             : undefined
+        }
+        actions={
+          user && staff ? (
+            <Button asChild variant="line">
+              <Link href={canOpen(user.role, '/admin/compras') ? '/admin/compras' : '/admin'}>
+                Ir al backoffice
+              </Link>
+            </Button>
+          ) : null
         }
       />
       {status === 'loading' ? (
@@ -65,19 +75,6 @@ export function MyPurchases() {
             Ingresá o creá una cuenta con el email que usaste al comprar y, cuando lo confirmes, vas
             a ver acá todas tus compras. Para comprar no hace falta: los boletos y el enlace a cada
             compra te llegan por email.
-          </EmptyState>
-        </Sheet>
-      ) : !customer ? (
-        <Sheet>
-          <EmptyState
-            title="Esta es una cuenta de la empresa"
-            action={
-              <Button asChild variant="line">
-                <Link href="/admin/compras">Ir a Compras</Link>
-              </Button>
-            }
-          >
-            Las compras de los pasajeros se ven en el backoffice.
           </EmptyState>
         </Sheet>
       ) : (
