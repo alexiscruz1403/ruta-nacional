@@ -73,6 +73,15 @@ describe('canAccess', () => {
     expect(canAccess(purchase, { user: { id: 'o', role: 'OPERATOR' } }, 'write')).toBe(false);
     expect(canAccess(purchase, { user: { id: 'd', role: 'DRIVER' } }, 'read')).toBe(false);
   });
+
+  it('lets staff in to their own online purchases, which have no branch', () => {
+    const own = { accessTokenHash: null, userId: 's', branchId: null };
+    expect(canAccess(own, { user: { id: 's', role: 'SELLER' }, branchId: 'b1' }, 'write')).toBe(
+      true,
+    );
+    expect(canAccess(own, { user: { id: 'o', role: 'OPERATOR' } }, 'write')).toBe(false);
+    expect(canAccess(own, { user: { id: 's', role: 'DRIVER' } }, 'write')).toBe(true);
+  });
 });
 
 describe('groupReleased', () => {

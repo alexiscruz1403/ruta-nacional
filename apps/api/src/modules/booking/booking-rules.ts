@@ -90,6 +90,8 @@ export function canAccess(
   }
   const user = actor.user;
   if (!user) return false;
+  // Online purchases of the account, whatever its role (they have no branch).
+  if (p.userId === user.id) return true;
   switch (user.role) {
     case 'ADMIN':
       return true;

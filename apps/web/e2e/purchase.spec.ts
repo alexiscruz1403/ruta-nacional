@@ -158,3 +158,45 @@ test('a customer sees their purchases in Mis compras and opens one', async ({ pa
   await expect(page.getByText('Este boleto ya no es válido')).toBeVisible();
   await expect(page.getByText('Total reintegrado')).toBeVisible();
 });
+
+test('an admin buys online on the public site and finds it in Mis compras', async ({ page }) => {
+  await page.goto('/login?next=%2F');
+  await page.getByLabel('Email').fill('admin@demo.com');
+  await page.getByLabel('Contraseña', { exact: true }).fill('demo1234');
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await expect(page.getByRole('link', { name: 'Backoffice' })).toBeVisible();
+
+  await pickStop(page, 'Sube en', 'Retiro', /Terminal de Retiro/);
+  await pickStop(page, 'Baja en', 'Córdoba', /Terminal de Córdoba/);
+  await page.getByLabel('Fecha').fill(tomorrow());
+  await page.getByRole('button', { name: 'Buscar' }).click();
+  await page.getByRole('link', { name: /Elegir el viaje de las 07:00/ }).click();
+  await page
+    .getByRole('button', { name: /^Asiento \d+, .*, libre$/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Cargar pasajeros' }).click();
+
+  // An online purchase of the account: the tickets go to its email.
+  await expect(page.getByText('el email de tu cuenta')).toBeVisible();
+  await page.getByLabel('Nombre', { exact: true }).fill('Marta');
+  await page.getByLabel('Apellido').fill('Sosa');
+  await page.getByLabel('Número de documento').fill('27444555');
+  await page.getByRole('button', { name: 'Ver el resumen' }).click();
+  await expect(page).toHaveURL(/\/resumen$/);
+  const code = /BL-[2-9A-Z]{6}/.exec(page.url())![0];
+  await page.getByLabel(/Leí y acepto las condiciones/).check();
+  await page.getByRole('button', { name: 'Pagar con Mercado Pago' }).click();
+  await expect(page).toHaveURL(/\/pago-de-prueba\//);
+  await page.getByRole('button', { name: 'Aprobar el pago' }).click();
+  await expect(page).toHaveURL(new RegExp(`/compra/${code}`));
+
+  await page.goto('/cuenta');
+  await expect(page.getByRole('link', { name: 'Ir al backoffice' })).toBeVisible();
+  await page.getByRole('row').filter({ hasText: 'Pagada' }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/cuenta/compras/${code}$`));
+  // A fresh load waits for the session instead of asking without it.
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: `Compra ${code}` })).toBeVisible();
+  await expect(page.getByText('Mercado Pago')).toBeVisible();
+});

@@ -443,7 +443,7 @@ describe('Payments and tickets (e2e)', () => {
       const res = await ctx.http
         .post(`${API}/trips/${tripId}/holds`)
         .set(auth)
-        .send({ fromStopId: stopIds[0], toStopId: stopIds[1], seats })
+        .send({ fromStopId: stopIds[0], toStopId: stopIds[1], seats, channel: 'BOX_OFFICE' })
         .expect(201);
       const { code } = res.body as HoldResult;
       const detail = (await ctx.http.get(`${API}/purchases/${code}`).set(auth).expect(200))
@@ -537,6 +537,22 @@ describe('Payments and tickets (e2e)', () => {
       const res = await ctx.http.get(`${API}/me/purchases`).set(before.auth).expect(200);
       expect((res.body as Paginated<PurchaseListItem>).data.map((p) => p.code)).toEqual([code]);
       await ctx.http.get(`${API}/purchases/${code}`).set(before.auth).expect(200);
+    });
+
+    it('lets staff buy online with their account and see it in their purchases', async () => {
+      const admin = await loginAs(ctx, 'ADMIN');
+      const { code, cookie } = await pendingPurchase([3], 'otro@test.com', admin.auth);
+      const detail = (await ctx.http.get(`${API}/purchases/${code}`).set(admin.auth).expect(200))
+        .body as PurchaseDetail;
+      // The account's email wins over the one sent, like for a customer.
+      expect(detail).toMatchObject({ channel: 'ONLINE', ownedByAccount: true });
+      expect(detail.buyerEmail).not.toBe('otro@test.com');
+
+      await settle(await checkout(code, cookie), 'approve');
+      const res = await ctx.http.get(`${API}/me/purchases`).set(admin.auth).expect(200);
+      const mine = res.body as Paginated<PurchaseListItem>;
+      expect(mine.data.map((p) => p.code)).toEqual([code]);
+      expect(mine.data[0]).toMatchObject({ status: 'PAID', channel: 'ONLINE' });
     });
   });
 });

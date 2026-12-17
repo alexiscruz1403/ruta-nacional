@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState } from '@/components/ui/states';
+import { useAuth } from '@/features/auth/auth-provider';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/format';
 import { purchaseKey } from '../checkout/use-purchase';
@@ -25,9 +26,13 @@ export function PurchaseDetailPage({
   staff?: boolean;
   canRefund?: boolean;
 }) {
+  // On a fresh load the access token is restored by a refresh: asking before it ends goes out
+  // without a session, and the API answers 404 for a purchase it would show.
+  const { status } = useAuth();
   const query = useQuery({
     queryKey: purchaseKey(code),
     queryFn: () => api<PurchaseDetail>(`/purchases/${encodeURIComponent(code)}`),
+    enabled: status !== 'loading',
   });
   const purchase = query.data;
 
