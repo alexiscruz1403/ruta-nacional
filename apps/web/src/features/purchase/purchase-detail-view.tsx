@@ -148,7 +148,7 @@ export function PurchaseDetailView({
       <div className="grid gap-4 md:grid-cols-2">
         <section
           aria-labelledby="payment-of-purchase"
-          className="flex flex-col gap-3 rounded-lg border border-rule bg-paper p-4"
+          className="flex min-w-0 flex-col gap-3 rounded-lg border border-rule bg-paper p-4"
         >
           <h2 id="payment-of-purchase" className="label-caps">
             Pago
@@ -181,7 +181,7 @@ export function PurchaseDetailView({
             <p className="text-ink-2">Todavía no hay un pago para esta compra.</p>
           )}
           {staff ? (
-            <p className="text-[13px] text-ink-3">
+            <p className="text-[13px] text-ink-3 [overflow-wrap:anywhere]">
               {SALE_CHANNEL_LABELS[purchase.channel]}
               {purchase.branchName ? `, ${purchase.branchName}` : ''}. Comprador:{' '}
               {purchase.buyerEmail ?? 'sin email'}.
@@ -191,7 +191,7 @@ export function PurchaseDetailView({
 
         <section
           aria-labelledby="refunds-of-purchase"
-          className="flex flex-col gap-3 rounded-lg border border-rule bg-paper p-4"
+          className="flex min-w-0 flex-col gap-3 rounded-lg border border-rule bg-paper p-4"
         >
           <h2 id="refunds-of-purchase" className="label-caps">
             Reintegros
@@ -204,7 +204,7 @@ export function PurchaseDetailView({
                     <span className="font-semibold tabular">{formatMoney(r.amount)}</span>
                     <span className="text-[13px] text-ink-2">{REFUND_STATUS_LABELS[r.status]}</span>
                   </span>
-                  <span className="text-[13px] text-ink-3">
+                  <span className="text-[13px] text-ink-3 [overflow-wrap:anywhere]">
                     {formatDateTime(r.createdAt)}, {r.reason}
                     {staff && r.automatic ? ' (proceso automático)' : ''}
                   </span>
@@ -249,8 +249,8 @@ export function PurchaseDetailView({
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <dt className="text-ink-3">{label}</dt>
-      <dd className="text-right">{children}</dd>
+      <dt className="shrink-0 text-ink-3">{label}</dt>
+      <dd className="min-w-0 text-right [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
