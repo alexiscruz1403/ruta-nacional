@@ -23,8 +23,8 @@ export interface TicketPdfData {
   document: string;
   price: string;
   qr: string;
-  /** Internal number of the bus, when assigned. */
-  internalNumber: string | null;
+  /** When the ticket was issued: "16/12/2026 19:20". */
+  issuedAt: string;
 }
 
 // PDF colours mirror the design tokens (docs/DESIGN.md §2.1): ink, secondary ink and rule.
@@ -147,8 +147,8 @@ export async function renderTicketPdf(tickets: readonly TicketPdfData[]): Promis
     field('Asiento', String(t.seatNumber), x, row1, 64, 28);
     field('Pasajero', t.passenger, x + 74, row1, 160);
     field('Documento', t.document, x + 244, row1, bodyWidth - 244);
-    field('Interno', t.internalNumber ?? 'A confirmar', x, row2, 64);
-    field('Precio', t.price, x + 74, row2, 160);
+    field('Precio', t.price, x, row2, 64);
+    field('Fecha de emisión', t.issuedAt, x + 74, row2, 160);
     field('Compra', t.purchaseCode, x + 244, row2, bodyWidth - 244);
 
     // Stub

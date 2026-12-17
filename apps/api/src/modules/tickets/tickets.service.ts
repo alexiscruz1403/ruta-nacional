@@ -14,7 +14,7 @@ import { type Actor } from '../booking/booking-rules';
 import { BookingService } from '../booking/booking.service';
 import { type PurchaseContext, loadPurchaseContext } from '../booking/purchase-context';
 import { MailService } from '../mail/mail.service';
-import { formatDate, formatTime } from '../mail/email-kit';
+import { formatDate, formatDateTime, formatTime } from '../mail/email-kit';
 import { ticketsMessage } from '../mail/templates';
 import { PURCHASE_PAID, type PurchasePaidEvent } from '../payments/events';
 import { StorageService } from '../storage/storage.service';
@@ -167,7 +167,7 @@ export class TicketsService {
       document: documentOf(t),
       price: formatArs(t.price.toFixed(2)),
       qr: this.qrOf(t),
-      internalNumber: ctx.trip.vehicle?.internalNumber ?? null,
+      issuedAt: formatDateTime(ctx.purchase.paidAt ?? new Date()),
     };
     return renderTicketPdf([data]);
   }
