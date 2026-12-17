@@ -105,8 +105,11 @@ export class BookingService {
     input: CreateHoldInput,
     user: RequestUser | undefined,
   ): Promise<{ result: HoldResult; token: string }> {
-    if (user && (user.role === 'OPERATOR' || user.role === 'DRIVER')) {
-      throw new ForbiddenException('Tu rol no puede reservar asientos.');
+    // The channel comes from where the hold is made, not from the role: every account buys
+    // online on the public site, and only sellers and admins sell at the box office.
+    const boxOffice = input.channel === 'BOX_OFFICE';
+    if (boxOffice && user?.role !== 'SELLER' && user?.role !== 'ADMIN') {
+      throw new ForbiddenException('Tu rol no vende en ventanilla.');
     }
     const [buyer, holdMinutes] = await Promise.all([
       user ? this.prisma.user.findUnique({ where: { id: user.id } }) : null,
@@ -122,18 +125,18 @@ export class BookingService {
           const { trip, from, to, price } = await this.validateHold(tx, tripId, input);
           seen.segment = [from.stopOrder, to.stopOrder];
           const expiresAt = addMinutes(new Date(), holdMinutes);
-          // Staff holds are box office sales (admins sell without a branch).
-          const seller = user?.role === 'SELLER' || user?.role === 'ADMIN';
-          const customer = user?.role === 'CUSTOMER';
+          // Box office sales belong to the seller's branch (admins sell without one); online
+          // purchases with a session belong to the account, whatever its role.
+          const own = !boxOffice && user ? buyer : null;
           const purchase = await tx.purchase.create({
             data: {
               code: generateCode('BL'),
-              channel: seller ? 'BOX_OFFICE' : 'ONLINE',
-              userId: customer ? user.id : null,
-              sellerId: seller ? user.id : null,
-              branchId: seller ? (buyer?.branchId ?? null) : null,
-              buyerEmail: customer ? (buyer?.email ?? null) : null,
-              buyerName: customer ? (buyer?.fullName ?? null) : null,
+              channel: boxOffice ? 'BOX_OFFICE' : 'ONLINE',
+              userId: own?.id ?? null,
+              sellerId: boxOffice ? user!.id : null,
+              branchId: boxOffice ? (buyer?.branchId ?? null) : null,
+              buyerEmail: own?.email ?? null,
+              buyerName: own?.fullName ?? null,
               accessTokenHash: hashToken(token),
               total: multiplyPrice(price, input.seats.length),
               expiresAt,
@@ -255,13 +258,13 @@ export class BookingService {
   }
 
   /**
-   * Buyer's email and one passenger per ticket. A customer's purchase uses the account email;
+   * Buyer's email and one passenger per ticket. A purchase of the account uses its email;
    * anyone else has to send it (the tickets are identified by it, SPEC RF18), except at the box
    * office, where the ticket is printed and the email is optional.
    */
   async setPassengers(code: string, input: PassengersInput, actor: Actor): Promise<PurchaseDetail> {
     const { purchase } = await this.findWritable(code, actor);
-    const ownAccount = actor.user?.role === 'CUSTOMER' && purchase.userId === actor.user.id;
+    const ownAccount = !!actor.user && purchase.userId === actor.user.id;
     const buyerEmail = ownAccount ? purchase.buyerEmail : (input.buyerEmail ?? null);
     if (!buyerEmail && purchase.channel !== 'BOX_OFFICE') {
       const message = 'Ingresá el email al que te enviamos los boletos.';
@@ -281,7 +284,7 @@ export class BookingService {
     const account =
       buyerEmail && !purchase.userId
         ? await this.prisma.user.findFirst({
-            where: { email: buyerEmail, role: 'CUSTOMER', emailVerifiedAt: { not: null } },
+            where: { email: buyerEmail, emailVerifiedAt: { not: null } },
             select: { id: true },
           })
         : null;
@@ -488,7 +491,7 @@ export class BookingService {
       expiresAt: p.expiresAt.toISOString(),
       total: p.total.toFixed(2),
       buyerEmail: p.buyerEmail,
-      ownedByAccount: actor.user?.role === 'CUSTOMER' && p.userId === actor.user.id,
+      ownedByAccount: !!actor.user && p.userId === actor.user.id,
       trip: {
         id: trip.id,
         lineCode: trip.route.line.code,

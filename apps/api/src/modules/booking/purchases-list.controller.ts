@@ -26,7 +26,8 @@ export class PurchasesListController {
   }
 
   @Get('me/purchases')
-  @Roles('CUSTOMER')
+  // Every account buys online too, staff included.
+  @Roles('ADMIN', 'OPERATOR', 'SELLER', 'DRIVER', 'CUSTOMER')
   @ApiOperation({ summary: 'Mis compras: las de la cuenta y las vinculadas por su email' })
   mine(
     @Query() query: ListPurchasesQueryDto,

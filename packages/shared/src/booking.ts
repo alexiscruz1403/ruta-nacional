@@ -52,8 +52,11 @@ export const createHoldSchema = z.object({
     .min(1, 'Elegí al menos un asiento.')
     .max(MAX_PASSENGERS, `Podés reservar hasta ${MAX_PASSENGERS} asientos por vez.`)
     .refine((s) => new Set(s).size === s.length, 'Elegiste el mismo asiento dos veces.'),
+  /** Where the hold is made: the public site (default) or the box office of the back office. */
+  channel: z.enum(['ONLINE', 'BOX_OFFICE']).default('ONLINE'),
 });
-export type CreateHoldInput = z.infer<typeof createHoldSchema>;
+/** Input type: `channel` may be left out (online). */
+export type CreateHoldInput = z.input<typeof createHoldSchema>;
 
 export interface HoldResult {
   code: string;

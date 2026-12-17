@@ -278,13 +278,21 @@ describe('Search, seats and holds (e2e)', () => {
       expect(await ctx.prisma.ticket.count({ where: { status: 'EXPIRED' } })).toBe(2);
     });
 
-    it('does not let operations staff hold seats', async () => {
+    it('lets any account buy online but only sellers and admins sell at the box office', async () => {
       const op = await loginAs(ctx, 'OPERATOR');
       await ctx.http
         .post(`${API}/trips/${tripId}/holds`)
         .set(op.auth)
-        .send({ fromStopId: stopIds[0], toStopId: stopIds[1], seats: [1] })
+        .send({ fromStopId: stopIds[0], toStopId: stopIds[1], seats: [1], channel: 'BOX_OFFICE' })
         .expect(403);
+      const { body } = await ctx.http
+        .post(`${API}/trips/${tripId}/holds`)
+        .set(op.auth)
+        .send({ fromStopId: stopIds[0], toStopId: stopIds[1], seats: [1] })
+        .expect(201);
+      const detail = (await ctx.http.get(`${API}/purchases/${body.code}`).set(op.auth).expect(200))
+        .body as PurchaseDetail;
+      expect(detail).toMatchObject({ channel: 'ONLINE', ownedByAccount: true });
     });
   });
 

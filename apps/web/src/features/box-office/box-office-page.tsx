@@ -179,7 +179,10 @@ export function BoxOfficePage() {
             method: 'PUT',
             json: input,
           })
-        : api<HoldResult>(`/trips/${tripId}/holds`, { method: 'POST', json: input });
+        : api<HoldResult>(`/trips/${tripId}/holds`, {
+            method: 'POST',
+            json: { ...input, channel: 'BOX_OFFICE' },
+          });
     },
     onSuccess: async (result) => {
       setConflict(null);
