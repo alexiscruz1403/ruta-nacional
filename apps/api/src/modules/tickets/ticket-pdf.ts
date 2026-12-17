@@ -1,6 +1,11 @@
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 
+export interface TicketPdfMoment {
+  date: string;
+  time: string;
+}
+
 export interface TicketPdfData {
   company: string;
   ticketCode: string;
@@ -9,9 +14,10 @@ export interface TicketPdfData {
   lineName: string;
   origin: string;
   destination: string;
-  /** "jueves 24/12 a las 06:00". */
-  departure: string;
-  arrival: string;
+  /** Boarding: `{ date: '24/12/2026', time: '06:00' }`. */
+  departure: TicketPdfMoment;
+  /** Alighting, same shape. */
+  arrival: TicketPdfMoment;
   seatNumber: number;
   passenger: string;
   document: string;
@@ -53,8 +59,9 @@ export async function renderTicketPdf(tickets: readonly TicketPdfData[]): Promis
     if (i > 0) doc.addPage({ size: [595, 300], margin: 0 });
     doc.roundedRect(16, 16, 563, 268, 10).lineWidth(1).strokeColor(RULE).stroke();
 
-    // Body
+    // Body: everything below the header flows, so long stop or passenger names never overlap.
     const x = 36;
+    const bodyWidth = 360;
     doc
       .fillColor(INK_2)
       .font('Helvetica')
@@ -64,16 +71,65 @@ export async function renderTicketPdf(tickets: readonly TicketPdfData[]): Promis
       .fillColor(INK)
       .font('Helvetica-Bold')
       .fontSize(13)
-      .text(`${t.lineCode}  ${t.lineName}`, x, 50, { width: 360 });
-    doc
-      .font('Helvetica-Bold')
-      .fontSize(22)
-      .text(`${t.origin} a ${t.destination}`, x, 74, { width: 360 });
-    doc.font('Helvetica').fontSize(11).fillColor(INK_2);
-    doc.text(`Sale ${t.departure}`, x, 108, { width: 360 });
-    doc.text(`Llega ${t.arrival}`, x, 124, { width: 360 });
+      .text(`${t.lineCode}  ${t.lineName}`, x, 50, {
+        width: bodyWidth,
+        height: 16,
+        lineBreak: false,
+        ellipsis: true,
+      });
 
-    const field = (label: string, value: string, fx: number, fy: number, size = 12) => {
+    // Boarding on the left and alighting on the right, like the ticket of the web and the email.
+    const columnWidth = 170;
+    const endpoint = (
+      caption: string,
+      stop: string,
+      moment: TicketPdfMoment,
+      cx: number,
+      align: 'left' | 'right',
+    ): number => {
+      const top = 76;
+      doc
+        .fillColor(INK_2)
+        .font('Helvetica')
+        .fontSize(8)
+        .text(caption.toUpperCase(), cx, top, { width: columnWidth, align, characterSpacing: 0.8 });
+      doc.fillColor(INK).font('Helvetica-Bold').fontSize(13);
+      // Up to two lines; longer names end in an ellipsis.
+      const nameHeight = Math.min(
+        doc.heightOfString(stop, { width: columnWidth }),
+        doc.currentLineHeight(true) * 2,
+      );
+      doc.text(stop, cx, top + 12, {
+        width: columnWidth,
+        align,
+        height: nameHeight,
+        ellipsis: true,
+      });
+      const timeTop = top + 12 + nameHeight + 4;
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(20)
+        .text(moment.time, cx, timeTop, { width: columnWidth, align });
+      doc
+        .fillColor(INK_2)
+        .font('Helvetica')
+        .fontSize(10)
+        .text(moment.date, cx, timeTop + 23, { width: columnWidth, align });
+      return timeTop + 23 + 12;
+    };
+    const bottom = Math.max(
+      endpoint('Sube en', t.origin, t.departure, x, 'left'),
+      endpoint('Baja en', t.destination, t.arrival, x + bodyWidth - columnWidth, 'right'),
+    );
+
+    const field = (
+      label: string,
+      value: string,
+      fx: number,
+      fy: number,
+      width: number,
+      size = 12,
+    ) => {
       doc
         .fillColor(INK_2)
         .font('Helvetica')
@@ -83,14 +139,17 @@ export async function renderTicketPdf(tickets: readonly TicketPdfData[]): Promis
         .fillColor(INK)
         .font('Helvetica-Bold')
         .fontSize(size)
-        .text(value, fx, fy + 11, { width: 220 });
+        .text(value, fx, fy + 11, { width, height: size * 1.3, lineBreak: false, ellipsis: true });
     };
-    field('Asiento', String(t.seatNumber), x, 152, 28);
-    field('Interno', t.internalNumber ?? 'A confirmar', x + 90, 152);
-    field('Pasajero', t.passenger, x, 198);
-    field('Documento', t.document, x + 220, 198);
-    field('Precio', t.price, x, 236);
-    field('Compra', t.purchaseCode, x + 220, 236);
+    // Two rows of three: the seat large first, the passenger never runs into the document.
+    const row1 = bottom + 12;
+    const row2 = row1 + 46;
+    field('Asiento', String(t.seatNumber), x, row1, 64, 28);
+    field('Pasajero', t.passenger, x + 74, row1, 160);
+    field('Documento', t.document, x + 244, row1, bodyWidth - 244);
+    field('Interno', t.internalNumber ?? 'A confirmar', x, row2, 64);
+    field('Precio', t.price, x + 74, row2, 160);
+    field('Compra', t.purchaseCode, x + 244, row2, bodyWidth - 244);
 
     // Stub
     doc.moveTo(412, 26).lineTo(412, 274).dash(4, { space: 4 }).strokeColor(RULE).stroke().undash();

@@ -14,7 +14,8 @@ import { type Actor } from '../booking/booking-rules';
 import { BookingService } from '../booking/booking.service';
 import { type PurchaseContext, loadPurchaseContext } from '../booking/purchase-context';
 import { MailService } from '../mail/mail.service';
-import { formatDeparture, ticketsMessage } from '../mail/templates';
+import { formatDate, formatTime } from '../mail/email-kit';
+import { ticketsMessage } from '../mail/templates';
 import { PURCHASE_PAID, type PurchasePaidEvent } from '../payments/events';
 import { StorageService } from '../storage/storage.service';
 import { purchaseLinkToken } from './purchase-link';
@@ -159,8 +160,8 @@ export class TicketsService {
       lineName: ctx.trip.route.line.name,
       origin: ctx.from.stop.name,
       destination: ctx.to.stop.name,
-      departure: formatDeparture(ctx.boardingAt),
-      arrival: formatDeparture(ctx.arrivalAt),
+      departure: { date: formatDate(ctx.boardingAt), time: formatTime(ctx.boardingAt) },
+      arrival: { date: formatDate(ctx.arrivalAt), time: formatTime(ctx.arrivalAt) },
       seatNumber: t.seatNumber,
       passenger: `${t.passengerFirstName ?? ''} ${t.passengerLastName ?? ''}`.trim(),
       document: documentOf(t),

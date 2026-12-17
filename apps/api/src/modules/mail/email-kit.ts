@@ -42,6 +42,21 @@ export function formatPrice(amount: string | number): string {
   return `$ ${PRICE.format(Number(amount))}`;
 }
 
+/** "24/12/2026" in Buenos Aires. */
+export function formatDate(date: Date): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('es-AR', {
+      timeZone: TIME_ZONE,
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    })
+      .formatToParts(date)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.day}/${parts.month}/${parts.year}`;
+}
+
 /** "06:00" in Buenos Aires. */
 export function formatTime(date: Date): string {
   return new Intl.DateTimeFormat('es-AR', {
