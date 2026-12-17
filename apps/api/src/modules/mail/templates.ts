@@ -1,10 +1,7 @@
 import { formatArs } from '@boleteria/shared';
 import { type MailMessage } from './mail.service';
-
-/** Minimal escaping for values interpolated in the HTML body. */
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
+import { escapeHtml, formatPrice } from './email-kit';
+import { ticketsHtml } from './tickets-email';
 
 interface Link {
   label: string;
@@ -36,19 +33,20 @@ const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 /** "jueves 24/12 a las 06:00" in Buenos Aires. */
 export function formatDeparture(date: Date): string {
-  const day = new Intl.DateTimeFormat('es-AR', {
-    timeZone: TIME_ZONE,
-    weekday: 'long',
-    day: '2-digit',
-    month: '2-digit',
-  }).format(date);
-  const time = new Intl.DateTimeFormat('es-AR', {
-    timeZone: TIME_ZONE,
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
-  return `${day.replace(',', '')} a las ${time}`;
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('es-AR', {
+      timeZone: TIME_ZONE,
+      weekday: 'long',
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(date)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.weekday} ${parts.day}/${parts.month} a las ${parts.hour}:${parts.minute}`;
 }
 
 /** What every purchase email says about the trip. */
@@ -63,33 +61,56 @@ export interface TripSummaryText {
 const tripLine = (t: TripSummaryText) =>
   `${t.lineCode} de ${t.origin} a ${t.destination}, sale el ${formatDeparture(t.departureAt)}.`;
 
+export interface TicketEmailItem {
+  code: string;
+  seatNumber: number;
+  passenger: string;
+  /** "DNI 30123456", or empty when the box office sale has no document. */
+  document: string;
+  price: string;
+  url: string;
+}
+
 export function ticketsMessage(input: {
   to: string;
+  company: string;
   trip: TripSummaryText;
-  tickets: { code: string; seatNumber: number; passenger: string; url: string }[];
+  arrivalAt: Date;
+  total: string;
+  tickets: TicketEmailItem[];
   purchaseUrl: string;
   attachments: { filename: string; content: Buffer }[];
 }): MailMessage {
   const many = input.tickets.length > 1;
+  const { trip } = input;
+  const title = many ? 'Tus boletos están listos' : 'Tu boleto está listo';
+  const attached = many
+    ? 'Adjuntamos un PDF por boleto. Para subir, mostrá el QR desde el celular o impreso.'
+    : 'Adjuntamos el boleto en PDF. Para subir, mostrá el QR desde el celular o impreso.';
+  const manage =
+    'Desde tu compra podés reenviar los boletos o cancelarlos según la política, sin crear una cuenta.';
   return {
     to: input.to,
-    subject: `Tus boletos ${input.trip.code}: ${input.trip.origin} a ${input.trip.destination}`,
+    subject: `Tus boletos ${trip.code}: ${trip.origin} a ${trip.destination}`,
     attachments: input.attachments,
-    ...layout(
-      many ? 'Tus boletos están listos' : 'Tu boleto está listo',
-      [
-        tripLine(input.trip),
-        many
-          ? 'Adjuntamos un PDF por boleto. Para subir, mostrá el QR desde el celular o impreso.'
-          : 'Adjuntamos el boleto en PDF. Para subir, mostrá el QR desde el celular o impreso.',
-        'Desde el enlace de la compra podés verla, reenviar los boletos o cancelarlos según la política, sin crear una cuenta.',
-      ],
-      { label: 'Ver mi compra', url: input.purchaseUrl },
-      input.tickets.map((t) => ({
-        label: `Boleto ${t.code}, asiento ${t.seatNumber}, ${t.passenger}`,
-        url: t.url,
-      })),
-    ),
+    html: ticketsHtml({ ...input, title, attached, manage }),
+    text: [
+      title,
+      '',
+      `Compra ${trip.code}`,
+      tripLine(trip),
+      `Llega a ${trip.destination} el ${formatDeparture(input.arrivalAt)}.`,
+      '',
+      ...input.tickets.map(
+        (t) =>
+          `Asiento ${t.seatNumber}, ${t.passenger}${t.document ? `, ${t.document}` : ''}, ${formatPrice(t.price)}. Boleto ${t.code}: ${t.url}`,
+      ),
+      `Total: ${formatPrice(input.total)}`,
+      '',
+      attached,
+      manage,
+      `Ver mi compra: ${input.purchaseUrl}`,
+    ].join('\n'),
   };
 }
 

@@ -6,6 +6,7 @@ import {
   type DocType,
   type TicketVerification,
   formatArs,
+  sumMoney,
 } from '@boleteria/shared';
 import { type Env } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -162,9 +163,7 @@ export class TicketsService {
       arrival: formatDeparture(ctx.arrivalAt),
       seatNumber: t.seatNumber,
       passenger: `${t.passengerFirstName ?? ''} ${t.passengerLastName ?? ''}`.trim(),
-      document: t.docType
-        ? `${DOC_TYPE_LABELS[t.docType as DocType] ?? t.docType} ${t.docNumber ?? ''}`
-        : '',
+      document: documentOf(t),
       price: formatArs(t.price.toFixed(2)),
       qr: this.qrOf(t),
       internalNumber: ctx.trip.vehicle?.internalNumber ?? null,
@@ -203,15 +202,24 @@ export class TicketsService {
     if (!to) return;
     const token = purchaseLinkToken(this.signingSecret, ctx.purchase.code);
     const base = `${this.webUrl}/compra/${ctx.purchase.code}`;
+    const company = await this.prisma.companySettings.findUnique({
+      where: { id: 1 },
+      select: { tradeName: true },
+    });
     await this.mail.send(
       ticketsMessage({
         to,
+        company: company?.tradeName ?? 'Boletería',
         trip: ctx.summary,
+        arrivalAt: ctx.arrivalAt,
+        total: sumMoney(tickets.map((t) => t.price.toFixed(2))),
         purchaseUrl: `${base}?t=${token}`,
         tickets: tickets.map((t) => ({
           code: t.code,
           seatNumber: t.seatNumber,
           passenger: `${t.passengerFirstName ?? ''} ${t.passengerLastName ?? ''}`.trim(),
+          document: documentOf(t),
+          price: t.price.toFixed(2),
           url: `${base}/boletos/${t.code}?t=${token}`,
         })),
         attachments: tickets.map((t, i) => ({
@@ -234,4 +242,10 @@ function initials(first: string | null, last: string | null): string {
     .filter(Boolean)
     .map((c) => `${c}.`)
     .join(' ');
+}
+
+/** "DNI 30123456", or empty when the ticket has no document. */
+function documentOf(t: ContextTicket): string {
+  if (!t.docType) return '';
+  return `${DOC_TYPE_LABELS[t.docType as DocType] ?? t.docType} ${t.docNumber ?? ''}`.trim();
 }
