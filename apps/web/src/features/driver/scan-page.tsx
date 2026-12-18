@@ -1,6 +1,6 @@
 'use client';
 
-import { type ScanResponse, type TripPassengers } from '@boleteria/shared';
+import { type ScanResponse, type TripPassengers, ticketCodeFrom } from '@boleteria/shared';
 import { useMutation } from '@tanstack/react-query';
 import { type IScannerError } from '@yudiel/react-qr-scanner';
 import { Check, Keyboard, ScanLine, UserSearch } from 'lucide-react';
@@ -57,6 +57,7 @@ function Scan({ tripId, data }: { tripId: string; data: TripPassengers }) {
     data.stops.map((s) => s.stopOrder),
   );
   const [result, setResult] = useState<ScanResponse | null>(null);
+  const [byCode, setByCode] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [manual, setManual] = useState('');
   const [manualOpen, setManualOpen] = useState(false);
@@ -79,6 +80,7 @@ function Scan({ tripId, data }: { tripId: string; data: TripPassengers }) {
   const read = (text: string) => {
     // One read at a time; the verdict stays until "Escanear otro".
     if (result || scan.isPending || !open) return;
+    setByCode(ticketCodeFrom(text) !== null);
     scan.mutate(text);
   };
 
@@ -136,7 +138,7 @@ function Scan({ tripId, data }: { tripId: string; data: TripPassengers }) {
           </Notice>
         ) : result ? (
           <>
-            <Verdict scan={result} currentStop={stopName} />
+            <Verdict scan={result} currentStop={stopName} byCode={byCode} />
             {setBoarding.isError ? (
               <Notice tone="bad" title="No pudimos marcarlo a bordo">
                 {setBoarding.error instanceof ApiRequestError
@@ -195,15 +197,15 @@ function Scan({ tripId, data }: { tripId: string; data: TripPassengers }) {
               className="flex flex-col gap-3 rounded-lg border border-rule bg-paper p-4"
             >
               <Field
-                label="Contenido del QR"
-                hint="Pegá el enlace que guarda el QR, por ejemplo si lo leíste con otra aplicación."
+                label="Código del boleto"
+                hint="Escribí el código impreso en el boleto, por ejemplo TK-4Q8Z2M. También podés pegar el enlace del QR."
               >
                 {(p) => (
                   <Input
                     {...p}
                     value={manual}
                     autoComplete="off"
-                    autoCapitalize="off"
+                    autoCapitalize="characters"
                     spellCheck={false}
                     onChange={(e) => setManual(e.target.value)}
                     className="h-12"

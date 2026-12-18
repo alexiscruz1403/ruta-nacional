@@ -30,7 +30,16 @@ function Facts({ items }: { items: [string, ReactNode][] }) {
 }
 
 /** Solid verdict block of the scanner (docs/DESIGN.md §5.7). */
-export function Verdict({ scan, currentStop }: { scan: ScanResponse; currentStop: string }) {
+export function Verdict({
+  scan,
+  currentStop,
+  byCode = false,
+}: {
+  scan: ScanResponse;
+  currentStop: string;
+  /** The driver typed the ticket code instead of reading the QR. */
+  byCode?: boolean;
+}) {
   const { className, icon: Icon } = LOOK[scan.result];
   const t = scan.ticket;
   const doc = t?.docNumber ? `${t.docType ?? ''} ${t.docNumber}`.trim() : 'Sin datos';
@@ -117,7 +126,11 @@ export function Verdict({ scan, currentStop }: { scan: ScanResponse; currentStop
       );
       break;
     default:
-      detail = <p>El código no es de esta empresa o la firma no coincide.</p>;
+      detail = byCode ? (
+        <p>No hay un boleto con ese código. Revisá que esté bien escrito.</p>
+      ) : (
+        <p>El código no es de esta empresa o la firma no coincide.</p>
+      );
   }
 
   return (
@@ -130,7 +143,7 @@ export function Verdict({ scan, currentStop }: { scan: ScanResponse; currentStop
     >
       <p className="flex items-center gap-2 font-display text-[34px] leading-none font-bold uppercase">
         <Icon aria-hidden className="size-8 shrink-0" />
-        {SCAN_RESULT_LABELS[scan.result]}
+        {byCode && scan.result === 'INVALID' ? 'Código no válido' : SCAN_RESULT_LABELS[scan.result]}
       </p>
       {detail}
     </div>

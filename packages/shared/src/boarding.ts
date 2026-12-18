@@ -122,6 +122,15 @@ export function qrPayloadFrom(text: string): string | null {
   return /^[A-Za-z0-9_.-]+$/.test(payload) ? payload : null;
 }
 
+/**
+ * Ticket code typed by hand as a fallback for a long QR link: `TK-4Q8Z2M`, also lowercase,
+ * without the dash or the `TK` prefix. Returns the normalized code or null.
+ */
+export function ticketCodeFrom(text: string): string | null {
+  const match = /^(?:TK)?-?([A-Z0-9]{6})$/.exec(text.toUpperCase().replace(/\s+/g, ''));
+  return match ? `TK-${match[1]}` : null;
+}
+
 // ─── Input ────────────────────────────────────────────────────────────────────
 
 const stopOrderSchema = z.coerce

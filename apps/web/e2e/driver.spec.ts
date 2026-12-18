@@ -51,10 +51,10 @@ async function qrOf(request: APIRequestContext, p: TripPassenger): Promise<strin
   return ticket!.qr!;
 }
 
-/** The manual field opens by itself when the browser has no camera. */
+/** The manual field (QR link or ticket code) opens by itself when the browser has no camera. */
 async function typeQr(page: Page, qr: string) {
   const button = page.getByRole('button', { name: 'Ingresar el código a mano' });
-  const field = page.getByLabel('Contenido del QR');
+  const field = page.getByLabel('Código del boleto');
   await expect(field.or(button)).toBeVisible();
   if (await button.isVisible()) await button.click();
   await field.fill(qr);
@@ -107,4 +107,13 @@ test('the driver validates a QR and marks the passenger on board', async ({ page
   // The same QR again: it already boarded.
   await typeQr(page, qr);
   await expect(page.getByRole('alert').filter({ hasText: 'Ya embarcó' })).toBeVisible();
+
+  // The short ticket code works as a fallback for the long QR link.
+  await page.getByRole('button', { name: 'Escanear otro' }).click();
+  await typeQr(page, passenger.code.toLowerCase());
+  await expect(page.getByRole('alert').filter({ hasText: 'Ya embarcó' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Escanear otro' }).click();
+  await typeQr(page, 'TK-ZZZZZZ');
+  await expect(page.getByRole('alert').filter({ hasText: 'Código no válido' })).toBeVisible();
 });

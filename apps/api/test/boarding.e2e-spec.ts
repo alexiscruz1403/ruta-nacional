@@ -185,6 +185,16 @@ describe('Boarding (e2e)', () => {
     expect(((await scan(payload).expect(201)).body as ScanResponse).result).toBe('OK');
   });
 
+  it('accepts the ticket code typed by hand', async () => {
+    const t = await ticket(1);
+    const byCode = (await scan(t.code.toLowerCase()).expect(201)).body as ScanResponse;
+    expect(byCode).toMatchObject({ result: 'OK', ticket: { code: t.code } });
+
+    const unknown = (await scan('TK-ZZZZZZ').expect(201)).body as ScanResponse;
+    expect(unknown).toMatchObject({ result: 'INVALID', ticket: null });
+    expect(await ctx.prisma.ticketScan.count()).toBe(2);
+  });
+
   it('reports wrong stop, wrong trip, cancelled and invalid QRs', async () => {
     const t = await ticket(1, { from: 2 });
     expect(((await scan(t.qr, 1).expect(201)).body as ScanResponse).result).toBe('WRONG_STOP');

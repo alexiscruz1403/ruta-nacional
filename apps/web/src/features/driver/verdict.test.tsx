@@ -68,4 +68,9 @@ describe('Verdict', () => {
     render(<Verdict scan={scan('INVALID')} currentStop="Rosario" />);
     expect(screen.getByRole('alert')).toHaveTextContent(/QR no válido.*firma no coincide/);
   });
+
+  it('explains a ticket code typed by hand that does not exist', () => {
+    render(<Verdict scan={scan('INVALID')} currentStop="Rosario" byCode />);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Código no válido.*bien escrito/);
+  });
 });

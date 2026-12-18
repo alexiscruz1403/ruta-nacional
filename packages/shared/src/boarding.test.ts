@@ -7,6 +7,7 @@ import {
   scanTicketSchema,
   scanVerdict,
   setBoardingSchema,
+  ticketCodeFrom,
 } from './boarding';
 
 const TRIP = 'trip-1';
@@ -111,5 +112,22 @@ describe('schemas', () => {
   it('accepts every boarding state', () => {
     expect(setBoardingSchema.parse({ status: 'PENDING' })).toEqual({ status: 'PENDING' });
     expect(setBoardingSchema.safeParse({ status: 'GONE' }).success).toBe(false);
+  });
+});
+
+describe('ticketCodeFrom', () => {
+  it('normalizes a ticket code typed by hand', () => {
+    expect(ticketCodeFrom('TK-CYVW4Z')).toBe('TK-CYVW4Z');
+    expect(ticketCodeFrom(' tk-cyvw4z ')).toBe('TK-CYVW4Z');
+    expect(ticketCodeFrom('TKCYVW4Z')).toBe('TK-CYVW4Z');
+    expect(ticketCodeFrom('tk cyvw 4z')).toBe('TK-CYVW4Z');
+    expect(ticketCodeFrom('cyvw4z')).toBe('TK-CYVW4Z');
+  });
+
+  it('leaves QR links and other text alone', () => {
+    expect(ticketCodeFrom('https://boleteria.test/verificar/a.b.c')).toBeNull();
+    expect(ticketCodeFrom('BL-CYVW4Z')).toBeNull();
+    expect(ticketCodeFrom('TK-CYVW4')).toBeNull();
+    expect(ticketCodeFrom('')).toBeNull();
   });
 });

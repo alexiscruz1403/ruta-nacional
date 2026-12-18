@@ -62,7 +62,7 @@ Todos con la contraseña `demo1234` (los crea `pnpm db:seed`):
 
 ### App del conductor
 
-El seed le deja a `conductor@demo.com` un viaje que sale unos 45 minutos después de correrlo, con pasajeros vendidos: el embarque abre 2 horas antes de la salida y cierra 2 horas después de la llegada. Sin cámara, el escáner acepta el contenido del QR a mano: pegá en **Escanear → Ingresar el código a mano** el enlace de verificación que guarda el QR del boleto (`/verificar/…`).
+El seed le deja a `conductor@demo.com` un viaje que sale unos 45 minutos después de correrlo, con pasajeros vendidos: el embarque abre 2 horas antes de la salida y cierra 2 horas después de la llegada. Sin cámara, escribí en **Escanear → Ingresar el código a mano** el código del boleto (por ejemplo `TK-4Q8Z2M`) o pegá el enlace de verificación que guarda el QR (`/verificar/…`).
 
 ## Scripts
 
