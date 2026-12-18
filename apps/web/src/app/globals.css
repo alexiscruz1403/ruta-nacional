@@ -133,6 +133,9 @@
   --color-info-t: var(--info-t);
   --color-qr-bg: var(--qr-bg);
   --color-qr-fg: var(--qr-fg);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
 
   /* shadcn/ui names (DESIGN.md §2.1 mapping) */
   --color-background: var(--ground);

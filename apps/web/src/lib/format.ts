@@ -95,9 +95,16 @@ export function formatDuration(minutes: number): string {
   return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, '0')}`;
 }
 
+const COUNT = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
+
+/** Whole counts with thousands separators: `4.243`. */
+export function formatCount(count: number): string {
+  return COUNT.format(count);
+}
+
 /** "1 vehículo", "3 vehículos". Pass the plural when it is not singular + "s". */
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
-  return `${count} ${count === 1 ? singular : pluralForm}`;
+  return `${formatCount(count)} ${count === 1 ? singular : pluralForm}`;
 }
 
 const WEEKDAY_LONG = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
