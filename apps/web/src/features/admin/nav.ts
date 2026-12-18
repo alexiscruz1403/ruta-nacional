@@ -14,6 +14,7 @@ import {
   Receipt,
   Route,
   Settings,
+  TriangleAlert,
   Users,
 } from 'lucide-react';
 
@@ -24,6 +25,8 @@ export interface NavItem {
   roles: readonly Role[];
   /** Matches only the exact path (the dashboard is the prefix of everything). */
   exact?: boolean;
+  /** Yellow counter next to the label. */
+  badge?: 'openIncidents';
 }
 
 export interface NavGroup {
@@ -66,6 +69,13 @@ export const NAV: NavGroup[] = [
         label: 'Compras',
         icon: Receipt,
         roles: ['ADMIN', 'OPERATOR', 'SELLER'],
+      },
+      {
+        href: '/admin/incidencias',
+        label: 'Incidencias',
+        icon: TriangleAlert,
+        roles: ['ADMIN', 'OPERATOR'],
+        badge: 'openIncidents',
       },
     ],
   },

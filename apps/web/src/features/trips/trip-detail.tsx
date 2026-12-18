@@ -15,6 +15,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
 import { ErrorState, TableSkeleton } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
+import { useLiveTrip } from '@/features/trip-control/trip-control-api';
 import { ApiRequestError, api } from '@/lib/api-client';
 import {
   arrivalDayNote,
@@ -28,6 +29,7 @@ import {
 import { vehicleLabel } from '../schedules/options';
 import { AssignmentPanel } from './assignment-panel';
 import { TripPassengersSection } from './trip-passengers';
+import { TripIncidentsSection, TripTrackingSection } from './trip-tracking';
 import { TripStatusTag, UnassignedTag } from './trip-tags';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -39,7 +41,10 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Page `/admin/viajes/[id]`: route, data, assignment and cancel (docs/DESIGN.md §6.2). */
+/**
+ * Page `/admin/viajes/[id]`: route, data, assignment and cancel, and for operations the live
+ * tracking, passengers and incidents (docs/DESIGN.md §6.2).
+ */
 export function TripDetailPage({ id }: { id: string }) {
   const { user } = useAuth();
   const canManage = user?.role === 'ADMIN' || user?.role === 'OPERATOR';
@@ -50,6 +55,8 @@ export function TripDetailPage({ id }: { id: string }) {
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignKey, setAssignKey] = useState(0);
   const [cancelOpen, setCancelOpen] = useState(false);
+  // Status, stops, boarding and incidents as they happen (staff room of the trip).
+  useLiveTrip(canManage ? id : null);
   // Captured on mount: the API rejects edits of trips that already left anyway.
   const [now] = useState(Date.now);
 
@@ -187,7 +194,9 @@ export function TripDetailPage({ id }: { id: string }) {
           </Sheet>
         </div>
 
+        {canManage && trip.status !== 'CANCELLED' ? <TripTrackingSection tripId={trip.id} /> : null}
         {canManage ? <TripPassengersSection tripId={trip.id} /> : null}
+        {canManage ? <TripIncidentsSection tripId={trip.id} /> : null}
       </div>
 
       {canManage ? (
