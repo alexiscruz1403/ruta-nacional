@@ -14,6 +14,7 @@ import {
 import {
   Camera,
   CarFront,
+  CircleAlert,
   Clock,
   Construction,
   Ellipsis,
@@ -205,7 +206,12 @@ function IncidentForm({
             </div>
           )}
         />
-        {errors.type ? <p className="text-[13px] text-bad">Elegí el tipo.</p> : null}
+        {errors.type ? (
+          <p className="flex items-center gap-1.5 text-[13px] text-bad">
+            <CircleAlert aria-hidden className="size-[15px] shrink-0" />
+            Elegí el tipo.
+          </p>
+        ) : null}
       </fieldset>
 
       <Field label="Qué pasó" error={errors.description?.message}>

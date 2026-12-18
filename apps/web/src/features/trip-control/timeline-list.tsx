@@ -77,7 +77,7 @@ export function TimelineTable({ timeline }: { timeline: TripTimeline }) {
           <li
             key={s.routeStopId}
             aria-current={here ? 'location' : undefined}
-            className="grid grid-cols-[16px_1fr_auto] items-center gap-x-3 gap-y-1 border-t border-rule px-4 py-3 first:border-t-0 sm:grid-cols-[16px_1fr_repeat(3,minmax(88px,auto))]"
+            className="grid grid-cols-[16px_1fr_auto] items-center gap-x-3 gap-y-1 border-t border-rule px-4 py-3 first:border-t-0 sm:grid-cols-[16px_1fr_88px_88px_136px]"
           >
             <span
               aria-hidden

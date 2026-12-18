@@ -328,7 +328,8 @@ function TripBody({
         }
       >
         <p>
-          Estos asientos quedan como &quot;No se presentó&quot; y libres para los tramos siguientes:
+          Estos pasajeros quedan como &quot;No se presentó&quot;. Si aparecen después, podés
+          subirlos igual desde Pasajeros:
         </p>
         <ul className="mt-3 flex flex-col gap-1">
           {pending.map((p) => (

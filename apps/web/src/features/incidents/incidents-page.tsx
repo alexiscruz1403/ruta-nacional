@@ -45,13 +45,24 @@ const columns: TableColumn<Incident>[] = col.columns([
     id: 'incident',
     header: 'Incidencia',
     cell: ({ row: { original: i } }) => (
-      <div className="max-w-[420px]">
+      <div className="max-w-[420px] min-w-[200px]">
         <p className="font-semibold">{incidentFacts(i)}</p>
-        <p className="truncate text-[13px] text-ink-3">{i.description}</p>
+        <p className="line-clamp-2 text-[13px] text-ink-3">{i.description}</p>
       </div>
     ),
   }),
-  col.display({ id: 'trip', header: 'Viaje', cell: ({ row: { original: i } }) => tripText(i) }),
+  col.display({
+    id: 'trip',
+    header: 'Viaje',
+    cell: ({ row: { original: i } }) => (
+      <div className="min-w-[160px]">
+        <p>{describeDeparture(i.trip.lineCode, i.trip.departureAt)}</p>
+        {i.trip.origin && i.trip.destination ? (
+          <p className="text-[13px] text-ink-3">{`${i.trip.origin} a ${i.trip.destination}`}</p>
+        ) : null}
+      </div>
+    ),
+  }),
   col.accessor('createdAt', {
     header: 'Reportada',
     cell: (c) => (
