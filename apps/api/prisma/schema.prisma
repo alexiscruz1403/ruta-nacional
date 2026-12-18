@@ -127,6 +127,7 @@ model User {
   sales               Purchase[]     @relation("PurchaseSeller")
   recordedPayments    Payment[]
   requestedRefunds    Refund[]
+  ticketScans         TicketScan[]
 
   @@index([role, active])
   @@map("users")
@@ -435,6 +436,7 @@ model Trip {
   vehicle  Vehicle?  @relation(fields: [vehicleId], references: [id])
   driver   User?     @relation("TripDriver", fields: [driverId], references: [id])
   tickets  Ticket[]
+  scans    TicketScan[]
 
   @@unique([scheduleId, departureAt])
   @@index([routeId, departureAt])
@@ -540,6 +542,8 @@ model Ticket {
   boardingStatus     BoardingStatus @default(PENDING) @map("boarding_status")
   boardedAt          DateTime?      @map("boarded_at") @db.Timestamptz(6)
   alightedAt         DateTime?      @map("alighted_at") @db.Timestamptz(6)
+  /// Stop order where the passenger actually got on (it may differ from from_order).
+  boardedStopOrder   Int?           @map("boarded_stop_order") @db.SmallInt
   qrNonce            String?        @map("qr_nonce") @db.VarChar(32)
   cancelledAt        DateTime?      @map("cancelled_at") @db.Timestamptz(6)
   /// Money given back for this ticket when it was cancelled (policy % or 100 % if the trip was cancelled).
@@ -553,6 +557,7 @@ model Ticket {
   trip            Trip     @relation(fields: [tripId], references: [id])
   originStop      Stop     @relation("TicketOrigin", fields: [originStopId], references: [id])
   destinationStop Stop     @relation("TicketDestination", fields: [destinationStopId], references: [id])
+  scans           TicketScan[]
 
   @@index([purchaseId])
   @@map("tickets")
@@ -633,4 +638,39 @@ model Refund {
   @@index([purchaseId])
   @@index([status])
   @@map("refunds")
+}
+
+// ─── Stage 6: boarding ────────────────────────────────────────────────────────
+
+enum ScanResult {
+  OK
+  ALREADY_BOARDED
+  WRONG_TRIP
+  WRONG_STOP
+  CANCELLED
+  INVALID
+
+  @@map("scan_result")
+}
+
+/// Every QR read by a driver or staff member, valid or not (SPEC §5.2). Scanning never changes
+/// the ticket: boarding is confirmed afterwards with PATCH /tickets/:code/boarding.
+model TicketScan {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Null when the QR did not match any ticket.
+  ticketId    String?    @map("ticket_id") @db.Uuid
+  tripId      String     @map("trip_id") @db.Uuid
+  scannedById String     @map("scanned_by") @db.Uuid
+  result      ScanResult
+  /// Stop where the scanner was standing.
+  stopOrder   Int?       @map("stop_order") @db.SmallInt
+  scannedAt   DateTime   @default(now()) @map("scanned_at") @db.Timestamptz(6)
+
+  ticket    Ticket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  trip      Trip    @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  scannedBy User    @relation(fields: [scannedById], references: [id])
+
+  @@index([tripId, scannedAt(sort: Desc)], map: "ticket_scans_trip_scanned_idx")
+  @@index([ticketId])
+  @@map("ticket_scans")
 }
