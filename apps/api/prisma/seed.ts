@@ -885,6 +885,212 @@ async function seedBoardingDemo(prisma: PrismaClient): Promise<string> {
   return 'boarding demo trip skipped: the demo driver has no free time now';
 }
 
+// ─── Stage 7: trip control and incidents ──────────────────────────────────────
+
+/**
+ * A trip in progress right now, so the back office has something live: another driver left the
+ * first stop a while ago, went through the stops up to the middle one (arriving 12 minutes late
+ * there) and is on the road to the next. Passengers on board, two no shows, and two incidents
+ * (one resolved). Skipped when there is already a trip in progress. The demo driver keeps the
+ * trip of the boarding demo to start it from the app.
+ */
+async function seedTripControlDemo(prisma: PrismaClient): Promise<string> {
+  if ((await prisma.trip.count({ where: { status: 'IN_PROGRESS' } })) > 0) {
+    return 'trip in progress already there';
+  }
+  const drivers = await prisma.user.findMany({
+    where: { role: 'DRIVER', active: true, email: { not: 'conductor@demo.com' } },
+  });
+  const operator = await prisma.user.findUniqueOrThrow({ where: { email: 'operador@demo.com' } });
+  const seller = await prisma.user.findUniqueOrThrow({ where: { email: 'vendedor@demo.com' } });
+  const routes = await prisma.route.findMany({
+    include: { line: true, stops: { orderBy: { stopOrder: 'asc' }, include: { stop: true } } },
+  });
+  // The most stops first: the timeline shows more.
+  routes.sort((a, b) => b.stops.length - a.stops.length);
+  const vehicles = await prisma.vehicle.findMany({
+    where: { status: 'ACTIVE' },
+    include: { layout: { include: { seats: true } } },
+  });
+  const now = Date.now();
+  const minute = 60_000;
+
+  for (const route of routes) {
+    const stops = route.stops;
+    const last = stops.at(-1)!;
+    const midIndex = Math.floor((stops.length - 1) / 2);
+    const mid = stops[midIndex]!;
+    if (midIndex === 0 || last.minutesFromStart - mid.minutesFromStart < 60) continue;
+    // Left the middle stop (12 minutes late) 25 minutes ago.
+    const midDeparture = now - 25 * minute;
+    const departureAt = new Date(
+      Math.floor(
+        (midDeparture - 12 * minute - (mid.minutesFromStart + mid.dwellMinutes) * minute) / minute,
+      ) * minute,
+    );
+    for (const driver of drivers) {
+      for (const vehicle of vehicles) {
+        let tripId: string;
+        try {
+          tripId = (
+            await prisma.trip.create({
+              data: {
+                routeId: route.id,
+                vehicleId: vehicle.id,
+                driverId: driver.id,
+                serviceDate: new Date(`${dateInBuenosAires(departureAt)}T00:00:00Z`),
+                departureAt,
+                arrivalAt: new Date(departureAt.getTime() + last.minutesFromStart * minute),
+                status: 'IN_PROGRESS',
+                actualDepartureAt: departureAt,
+              },
+            })
+          ).id;
+        } catch (error) {
+          // 23P01: the driver or the vehicle is busy then (trips EXCLUDE constraints).
+          if (String(error).includes('23P01')) continue;
+          throw error;
+        }
+
+        // Delay grows along the way: on time at the start, 12 minutes at the middle stop.
+        const delayAt = (i: number) => Math.round((12 * i) / midIndex);
+        await prisma.tripStopEvent.createMany({
+          data: stops.map((rs, i) => {
+            const scheduledArrival = new Date(departureAt.getTime() + rs.minutesFromStart * minute);
+            if (i > midIndex) return { tripId, routeStopId: rs.id, scheduledArrival };
+            const arrival = new Date(scheduledArrival.getTime() + delayAt(i) * minute);
+            const departure =
+              i === midIndex
+                ? new Date(midDeparture)
+                : new Date(arrival.getTime() + (i === 0 ? 0 : rs.dwellMinutes) * minute);
+            return {
+              tripId,
+              routeStopId: rs.id,
+              scheduledArrival,
+              actualArrival: arrival,
+              actualDeparture: departure,
+            };
+          }),
+        });
+
+        const numbers = vehicle.layout.seats.map((s) => s.seatNumber).sort((a, b) => a - b);
+        const first = stops[0]!;
+        // On board to the end, two no shows at the first stop, and a few who got off already.
+        const sales: (SaleSpec & { boarding: 'BOARDED' | 'NO_SHOW' | 'ALIGHTED' })[] = [
+          {
+            seats: numbers.slice(0, 8),
+            from: first.stopOrder,
+            to: last.stopOrder,
+            boarding: 'BOARDED',
+          },
+          {
+            seats: numbers.slice(8, 10),
+            from: first.stopOrder,
+            to: last.stopOrder,
+            boarding: 'NO_SHOW',
+          },
+          {
+            seats: numbers.slice(10, 13),
+            from: first.stopOrder,
+            to: mid.stopOrder,
+            boarding: 'ALIGHTED',
+          },
+          {
+            seats: numbers.slice(10, 13),
+            from: mid.stopOrder,
+            to: last.stopOrder,
+            boarding: 'BOARDED',
+          },
+        ];
+        for (const [n, sale] of sales.entries()) {
+          const origin = stops.find((s) => s.stopOrder === sale.from)!;
+          const destination = stops.find((s) => s.stopOrder === sale.to)!;
+          const price = segmentPrice(
+            origin.fareFromStart.toString(),
+            destination.fareFromStart.toString(),
+          );
+          const buyer = PASSENGERS[(n + 5) % PASSENGERS.length]!;
+          const paidAt = new Date(departureAt.getTime() - 2 * 24 * 60 * minute);
+          const boardedAt = new Date(departureAt.getTime() + origin.minutesFromStart * minute);
+          await prisma.purchase.create({
+            data: {
+              code: code('BL'),
+              sellerId: seller.id,
+              branchId: seller.branchId,
+              channel: 'BOX_OFFICE',
+              buyerName: `${buyer[0]} ${buyer[1]}`,
+              total: multiplyPrice(price, sale.seats.length),
+              status: 'PAID',
+              expiresAt: paidAt,
+              paidAt,
+              tickets: {
+                create: sale.seats.map((seatNumber, i) => {
+                  const [firstName, lastName] = PASSENGERS[(n * 4 + i + 2) % PASSENGERS.length]!;
+                  return {
+                    code: code('TK'),
+                    tripId,
+                    seatNumber,
+                    fromOrder: sale.from,
+                    toOrder: sale.to,
+                    originStopId: origin.stopId,
+                    destinationStopId: destination.stopId,
+                    passengerFirstName: firstName,
+                    passengerLastName: lastName,
+                    docType: 'DNI',
+                    docNumber: String(30_000_000 + randomInt(9_999_999)),
+                    price,
+                    status: 'CONFIRMED',
+                    boardingStatus: sale.boarding,
+                    ...(sale.boarding === 'NO_SHOW'
+                      ? {}
+                      : { boardedAt, boardedStopOrder: sale.from }),
+                    ...(sale.boarding === 'ALIGHTED'
+                      ? {
+                          alightedAt: new Date(
+                            departureAt.getTime() + destination.minutesFromStart * minute,
+                          ),
+                        }
+                      : {}),
+                  };
+                }),
+              },
+            },
+          });
+        }
+
+        const roadStop = stops[Math.max(1, midIndex - 1)]!;
+        await prisma.incident.createMany({
+          data: [
+            {
+              tripId,
+              reportedById: driver.id,
+              type: 'ROAD',
+              description: 'Banquina en obra antes de la parada, se avanza a paso de hombre.',
+              routeStopId: roadStop.id,
+              createdAt: new Date(departureAt.getTime() + roadStop.minutesFromStart * minute),
+              resolvedAt: new Date(
+                departureAt.getTime() + (roadStop.minutesFromStart + 40) * minute,
+              ),
+              resolvedById: operator.id,
+            },
+            {
+              tripId,
+              reportedById: driver.id,
+              type: 'DELAY',
+              description: 'Control vehicular en la ruta: esperamos unos minutos para pasar.',
+              delayMinutes: 12,
+              routeStopId: mid.id,
+              createdAt: new Date(midDeparture - 10 * minute),
+            },
+          ],
+        });
+        return `trip in progress ${route.line.code} (${driver.fullName}, 12 min late, 2 incidents)`;
+      }
+    }
+  }
+  return 'trip in progress skipped: no driver and vehicle free now';
+}
+
 // ─── Stage 5: payments and online purchases ───────────────────────────────────
 
 /** Same format as the API's `newQrNonce` (tickets/qr.ts). */
@@ -1101,11 +1307,12 @@ async function main(): Promise<void> {
     const stage3 = await seedSchedules(prisma);
     const stage4 = await seedSales(prisma);
     const boarding = await seedBoardingDemo(prisma);
+    const tracking = await seedTripControlDemo(prisma);
     const cashPayments = await seedBoxOfficePayments(prisma);
     const online = await seedOnlinePurchases(prisma);
 
     console.log(
-      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}, ${cashPayments} cash payments, ${online} online purchases, ${boarding}.`,
+      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}, ${cashPayments} cash payments, ${online} online purchases, ${boarding}, ${tracking}.`,
     );
   } finally {
     await prisma.$disconnect();
