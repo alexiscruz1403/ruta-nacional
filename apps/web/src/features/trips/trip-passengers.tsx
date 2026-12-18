@@ -2,6 +2,7 @@
 
 import { type TripPassenger, type TripPassengers } from '@boleteria/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { DataCard, DataTable, type TableColumn, columnHelper } from '@/components/ui/data-table';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
@@ -61,8 +62,12 @@ function summary(data: TripPassengers): string {
     .join(', ');
 }
 
-/** Passengers of the trip and their boarding, read only (admins and operations). */
+/**
+ * Passengers of the trip and their boarding, read only (admins and operations). A row opens
+ * the purchase.
+ */
 export function TripPassengersSection({ tripId }: { tripId: string }) {
+  const router = useRouter();
   const query = useQuery({
     queryKey: ['trip-passengers', tripId],
     queryFn: () => api<TripPassengers>(`/trips/${tripId}/passengers`),
@@ -88,6 +93,7 @@ export function TripPassengersSection({ tripId }: { tripId: string }) {
           columns={columns}
           data={query.data.passengers}
           getRowId={(p) => p.code}
+          onRowClick={(p) => router.push(`/admin/compras/${p.purchaseCode}`)}
           renderCard={(p) => (
             <DataCard
               title={`${p.seatNumber}. ${passengerName(p)}`}

@@ -40,12 +40,14 @@ type BoardingTrip = Prisma.TripGetPayload<{ include: typeof tripInclude }>;
 const ticketInclude = {
   originStop: true,
   destinationStop: true,
+  purchase: { select: { code: true } },
 } as const satisfies Prisma.TicketInclude;
 type PassengerRow = Prisma.TicketGetPayload<{ include: typeof ticketInclude }>;
 
 function toPassenger(t: PassengerRow): TripPassenger {
   return {
     code: t.code,
+    purchaseCode: t.purchase.code,
     seatNumber: t.seatNumber,
     firstName: t.passengerFirstName,
     lastName: t.passengerLastName,

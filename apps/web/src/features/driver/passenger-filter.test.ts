@@ -3,6 +3,7 @@ import { filterPassengers, passengerName, tabCounts } from './passenger-filter';
 
 const pax = (seat: number, over: Partial<TripPassenger> = {}): TripPassenger => ({
   code: `TK-${seat}`,
+  purchaseCode: 'BL-ABC123',
   seatNumber: seat,
   firstName: 'Ana',
   lastName: 'Pérez',

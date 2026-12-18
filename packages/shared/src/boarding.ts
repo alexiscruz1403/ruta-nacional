@@ -161,6 +161,8 @@ export type PassengersQuery = z.infer<typeof passengersQuerySchema>;
 
 export interface TripPassenger {
   code: string;
+  /** Purchase the ticket belongs to (link to its detail in the back office). */
+  purchaseCode: string;
   seatNumber: number;
   firstName: string | null;
   lastName: string | null;

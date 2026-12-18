@@ -4,6 +4,7 @@ import { Verdict } from './verdict';
 
 const ticket: NonNullable<ScanResponse['ticket']> = {
   code: 'TK-ABC123',
+  purchaseCode: 'BL-ABC123',
   seatNumber: 14,
   firstName: 'Valentina',
   lastName: 'Ruiz',
