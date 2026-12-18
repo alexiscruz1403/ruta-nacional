@@ -28,6 +28,7 @@ import {
 } from '@/lib/format';
 import { vehicleLabel } from '../schedules/options';
 import { AssignmentPanel } from './assignment-panel';
+import { TripOccupancySection } from './trip-occupancy';
 import { TripPassengersSection } from './trip-passengers';
 import { TripIncidentsSection, TripTrackingSection } from './trip-tracking';
 import { TripStatusTag, UnassignedTag } from './trip-tags';
@@ -194,6 +195,9 @@ export function TripDetailPage({ id }: { id: string }) {
           </Sheet>
         </div>
 
+        {trip.status !== 'CANCELLED' ? (
+          <TripOccupancySection tripId={trip.id} status={trip.status} />
+        ) : null}
         {canManage && trip.status !== 'CANCELLED' ? <TripTrackingSection tripId={trip.id} /> : null}
         {canManage ? <TripPassengersSection tripId={trip.id} /> : null}
         {canManage ? <TripIncidentsSection tripId={trip.id} /> : null}
