@@ -381,6 +381,7 @@ describe('Trip control (e2e)', () => {
     async function connect(token?: string) {
       const socket = io(url, {
         path: '/socket.io',
+        addTrailingSlash: false,
         transports: ['websocket'],
         auth: token ? { token } : {},
         forceNew: true,

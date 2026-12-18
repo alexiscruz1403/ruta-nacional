@@ -44,7 +44,13 @@ interface SocketData {
  * the in-process event bus and this gateway relays to the rooms, so it is the only piece that
  * knows about sockets. The API runs as a single instance, so no adapter is needed (SPEC §6.6).
  */
-@WebSocketGateway({ namespace: REALTIME_NAMESPACE, path: REALTIME_PATH, serveClient: false })
+// No trailing slash (/socket.io?EIO=4...): what Caddy and the Next rewrite forward.
+@WebSocketGateway({
+  namespace: REALTIME_NAMESPACE,
+  path: REALTIME_PATH,
+  addTrailingSlash: false,
+  serveClient: false,
+})
 export class RealtimeGateway implements OnGatewayConnection {
   private readonly logger = new Logger(RealtimeGateway.name);
 
