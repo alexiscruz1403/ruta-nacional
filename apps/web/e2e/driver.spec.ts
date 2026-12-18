@@ -77,8 +77,10 @@ test('the driver boards a passenger by hand and undoes it', async ({ page, reque
   await loginAsDriver(page);
 
   await page.goto(`/driver/viajes/${trip.id}`);
-  await expect(page.getByRole('link', { name: 'Escanear boleto' })).toBeVisible();
-  await page.getByRole('link', { name: 'Ver pasajeros' }).click();
+  // Trip control links (the bottom bar has links with the same names, outside <main>).
+  const main = page.getByRole('main');
+  await expect(main.getByRole('link', { name: 'Escanear' })).toBeVisible();
+  await main.getByRole('link', { name: 'Pasajeros' }).click();
 
   await expect(page.getByRole('tab', { name: /Suben/ })).toHaveAttribute('aria-selected', 'true');
   await page.getByLabel('Buscar por asiento, nombre o DNI').fill(passenger.docNumber!);
