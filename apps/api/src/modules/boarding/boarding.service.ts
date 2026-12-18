@@ -18,6 +18,7 @@ import {
   canChangeBoarding,
   qrPayloadFrom,
   scanVerdict,
+  ticketCodeFrom,
 } from '@boleteria/shared';
 import { type RequestUser } from '../../common/auth/auth-user';
 import { type Env } from '../../config/env';
@@ -135,21 +136,24 @@ export class BoardingService {
     this.assertOpen(trip);
     this.assertStop(trip, input.stopOrder);
 
-    const payload = qrPayloadFrom(input.qr);
+    // A ticket code typed by hand is the fallback for a long QR link; otherwise the signed QR.
+    const code = ticketCodeFrom(input.qr);
+    const payload = code ? null : qrPayloadFrom(input.qr);
     const ticketId = payload
       ? await ticketIdFromQr(this.prisma, this.signingSecret, payload)
       : null;
-    const ticket = ticketId
-      ? await this.prisma.ticket.findUniqueOrThrow({
-          where: { id: ticketId },
-          include: {
-            ...ticketInclude,
-            trip: {
-              include: { route: { include: { line: true, stops: { include: { stop: true } } } } },
+    const ticket =
+      code || ticketId
+        ? await this.prisma.ticket.findUnique({
+            where: code ? { code } : { id: ticketId! },
+            include: {
+              ...ticketInclude,
+              trip: {
+                include: { route: { include: { line: true, stops: { include: { stop: true } } } } },
+              },
             },
-          },
-        })
-      : null;
+          })
+        : null;
     const result = scanVerdict(ticket, trip.id, input.stopOrder);
     const scan = await this.prisma.ticketScan.create({
       data: {
