@@ -5,6 +5,7 @@ export function safeNext(next: string | null): string | null {
   return next && next.startsWith('/') && !next.startsWith('//') ? next : null;
 }
 
-export function homeFor(user: AuthUser): string {
+export function homeFor(user: Pick<AuthUser, 'role'>): string {
+  if (user.role === 'DRIVER') return '/driver';
   return isBackofficeRole(user.role) ? '/admin' : '/';
 }

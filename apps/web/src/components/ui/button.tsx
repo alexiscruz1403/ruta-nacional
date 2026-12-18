@@ -22,6 +22,8 @@ const buttonVariants = cva(
         md: 'h-10 px-4 text-[15px]',
         lg: 'h-12 px-5 text-base',
         xl: 'h-14 px-6 text-base',
+        /** Main action of the driver app: full width, 60 px (docs/DESIGN.md §6.1). */
+        xxl: 'h-[60px] w-full px-6 text-[17px] [&_svg]:size-6',
         icon: 'size-10 p-0',
       },
     },

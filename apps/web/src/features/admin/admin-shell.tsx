@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Brand } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-provider';
+import { homeFor } from '@/features/auth/redirect';
 import { cn } from '@/lib/utils';
 import { Forbidden } from './forbidden';
 import { canOpen, itemForPath, navFor } from './nav';
@@ -99,7 +100,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }
 
   const allowed = isBackofficeRole(user.role) && canOpen(user.role, pathname);
-  const home = isBackofficeRole(user.role) ? '/admin' : '/';
+  const home = homeFor(user);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[240px_1fr]">
