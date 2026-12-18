@@ -12,6 +12,7 @@ export * from './money';
 export * from './pagination';
 export * from './payments';
 export * from './provinces';
+export * from './reports';
 export * from './routes';
 export * from './schedules';
 export * from './search';
