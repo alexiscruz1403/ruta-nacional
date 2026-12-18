@@ -5,9 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   BOARDING_STATUS_LABELS,
   type BoardingCounts,
+  type PassengerBoardedEvent,
+  RT,
   type PassengersQuery,
   type ScanResponse,
   type ScanTicketInput,
@@ -25,6 +28,7 @@ import { type Env } from '../../config/env';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ticketIdFromQr } from '../tickets/qr';
+import { currentStopOrder } from '../trip-control/trip-control.service';
 import { addMinutes } from '../trips/trip-rules';
 
 const TRIP_NOT_FOUND = 'No encontramos el viaje.';
@@ -35,6 +39,7 @@ const tripInclude = {
     include: { line: true, stops: { orderBy: { stopOrder: 'asc' }, include: { stop: true } } },
   },
   vehicle: true,
+  stopEvents: true,
 } as const satisfies Prisma.TripInclude;
 type BoardingTrip = Prisma.TripGetPayload<{ include: typeof tripInclude }>;
 
@@ -88,6 +93,7 @@ export class BoardingService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly events: EventEmitter2,
     config: ConfigService<Env, true>,
   ) {
     this.signingSecret = config.get('SIGNING_SECRET', { infer: true });
@@ -109,6 +115,7 @@ export class BoardingService {
       departureAt: trip.departureAt.toISOString(),
       arrivalAt: trip.arrivalAt.toISOString(),
       capacity: trip.vehicle?.capacity ?? null,
+      currentStopOrder: currentStopOrder(trip),
       closedReason: boardingClosedReason(trip),
       stops: trip.route.stops.map((rs) => {
         const arrivalAt = addMinutes(trip.departureAt, rs.minutesFromStart);
@@ -245,6 +252,13 @@ export class BoardingService {
       where: { id: ticket.id },
       include: ticketInclude,
     });
+    const event: PassengerBoardedEvent = {
+      tripId: ticket.tripId,
+      ticketCode: row.code,
+      seat: row.seatNumber,
+      boardingStatus: row.boardingStatus,
+    };
+    this.events.emit(RT.passengerBoarded, event);
     return toPassenger(row);
   }
 

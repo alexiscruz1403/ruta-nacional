@@ -23,11 +23,13 @@ import { HealthModule } from './modules/health/health.module';
 import { MailModule } from './modules/mail/mail.module';
 import { NetworkModule } from './modules/network/network.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { RealtimeModule } from './modules/realtime/realtime.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
 import { SearchModule } from './modules/search/search.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { TerminalsModule } from './modules/terminals/terminals.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
+import { TripControlModule } from './modules/trip-control/trip-control.module';
 import { TripsModule } from './modules/trips/trips.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -80,6 +82,8 @@ const isTest = process.env.NODE_ENV === 'test';
     PaymentsModule,
     TicketsModule,
     BoardingModule,
+    TripControlModule,
+    RealtimeModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
