@@ -19,6 +19,7 @@ export * from './seat-layouts';
 export * from './stops';
 export * from './terminals';
 export * from './time';
+export * from './trip-control';
 export * from './trips';
 export * from './users';
 export * from './vehicles';
