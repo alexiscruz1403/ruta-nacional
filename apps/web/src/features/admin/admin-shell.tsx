@@ -12,7 +12,21 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { homeFor } from '@/features/auth/redirect';
 import { cn } from '@/lib/utils';
 import { Forbidden } from './forbidden';
+import { useIncidents } from '@/features/trip-control/trip-control-api';
 import { canOpen, itemForPath, navFor } from './nav';
+
+/** Open incidents, the yellow counter of the rail (docs/DESIGN.md §4, /admin). */
+function OpenIncidentsBadge() {
+  const query = useIncidents({ status: 'open', limit: 1 }, { refetchInterval: 60_000 });
+  const count = query.data?.openCount ?? 0;
+  if (!count) return null;
+  return (
+    <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-signal px-1.5 text-[12px] font-bold text-on-signal tabular">
+      {count}
+      <span className="sr-only"> abiertas</span>
+    </span>
+  );
+}
 
 function Rail({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
@@ -48,9 +62,10 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
                           : 'text-on-shell-2 hover:bg-on-shell/8 hover:text-on-shell',
                       )}
                     >
-                      <span className="flex h-full items-center gap-3">
+                      <span className="flex h-full flex-1 items-center gap-3">
                         <item.icon aria-hidden className="size-[18px]" />
                         {item.label}
+                        {item.badge === 'openIncidents' ? <OpenIncidentsBadge /> : null}
                       </span>
                     </Link>
                   </li>

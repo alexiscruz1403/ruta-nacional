@@ -55,6 +55,7 @@ function Scan({ tripId, data }: { tripId: string; data: TripPassengers }) {
   const [stopOrder, setStop] = useCurrentStop(
     tripId,
     data.stops.map((s) => s.stopOrder),
+    data.currentStopOrder,
   );
   const [result, setResult] = useState<ScanResponse | null>(null);
   const [byCode, setByCode] = useState(false);

@@ -81,6 +81,12 @@ describe('boardingClosedReason', () => {
     expect(boardingClosedReason({ ...trip, status: 'FINISHED' }, now)).toMatch(/terminó/);
     expect(boardingClosedReason({ ...trip, status: 'IN_PROGRESS' }, now)).toBeNull();
   });
+
+  it('stays open while the trip is in progress, however late', () => {
+    const late = Date.parse('2026-12-18T10:00:00Z');
+    expect(boardingClosedReason({ ...trip, status: 'IN_PROGRESS' }, late)).toBeNull();
+    expect(boardingClosedReason(trip, late)).toMatch(/cerró/);
+  });
 });
 
 describe('qrPayloadFrom', () => {

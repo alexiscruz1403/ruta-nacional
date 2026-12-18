@@ -25,6 +25,11 @@ export function setAccessToken(token: string | null): void {
   accessToken = token;
 }
 
+/** Current access token, for the Socket.IO handshake. */
+export function getAccessToken(): string | null {
+  return accessToken;
+}
+
 /** Notified on every refresh result, so the auth context stays in sync. */
 export function onSessionChange(listener: (session: AuthSession | null) => void): () => void {
   listeners.add(listener);

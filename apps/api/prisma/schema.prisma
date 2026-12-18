@@ -128,6 +128,8 @@ model User {
   recordedPayments    Payment[]
   requestedRefunds    Refund[]
   ticketScans         TicketScan[]
+  reportedIncidents   Incident[]     @relation("IncidentReporter")
+  resolvedIncidents   Incident[]     @relation("IncidentResolver")
 
   @@index([role, active])
   @@map("users")
@@ -180,10 +182,11 @@ model StoredFile {
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  uploadedBy      User?             @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedBy      User?                @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   companyLogoFor  CompanySettings[]
   vehiclePhotoFor Vehicle[]
   ticketPdfFor    Ticket[]
+  incidentPhotos  IncidentAttachment[]
 
   @@index([status, createdAt])
   @@map("files")
@@ -366,8 +369,10 @@ model RouteStop {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  route Route @relation(fields: [routeId], references: [id], onDelete: Cascade)
-  stop  Stop  @relation(fields: [stopId], references: [id])
+  route      Route           @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  stop       Stop            @relation(fields: [stopId], references: [id])
+  stopEvents TripStopEvent[]
+  incidents  Incident[]
 
   @@unique([routeId, stopId])
   @@index([stopId, routeId])
@@ -431,12 +436,14 @@ model Trip {
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  route    Route     @relation(fields: [routeId], references: [id])
-  schedule Schedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
-  vehicle  Vehicle?  @relation(fields: [vehicleId], references: [id])
-  driver   User?     @relation("TripDriver", fields: [driverId], references: [id])
-  tickets  Ticket[]
-  scans    TicketScan[]
+  route      Route           @relation(fields: [routeId], references: [id])
+  schedule   Schedule?       @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  vehicle    Vehicle?        @relation(fields: [vehicleId], references: [id])
+  driver     User?           @relation("TripDriver", fields: [driverId], references: [id])
+  tickets    Ticket[]
+  scans      TicketScan[]
+  stopEvents TripStopEvent[]
+  incidents  Incident[]
 
   @@unique([scheduleId, departureAt])
   @@index([routeId, departureAt])
@@ -505,8 +512,8 @@ model Purchase {
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user    User?    @relation("PurchaseBuyer", fields: [userId], references: [id], onDelete: SetNull)
-  seller  User?    @relation("PurchaseSeller", fields: [sellerId], references: [id], onDelete: SetNull)
+  user     User?     @relation("PurchaseBuyer", fields: [userId], references: [id], onDelete: SetNull)
+  seller   User?     @relation("PurchaseSeller", fields: [sellerId], references: [id], onDelete: SetNull)
   branch   Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
   tickets  Ticket[]
   payments Payment[]
@@ -552,11 +559,11 @@ model Ticket {
   createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  purchase        Purchase    @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
-  pdf             StoredFile? @relation(fields: [pdfFileId], references: [id], onDelete: SetNull)
-  trip            Trip     @relation(fields: [tripId], references: [id])
-  originStop      Stop     @relation("TicketOrigin", fields: [originStopId], references: [id])
-  destinationStop Stop     @relation("TicketDestination", fields: [destinationStopId], references: [id])
+  purchase        Purchase     @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  pdf             StoredFile?  @relation(fields: [pdfFileId], references: [id], onDelete: SetNull)
+  trip            Trip         @relation(fields: [tripId], references: [id])
+  originStop      Stop         @relation("TicketOrigin", fields: [originStopId], references: [id])
+  destinationStop Stop         @relation("TicketDestination", fields: [destinationStopId], references: [id])
   scans           TicketScan[]
 
   @@index([purchaseId])
@@ -673,4 +680,72 @@ model TicketScan {
   @@index([tripId, scannedAt(sort: Desc)], map: "ticket_scans_trip_scanned_idx")
   @@index([ticketId])
   @@map("ticket_scans")
+}
+
+// ─── Stage 7: trip control and incidents ──────────────────────────────────────
+
+/// Real arrival and departure of a trip at each stop of its route (SPEC §5.2). All rows are
+/// created when the trip starts. Delay = actual_arrival - scheduled_arrival.
+model TripStopEvent {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId           String    @map("trip_id") @db.Uuid
+  routeStopId      String    @map("route_stop_id") @db.Uuid
+  scheduledArrival DateTime  @map("scheduled_arrival") @db.Timestamptz(6)
+  actualArrival    DateTime? @map("actual_arrival") @db.Timestamptz(6)
+  actualDeparture  DateTime? @map("actual_departure") @db.Timestamptz(6)
+  /// The bus went past the stop without stopping.
+  skipped          Boolean   @default(false)
+
+  trip      Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  routeStop RouteStop @relation(fields: [routeStopId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, routeStopId])
+  @@map("trip_stop_events")
+}
+
+enum IncidentType {
+  DELAY
+  MECHANICAL
+  ACCIDENT
+  ROAD
+  PASSENGER
+  OTHER
+
+  @@map("incident_type")
+}
+
+/// Incidents and delays reported on a trip. resolved_at/resolved_by extend SPEC §5.2 for the
+/// backoffice "Resolver" action; the open ones have a partial index in the migration SQL.
+model Incident {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId       String       @map("trip_id") @db.Uuid
+  reportedById String       @map("reported_by") @db.Uuid
+  type         IncidentType
+  description  String
+  delayMinutes Int?         @map("delay_minutes")
+  routeStopId  String?      @map("route_stop_id") @db.Uuid
+  resolvedAt   DateTime?    @map("resolved_at") @db.Timestamptz(6)
+  resolvedById String?      @map("resolved_by") @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  trip        Trip                 @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  reportedBy  User                 @relation("IncidentReporter", fields: [reportedById], references: [id])
+  resolvedBy  User?                @relation("IncidentResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  routeStop   RouteStop?           @relation(fields: [routeStopId], references: [id], onDelete: SetNull)
+  attachments IncidentAttachment[]
+
+  @@index([tripId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("incidents")
+}
+
+model IncidentAttachment {
+  incidentId String @map("incident_id") @db.Uuid
+  fileId     String @map("file_id") @db.Uuid
+
+  incident Incident   @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  file     StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([incidentId, fileId])
+  @@map("incident_attachments")
 }

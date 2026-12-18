@@ -1,7 +1,7 @@
 'use client';
 
 import { dateInBuenosAires } from '@boleteria/shared';
-import { House, type LucideIcon, ScanLine, Users } from 'lucide-react';
+import { House, type LucideIcon, ScanLine, TriangleAlert, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
@@ -52,7 +52,7 @@ function NavItem({
   );
 }
 
-/** Bottom bar: Hoy, Pasajeros and Escanear of the current trip (docs/DESIGN.md §6.1). */
+/** Bottom bar: Hoy, Pasajeros, Escanear and Incidencia of the current trip (docs/DESIGN.md §6.1). */
 function BottomNav() {
   const pathname = usePathname();
   const trips = useDriverTrips();
@@ -70,6 +70,12 @@ function BottomNav() {
       <div className="mx-auto flex max-w-[480px] items-end">
         <NavItem href="/driver" label="Hoy" icon={House} current={pathname === '/driver'} />
         <NavItem
+          href={tripId ? `${base}/pasajeros` : base}
+          label="Pasajeros"
+          icon={Users}
+          current={pathname.endsWith('/pasajeros')}
+        />
+        <NavItem
           href={tripId ? `${base}/escanear` : base}
           label="Escanear"
           icon={ScanLine}
@@ -77,10 +83,10 @@ function BottomNav() {
           current={pathname.endsWith('/escanear')}
         />
         <NavItem
-          href={tripId ? `${base}/pasajeros` : base}
-          label="Pasajeros"
-          icon={Users}
-          current={pathname.endsWith('/pasajeros')}
+          href={tripId ? `${base}/incidencia` : base}
+          label="Incidencia"
+          icon={TriangleAlert}
+          current={pathname.endsWith('/incidencia')}
         />
       </div>
     </nav>

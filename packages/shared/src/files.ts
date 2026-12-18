@@ -9,7 +9,7 @@ export const UPLOAD_MIME_TYPES = [
 export const MAX_UPLOAD_MB = 5;
 
 /** What the upload is for: decides the folder, the visibility and the allowed types. */
-export const FILE_PURPOSES = ['COMPANY_LOGO', 'VEHICLE_PHOTO'] as const;
+export const FILE_PURPOSES = ['COMPANY_LOGO', 'VEHICLE_PHOTO', 'INCIDENT_PHOTO'] as const;
 export const filePurposeSchema = z.enum(FILE_PURPOSES);
 export type FilePurpose = z.infer<typeof filePurposeSchema>;
 

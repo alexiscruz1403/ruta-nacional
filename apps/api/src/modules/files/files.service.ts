@@ -34,6 +34,13 @@ export const PURPOSES: Record<FilePurpose, PurposePolicy> = {
     mimeTypes: IMAGES,
     roles: ['ADMIN', 'OPERATOR'],
   },
+  // Private: they may show passengers or plates. Read through the incident (presigned URL).
+  INCIDENT_PHOTO: {
+    area: 'private',
+    folders: ['incidents'],
+    mimeTypes: IMAGES,
+    roles: ['ADMIN', 'OPERATOR', 'DRIVER'],
+  },
 };
 
 @Injectable()
@@ -100,7 +107,7 @@ export class FilesService {
     await this.prisma.storedFile.delete({ where: { id } });
   }
 
-  /** Uploaded public file or throws: used before linking a file to an entity. */
+  /** Uploaded file of that purpose or throws: used before linking a file to an entity. */
   async requireUploaded(id: string, purpose: FilePurpose): Promise<StoredFile> {
     const file = await this.prisma.storedFile.findUnique({ where: { id } });
     const policy = PURPOSES[purpose];

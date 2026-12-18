@@ -36,8 +36,8 @@ export const SCAN_RESULT_LABELS: Record<ScanResult, string> = {
 // ─── Boarding window ──────────────────────────────────────────────────────────
 
 /**
- * Until trips can be started and finished (stage 7), boarding is open from this long before the
- * departure until this long after the scheduled arrival.
+ * A trip not started yet can board passengers from this long before the departure until this
+ * long after the scheduled arrival. Once started, boarding stays open until it finishes.
  */
 export const BOARDING_WINDOW_MINUTES = 120;
 
@@ -62,6 +62,7 @@ export function boardingClosedReason(
 ): string | null {
   if (trip.status === 'CANCELLED') return 'El viaje está cancelado.';
   if (trip.status === 'FINISHED') return 'El viaje ya terminó.';
+  if (trip.status === 'IN_PROGRESS') return null;
   const { opensAt, closesAt } = boardingWindow(trip);
   if (+now < +opensAt) return 'El embarque abre 2 horas antes de la salida.';
   if (+now > +closesAt) return 'El embarque de este viaje ya cerró.';
@@ -215,6 +216,8 @@ export interface TripPassengers {
   departureAt: string;
   arrivalAt: string;
   capacity: number | null;
+  /** Stop the bus is at or last left, from the trip control; null before starting. */
+  currentStopOrder: number | null;
   /** Null while boarding is open. */
   closedReason: string | null;
   stops: PassengerStop[];
