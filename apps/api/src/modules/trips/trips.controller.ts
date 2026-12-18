@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   type AssignmentOptions,
+  type DriverTrip,
   type Paginated,
   type TripDetail,
   type TripSales,
@@ -87,7 +88,7 @@ export class DriverTripsController {
 
   /** Trips assigned to the driver, today and the next days. */
   @Get()
-  list(@CurrentUser() user: RequestUser): Promise<TripSummary[]> {
+  list(@CurrentUser() user: RequestUser): Promise<DriverTrip[]> {
     return this.trips.forDriver(user.id);
   }
 }

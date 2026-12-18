@@ -9,11 +9,13 @@ import {
   type AssignmentOptions,
   type CancelTripInput,
   type CreateTripInput,
+  type DriverTrip,
   type ListTripsQuery,
   type Paginated,
   type TripDetail,
   type TripSales,
   type TripSummary,
+  BOARDING_WINDOW_MINUTES,
   addDays,
   dateInBuenosAires,
   sumMoney,
@@ -202,19 +204,34 @@ export class TripsService {
     return toTripDetail(row);
   }
 
-  /** Trips of the driver from today on (SPEC §7, GET /drivers/me/trips). */
-  async forDriver(userId: string): Promise<TripSummary[]> {
+  /** Trips of the driver from today on, with their passengers (SPEC §7, GET /drivers/me/trips). */
+  async forDriver(userId: string): Promise<DriverTrip[]> {
     const today = dateInBuenosAires();
     const rows = await this.prisma.trip.findMany({
       where: {
         driverId: userId,
         status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
         serviceDate: { gte: toDbDate(today), lte: toDbDate(addDays(today, DRIVER_DAYS_AHEAD)) },
+        // Until trips can be finished (stage 7), one whose boarding closed is over for the driver.
+        arrivalAt: { gt: new Date(Date.now() - BOARDING_WINDOW_MINUTES * 60_000) },
       },
       include: tripInclude,
       orderBy: { departureAt: 'asc' },
     });
-    return rows.map(toTripSummary);
+    const tickets = await this.prisma.ticket.findMany({
+      where: { tripId: { in: rows.map((r) => r.id) }, status: 'CONFIRMED' },
+      select: { tripId: true, fromOrder: true, boardingStatus: true },
+    });
+    return rows.map((row) => {
+      const own = tickets.filter((t) => t.tripId === row.id);
+      const first = row.route.stops[0]?.stopOrder;
+      return {
+        ...toTripSummary(row),
+        sold: own.length,
+        boardingFirst: own.filter((t) => t.fromOrder === first).length,
+        boarded: own.filter((t) => t.boardingStatus === 'BOARDED').length,
+      };
+    });
   }
 
   private windowOf(trip: TripRow): TripWindow {

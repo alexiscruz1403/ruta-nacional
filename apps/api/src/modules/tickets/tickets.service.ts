@@ -19,7 +19,7 @@ import { ticketsMessage } from '../mail/templates';
 import { PURCHASE_PAID, type PurchasePaidEvent } from '../payments/events';
 import { StorageService } from '../storage/storage.service';
 import { purchaseLinkToken } from './purchase-link';
-import { newQrNonce, parseQrPayload, qrContent, qrPayload } from './qr';
+import { newQrNonce, qrContent, qrPayload, ticketIdFromQr } from './qr';
 import { type TicketPdfData, renderTicketPdf } from './ticket-pdf';
 
 const INVALID_QR = 'Este QR no corresponde a un boleto válido.';
@@ -123,16 +123,14 @@ export class TicketsService {
 
   /** GET /public/tickets/verify/:payload: only initials, trip, segment, seat and status. */
   async verify(payload: string): Promise<TicketVerification> {
-    const parsed = parseQrPayload(this.signingSecret, payload);
-    if (!parsed) throw new NotFoundException(INVALID_QR);
-    const ticket = await this.prisma.ticket.findUnique({
-      where: { id: parsed.ticketId },
-      select: { purchaseId: true, qrNonce: true },
+    const ticketId = await ticketIdFromQr(this.prisma, this.signingSecret, payload);
+    if (!ticketId) throw new NotFoundException(INVALID_QR);
+    const { purchaseId } = await this.prisma.ticket.findUniqueOrThrow({
+      where: { id: ticketId },
+      select: { purchaseId: true },
     });
-    // A rotated nonce means the ticket was issued again: the old QR is void.
-    if (!ticket || ticket.qrNonce !== parsed.nonce) throw new NotFoundException(INVALID_QR);
-    const ctx = (await loadPurchaseContext(this.prisma, { id: ticket.purchaseId }))!;
-    const t = ctx.purchase.tickets.find((x) => x.id === parsed.ticketId)!;
+    const ctx = (await loadPurchaseContext(this.prisma, { id: purchaseId }))!;
+    const t = ctx.purchase.tickets.find((x) => x.id === ticketId)!;
     return {
       code: t.code,
       initials: initials(t.passengerFirstName, t.passengerLastName),

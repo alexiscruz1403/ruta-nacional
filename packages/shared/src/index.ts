@@ -1,5 +1,6 @@
 export * from './api';
 export * from './auth';
+export * from './boarding';
 export * from './booking';
 export * from './branches';
 export * from './common';

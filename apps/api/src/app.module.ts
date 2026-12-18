@@ -12,6 +12,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { validateEnv } from './config/env';
 import { AuthModule } from './modules/auth/auth.module';
+import { BoardingModule } from './modules/boarding/boarding.module';
 import { BookingModule } from './modules/booking/booking.module';
 import { BranchesModule } from './modules/branches/branches.module';
 import { CompanyModule } from './modules/company/company.module';
@@ -78,6 +79,7 @@ const isTest = process.env.NODE_ENV === 'test';
     BookingModule,
     PaymentsModule,
     TicketsModule,
+    BoardingModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

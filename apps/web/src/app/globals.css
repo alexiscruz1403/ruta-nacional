@@ -41,6 +41,8 @@
   --bad: #b42323;
   --bad-t: #fbe3e1;
   --on-bad: #ffffff;
+  /* Text on solid ok/bad blocks (scanner verdict, docs/DESIGN.md §2.1). */
+  --on-solid: #ffffff;
   --info: #0d5aa7;
   --info-t: #e0ecfa;
   --scrim: rgb(10 20 35 / 0.45);
@@ -81,6 +83,7 @@
   --bad: #ff7b72;
   --bad-t: #361615;
   --on-bad: #2a0705;
+  --on-solid: #0a121d;
   --info: #7fb4ff;
   --info-t: #142a48;
   --scrim: rgb(0 0 0 / 0.6);
@@ -125,6 +128,7 @@
   --color-bad: var(--bad);
   --color-bad-t: var(--bad-t);
   --color-on-bad: var(--on-bad);
+  --color-on-solid: var(--on-solid);
   --color-info: var(--info);
   --color-info-t: var(--info-t);
   --color-qr-bg: var(--qr-bg);
@@ -246,6 +250,29 @@
   }
   to {
     opacity: 1;
+  }
+}
+
+/* Scanner verdict: short pop (docs/DESIGN.md §2.4, §5.7). */
+@keyframes verdict-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Sweep line of the scanner's viewfinder. Hidden with reduced motion. */
+@keyframes scan-sweep {
+  0%,
+  100% {
+    top: 18%;
+  }
+  50% {
+    top: 80%;
   }
 }
 

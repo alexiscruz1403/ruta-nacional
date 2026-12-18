@@ -13,6 +13,8 @@ coverage/
 apps/api/src/generated/
 *.tsbuildinfo
 next-env.d.ts
+# Copied from node_modules by apps/web/scripts/copy-zxing.mjs
+apps/web/public/zxing/
 
 # Environment
 .env

@@ -27,6 +27,7 @@ import {
 } from '@/lib/format';
 import { vehicleLabel } from '../schedules/options';
 import { AssignmentPanel } from './assignment-panel';
+import { TripPassengersSection } from './trip-passengers';
 import { TripStatusTag, UnassignedTag } from './trip-tags';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -185,6 +186,8 @@ export function TripDetailPage({ id }: { id: string }) {
             </ol>
           </Sheet>
         </div>
+
+        {canManage ? <TripPassengersSection tripId={trip.id} /> : null}
       </div>
 
       {canManage ? (

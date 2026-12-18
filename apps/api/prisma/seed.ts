@@ -763,6 +763,128 @@ async function seedSales(prisma: PrismaClient): Promise<string> {
   return `${purchases} box office sales (${tickets} tickets)`;
 }
 
+// ─── Stage 6: boarding ────────────────────────────────────────────────────────
+
+/**
+ * Extra trip of conductor@demo.com leaving about 45 minutes after the seed runs, with box office
+ * sales on several segments and a few passengers already on board, so the driver app has a trip
+ * inside the boarding window. Tries the shortest routes and the active vehicles until one fits
+ * the driver's and vehicle's free time; skipped when the driver already has a trip near now.
+ */
+async function seedBoardingDemo(prisma: PrismaClient): Promise<string> {
+  const driver = await prisma.user.findUniqueOrThrow({ where: { email: 'conductor@demo.com' } });
+  const seller = await prisma.user.findUniqueOrThrow({ where: { email: 'vendedor@demo.com' } });
+  const now = Date.now();
+  const near = await prisma.trip.count({
+    where: {
+      driverId: driver.id,
+      status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
+      departureAt: { gt: new Date(now - 3_600_000), lt: new Date(now + 2 * 3_600_000) },
+    },
+  });
+  if (near > 0) return 'boarding demo trip already there';
+
+  const departureAt = new Date(Math.ceil((now + 45 * 60_000) / 300_000) * 300_000);
+  const routes = await prisma.route.findMany({
+    include: { line: true, stops: { orderBy: { stopOrder: 'asc' } } },
+  });
+  routes.sort((a, b) => a.stops.at(-1)!.minutesFromStart - b.stops.at(-1)!.minutesFromStart);
+  const vehicles = await prisma.vehicle.findMany({
+    where: { status: 'ACTIVE' },
+    include: { layout: { include: { seats: true } } },
+  });
+
+  for (const route of routes) {
+    const last = route.stops.at(-1)!;
+    for (const vehicle of vehicles) {
+      let tripId: string;
+      try {
+        tripId = (
+          await prisma.trip.create({
+            data: {
+              routeId: route.id,
+              vehicleId: vehicle.id,
+              driverId: driver.id,
+              serviceDate: new Date(`${dateInBuenosAires(departureAt)}T00:00:00Z`),
+              departureAt,
+              arrivalAt: new Date(departureAt.getTime() + last.minutesFromStart * 60_000),
+            },
+          })
+        ).id;
+      } catch (error) {
+        // 23P01: the driver or the vehicle is busy then (trips EXCLUDE constraints).
+        if (String(error).includes('23P01')) continue;
+        throw error;
+      }
+
+      const numbers = vehicle.layout.seats.map((s) => s.seatNumber).sort((a, b) => a - b);
+      const mid = route.stops[Math.floor(route.stops.length / 2)]!;
+      const first = route.stops[0]!;
+      const sales: SaleSpec[] = [
+        { seats: numbers.slice(0, 6), from: first.stopOrder, to: last.stopOrder },
+        { seats: numbers.slice(6, 9), from: first.stopOrder, to: mid.stopOrder },
+        { seats: numbers.slice(6, 9), from: mid.stopOrder, to: last.stopOrder },
+      ];
+      let tickets = 0;
+      for (const [n, sale] of sales.entries()) {
+        const origin = route.stops.find((s) => s.stopOrder === sale.from)!;
+        const destination = route.stops.find((s) => s.stopOrder === sale.to)!;
+        const price = segmentPrice(
+          origin.fareFromStart.toString(),
+          destination.fareFromStart.toString(),
+        );
+        const buyer = PASSENGERS[(n + 3) % PASSENGERS.length]!;
+        const paidAt = new Date();
+        await prisma.purchase.create({
+          data: {
+            code: code('BL'),
+            sellerId: seller.id,
+            branchId: seller.branchId,
+            channel: 'BOX_OFFICE',
+            buyerName: `${buyer[0]} ${buyer[1]}`,
+            total: multiplyPrice(price, sale.seats.length),
+            status: 'PAID',
+            expiresAt: paidAt,
+            paidAt,
+            tickets: {
+              create: sale.seats.map((seatNumber, i) => {
+                const [firstName, lastName] = PASSENGERS[(n * 3 + i) % PASSENGERS.length]!;
+                // The first two passengers of the trip are already on board.
+                const boarded = n === 0 && i < 2;
+                return {
+                  code: code('TK'),
+                  tripId,
+                  seatNumber,
+                  fromOrder: sale.from,
+                  toOrder: sale.to,
+                  originStopId: origin.stopId,
+                  destinationStopId: destination.stopId,
+                  passengerFirstName: firstName,
+                  passengerLastName: lastName,
+                  docType: 'DNI',
+                  docNumber: String(30_000_000 + randomInt(9_999_999)),
+                  price,
+                  status: 'CONFIRMED',
+                  ...(boarded
+                    ? {
+                        boardingStatus: 'BOARDED' as const,
+                        boardedAt: paidAt,
+                        boardedStopOrder: sale.from,
+                      }
+                    : {}),
+                };
+              }),
+            },
+          },
+        });
+        tickets += sale.seats.length;
+      }
+      return `boarding demo trip ${route.line.code} at ${departureAt.toISOString()} (${tickets} tickets)`;
+    }
+  }
+  return 'boarding demo trip skipped: the demo driver has no free time now';
+}
+
 // ─── Stage 5: payments and online purchases ───────────────────────────────────
 
 /** Same format as the API's `newQrNonce` (tickets/qr.ts). */
@@ -978,11 +1100,12 @@ async function main(): Promise<void> {
     const stage2 = await seedFleetAndNetwork(prisma, passwordHash, terminalIds);
     const stage3 = await seedSchedules(prisma);
     const stage4 = await seedSales(prisma);
+    const boarding = await seedBoardingDemo(prisma);
     const cashPayments = await seedBoxOfficePayments(prisma);
     const online = await seedOnlinePurchases(prisma);
 
     console.log(
-      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}, ${cashPayments} cash payments, ${online} online purchases.`,
+      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}, ${cashPayments} cash payments, ${online} online purchases, ${boarding}.`,
     );
   } finally {
     await prisma.$disconnect();

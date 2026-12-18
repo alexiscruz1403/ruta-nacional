@@ -49,6 +49,13 @@ export function PublicHeader() {
                 >
                   Backoffice
                 </Link>
+              ) : user.role === 'DRIVER' ? (
+                <Link
+                  href="/driver"
+                  className="rounded-md px-3 py-2 font-semibold hover:bg-on-shell/10"
+                >
+                  Mis viajes
+                </Link>
               ) : null}
               <button
                 type="button"

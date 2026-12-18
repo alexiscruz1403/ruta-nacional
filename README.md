@@ -52,13 +52,17 @@ Los puertos (5433, 3001, 4001) no chocan con los otros proyectos del portfolio, 
 
 Todos con la contraseña `demo1234` (los crea `pnpm db:seed`):
 
-| Email                | Rol           | Ve en el backoffice                     |
-| -------------------- | ------------- | --------------------------------------- |
-| `admin@demo.com`     | Administrador | Todo                                    |
-| `operador@demo.com`  | Operaciones   | Tablero                                 |
-| `vendedor@demo.com`  | Vendedor      | Tablero (sucursal Casa central Retiro)  |
-| `conductor@demo.com` | Conductor     | La app de conductor llega en la Etapa 6 |
-| `cliente@demo.com`   | Cliente       | Mis compras llega en la Etapa 5         |
+| Email                | Rol           | Entra a                                               |
+| -------------------- | ------------- | ----------------------------------------------------- |
+| `admin@demo.com`     | Administrador | `/admin`, todo                                        |
+| `operador@demo.com`  | Operaciones   | `/admin`: red, flota, viajes y compras                |
+| `vendedor@demo.com`  | Vendedor      | `/admin`: ventanilla y compras de su sucursal         |
+| `conductor@demo.com` | Conductor     | `/driver`: sus viajes, pasajeros por parada y escáner |
+| `cliente@demo.com`   | Cliente       | Mis compras                                           |
+
+### App del conductor
+
+El seed le deja a `conductor@demo.com` un viaje que sale unos 45 minutos después de correrlo, con pasajeros vendidos: el embarque abre 2 horas antes de la salida y cierra 2 horas después de la llegada. Sin cámara, el escáner acepta el contenido del QR a mano: pegá en **Escanear → Ingresar el código a mano** el enlace de verificación que guarda el QR del boleto (`/verificar/…`).
 
 ## Scripts
 
