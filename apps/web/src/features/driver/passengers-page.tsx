@@ -63,6 +63,7 @@ function PassengerList({ tripId, data }: { tripId: string; data: TripPassengers 
   const [stopOrder, setStop] = useCurrentStop(
     tripId,
     data.stops.map((s) => s.stopOrder),
+    data.currentStopOrder,
   );
   const [tab, setTab] = useState<PassengerTab>('up');
   const [search, setSearch] = useState('');
