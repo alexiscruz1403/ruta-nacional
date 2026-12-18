@@ -62,6 +62,8 @@ test('a seller only sees the sales screens and gets a 403 screen elsewhere', asy
     await expect(rail.getByRole('link', { name: item })).toBeVisible();
   }
   await expect(rail.getByRole('link', { name: 'Usuarios' })).toHaveCount(0);
+  await expect(rail.getByRole('link', { name: 'Reportes' })).toHaveCount(0);
+  await expect(page.getByText(/Ventas de hoy en tu sucursal/i)).toBeVisible();
 
   await page.goto('/admin/usuarios');
   await expect(page.getByRole('heading', { level: 1, name: 'Sin permiso' })).toBeVisible();
@@ -239,6 +241,55 @@ test('the operator creates a schedule, generates its trip and assigns it', async
   await expect(assign).toBeHidden();
   await expect(page.getByText('Asignación guardada')).toBeVisible();
   await expect(page.getByText(/Falta asignar/)).toHaveCount(0);
+});
+
+test('the admin sees the dashboard figures of the day', async ({ page }) => {
+  await login(page, 'admin@demo.com');
+  await expect(page.getByRole('heading', { level: 1, name: 'Tablero' })).toBeVisible();
+  for (const figure of [/Ventas de hoy/i, /Boletos vendidos/i, /Ocupación de hoy/i]) {
+    await expect(page.getByText(figure).first()).toBeVisible();
+  }
+  await expect(page.getByRole('heading', { name: 'Ventas de la semana' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Salidas de hoy' })).toBeVisible();
+});
+
+test('the operator goes through the three reports and exports each one', async ({ page }) => {
+  await login(page, 'operador@demo.com', '/admin/reportes');
+  await expect(page.getByRole('heading', { level: 1, name: 'Reportes' })).toBeVisible();
+  const exportCsv = async (file: RegExp) => {
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Exportar CSV' }).click();
+    expect((await download).suggestedFilename()).toMatch(file);
+  };
+
+  await expect(page.getByRole('heading', { name: 'Por línea' })).toBeVisible();
+  await expect(page.getByRole('meter').first()).toBeVisible();
+  await exportCsv(/\.csv$/);
+
+  await page.getByRole('radio', { name: 'Ventas' }).click();
+  await expect(page).toHaveURL(/tab=ventas/);
+  await expect(page.getByRole('heading', { name: 'Ventas por día' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Canal' }).click();
+  await expect(page.getByRole('heading', { name: 'Ventas por canal' })).toBeVisible();
+  await exportCsv(/\.csv$/);
+
+  await page.getByRole('radio', { name: 'Puntualidad' }).click();
+  await expect(page.getByRole('heading', { name: 'Demora promedio por línea' })).toBeVisible();
+  await exportCsv(/\.csv$/);
+});
+
+test('a trip from the occupancy report shows its occupancy by segment', async ({ page }) => {
+  await login(page, 'admin@demo.com', '/admin/reportes');
+  await page.getByRole('heading', { name: 'Por viaje' }).waitFor();
+  await page
+    .getByRole('row')
+    .filter({ has: page.getByRole('meter') })
+    .last()
+    .click();
+  await expect(page).toHaveURL(/\/admin\/viajes\/[0-9a-f-]{36}/);
+  await expect(page.getByRole('heading', { name: 'Ocupación' })).toBeVisible();
+  await expect(page.getByRole('meter', { name: 'Ocupación promedio por tramo' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Pasajeros a bordo por tramo' })).toBeVisible();
 });
 
 test.describe('on mobile', () => {
