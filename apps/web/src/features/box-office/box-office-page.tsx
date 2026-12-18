@@ -39,6 +39,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { HoldClock } from '@/features/checkout/hold-clock';
 import { purchaseKey } from '@/features/checkout/use-purchase';
+import { useLiveSeats } from '@/features/trip-control/trip-control-api';
 import { ApiRequestError, api, toQuery } from '@/lib/api-client';
 import { formatMoney, formatTime, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -124,6 +125,7 @@ export function BoxOfficePage() {
     enabled: Boolean(tripId),
     placeholderData: keepPreviousData,
   });
+  useLiveSeats(tripId);
   // The seats held by this sale can be picked again.
   const mapSeats = useMemo<TripSeat[]>(
     () =>

@@ -31,6 +31,7 @@ import { CheckoutGrid } from '@/features/checkout/checkout-grid';
 import { HoldClock } from '@/features/checkout/hold-clock';
 import { PurchaseAside } from '@/features/checkout/purchase-aside';
 import { purchaseKey } from '@/features/checkout/use-purchase';
+import { useLiveSeats } from '@/features/trip-control/trip-control-api';
 import { ApiRequestError, api, toQuery } from '@/lib/api-client';
 import {
   dayOfInstant,
@@ -129,6 +130,8 @@ export function SeatSelection({
     },
     placeholderData: keepPreviousData,
   });
+  // Other buyers' holds and sales show up without reloading (Socket.IO, room trip:{id}).
+  useLiveSeats(tripId);
   // The buyer's own held seats can be picked again.
   const asOwn = useMemo(
     () => (list: TripSeat[]) =>
