@@ -258,8 +258,11 @@ describe('Boarding (e2e)', () => {
     await ticket(2, { from: 2 });
     const t = await ticket(3);
     await board(t.code, { status: 'BOARDED' }).expect(200);
+    // A trip that arrived more than 2 hours ago is over for the driver.
+    await createTrip(-13 * 60);
     const res = await ctx.http.get(`${API}/drivers/me/trips`).set(driver.auth).expect(200);
-    const [trip] = res.body as DriverTrip[];
-    expect(trip).toMatchObject({ id: tripId, sold: 3, boardingFirst: 2, boarded: 1 });
+    const trips = res.body as DriverTrip[];
+    expect(trips).toHaveLength(1);
+    expect(trips[0]).toMatchObject({ id: tripId, sold: 3, boardingFirst: 2, boarded: 1 });
   });
 });

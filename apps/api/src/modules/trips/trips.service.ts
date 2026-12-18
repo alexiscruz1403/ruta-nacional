@@ -15,6 +15,7 @@ import {
   type TripDetail,
   type TripSales,
   type TripSummary,
+  BOARDING_WINDOW_MINUTES,
   addDays,
   dateInBuenosAires,
   sumMoney,
@@ -211,6 +212,8 @@ export class TripsService {
         driverId: userId,
         status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
         serviceDate: { gte: toDbDate(today), lte: toDbDate(addDays(today, DRIVER_DAYS_AHEAD)) },
+        // Until trips can be finished (stage 7), one whose boarding closed is over for the driver.
+        arrivalAt: { gt: new Date(Date.now() - BOARDING_WINDOW_MINUTES * 60_000) },
       },
       include: tripInclude,
       orderBy: { departureAt: 'asc' },
