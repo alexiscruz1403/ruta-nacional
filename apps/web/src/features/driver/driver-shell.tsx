@@ -113,7 +113,7 @@ export function DriverShell({ children }: { children: ReactNode }) {
   }
   if (user.role !== 'DRIVER') {
     return (
-      <main id="contenido" className="mx-auto max-w-[480px] px-4">
+      <main id="contenido" tabIndex={-1} className="mx-auto max-w-[480px] px-4">
         <Forbidden role={user.role} home={homeFor(user)} />
       </main>
     );
@@ -122,6 +122,12 @@ export function DriverShell({ children }: { children: ReactNode }) {
   return (
     <OfflineProvider>
       <div className="min-h-dvh bg-ground">
+        <a
+          href="#contenido"
+          className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:bg-signal focus:p-2 focus:text-on-signal"
+        >
+          Saltar al contenido
+        </a>
         <div className="mx-auto w-full max-w-[480px] pb-[calc(84px+env(safe-area-inset-bottom))]">
           {children}
         </div>

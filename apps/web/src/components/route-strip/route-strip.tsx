@@ -108,6 +108,8 @@ export function RouteStrip({
               >
                 {s.name}
               </span>
+              {/* A real space, so the button is named "stop time" with its visible text. */}
+              {s.detail && !mini ? ' ' : null}
               {s.detail && !mini ? (
                 <span
                   className={cn(
@@ -133,7 +135,6 @@ export function RouteStrip({
                 <button
                   type="button"
                   aria-pressed={end}
-                  aria-label={s.detail ? `${s.name}, ${s.detail}` : s.name}
                   disabled={!enabled}
                   onClick={() => onPick?.(i)}
                   className={cn(

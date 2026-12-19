@@ -27,17 +27,17 @@ describe('RouteStrip', () => {
       />,
     );
     expect(screen.getByRole('group', { name: 'Elegí el tramo' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Rosario, 01:00' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Rosario 01:00' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('button', { name: 'Córdoba, 02:00' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Córdoba 02:00' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('button', { name: 'Retiro, 00:00' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Retiro 00:00' })).toBeDisabled();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Córdoba, 02:00' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Córdoba 02:00' }));
     expect(onPick).toHaveBeenCalledWith(2);
   });
 });

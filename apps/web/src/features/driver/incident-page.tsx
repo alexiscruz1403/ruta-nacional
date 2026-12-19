@@ -75,7 +75,7 @@ export function IncidentPage({ tripId }: { tripId: string }) {
   return (
     <>
       <DriverHeader title="Reportar incidencia" sub={title} back={`/driver/viajes/${tripId}`} />
-      <main id="contenido" className="flex flex-col gap-4 px-4 py-5">
+      <main id="contenido" tabIndex={-1} className="flex flex-col gap-4 px-4 py-5">
         {timeline.error ? (
           <Sheet>
             <ErrorState error={timeline.error} onRetry={() => void timeline.refetch()} />
