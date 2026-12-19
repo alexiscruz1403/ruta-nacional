@@ -32,6 +32,8 @@ const saved = (stopId: string, order: number, minutes: number, fare: string): Ro
   city: stopId,
   province: 'BA',
   isTerminal: false,
+  lat: null,
+  lng: null,
   stopOrder: order,
   minutesFromStart: minutes,
   dwellMinutes: 0,

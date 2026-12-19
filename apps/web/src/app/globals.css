@@ -321,6 +321,72 @@
   }
 }
 
+/* Leaflet maps (stops, terminals and routes): every color comes from the tokens. */
+.map-frame {
+  z-index: 0;
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  font-family: var(--font-sans);
+}
+[data-theme='dark'] .map-tiles {
+  filter: brightness(0.72) invert(1) contrast(0.9) hue-rotate(200deg) saturate(0.35);
+}
+.map-frame .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--paper) 85%, transparent);
+  color: var(--ink-2);
+}
+.map-frame .leaflet-control-attribution a {
+  color: var(--act);
+}
+.map-frame .leaflet-bar a {
+  background: var(--paper);
+  border-color: var(--rule);
+  color: var(--ink);
+}
+.map-frame .leaflet-bar a:hover {
+  background: var(--paper-2);
+}
+.map-frame .leaflet-tooltip {
+  background: var(--paper);
+  border-color: var(--rule);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+.map-frame .leaflet-tooltip-top::before {
+  border-top-color: var(--paper);
+}
+.map-route {
+  stroke: var(--series-1);
+}
+.map-pin span {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--paper);
+  border-radius: 50% 50% 50% 0;
+  background: var(--series-1);
+  box-shadow: var(--shadow-pop);
+  transform: rotate(-45deg);
+}
+.map-stop span {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 2px solid var(--series-1);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+.map-stop-end span {
+  background: var(--series-1);
+  color: var(--paper);
+}
+
 /* Box office ticket (docs/DESIGN.md §6.2): only the printable area goes to paper. */
 @media print {
   body * {

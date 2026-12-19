@@ -212,6 +212,9 @@ export interface RouteStop {
   city: string;
   province: string;
   isTerminal: boolean;
+  /** numeric(9,6) as a string; null when the stop has no coordinates. */
+  lat: string | null;
+  lng: string | null;
   stopOrder: number;
   minutesFromStart: number;
   dwellMinutes: number;

@@ -8,10 +8,11 @@ import {
   createTerminalSchema,
 } from '@boleteria/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useCallback, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { type z } from 'zod';
+import { LocationPicker } from '@/components/map/location-picker';
 import { ProvinceSelect } from '@/components/province-select';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/field';
@@ -49,6 +50,15 @@ export function TerminalForm({ open, onOpenChange, terminal }: Props) {
     },
   });
   const { errors } = form.formState;
+  const [lat, lng] = useWatch({ control: form.control, name: ['lat', 'lng'] });
+  const pickLocation = useCallback(
+    (la: string, ln: string) => {
+      const opts = { shouldDirty: true, shouldValidate: true };
+      form.setValue('lat', la, opts);
+      form.setValue('lng', ln, opts);
+    },
+    [form],
+  );
 
   const save = useMutation({
     mutationFn: (values: CreateTerminalInput) =>
@@ -131,6 +141,7 @@ export function TerminalForm({ open, onOpenChange, terminal }: Props) {
             </Select>
           )}
         </Field>
+        <LocationPicker lat={lat} lng={lng} onPick={pickLocation} />
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Latitud" error={errors.lat?.message} hint="Ej. -34.5889">
             {(p) => <Input inputMode="decimal" {...p} {...form.register('lat')} />}
