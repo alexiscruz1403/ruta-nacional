@@ -24,6 +24,7 @@ import { ApiRequestError, api } from '@/lib/api-client';
 import { usePanel } from '@/lib/use-panel';
 import { LineForm } from './line-form';
 import { RouteEditor } from './route-editor';
+import { RouteMapSection } from './route-map-section';
 
 function useRoute(id: string | undefined) {
   return useQuery({
@@ -91,6 +92,7 @@ export function LineDetailPage({ id }: { id: string }) {
       ) : (
         <div className="flex flex-col gap-5">
           <RouteHeader key={`${route.data.id}-${route.data.name}`} route={route.data} />
+          <RouteMapSection route={route.data} />
           <RouteEditor key={route.data.id} route={route.data} outbound={outbound.data ?? null} />
         </div>
       )}
