@@ -5,10 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { Notice } from '@/components/ui/notice';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { formatDateTime, formatTime } from '@/lib/format';
+import { useOnline } from '@/lib/offline/online';
+import { useSavedPurchase } from '@/lib/offline/saved-ticket';
 import { purchaseKey } from '../checkout/use-purchase';
 import { QrCode } from './qr-code';
 import { useLinkAccess } from './use-link-access';
@@ -18,17 +21,32 @@ import { useLinkAccess } from './use-link-access';
  * arrows to go through the purchase's tickets.
  */
 export function BoardingPass({ code, ticketCode }: { code: string; ticketCode: string }) {
-  const { user } = useAuth();
+  const { user, status } = useAuth();
   const link = useLinkAccess(code);
   const query = useQuery({
     queryKey: purchaseKey(code),
     queryFn: () => api<PurchaseDetail>(`/purchases/${encodeURIComponent(code)}`),
-    enabled: link.ready,
+    // After the session is back: the owner's purchase is not public.
+    enabled: link.ready && status !== 'loading',
   });
-  const purchase = query.data;
+  const online = useOnline();
+  const { saved, checked } = useSavedPurchase(code, query.data);
+  const unreachable = (e: unknown) => e instanceof ApiRequestError && e.status === 0;
+  // Without signal, the copy saved the last time it opened (docs/DESIGN.md §5.6).
+  const offline = !online || unreachable(query.error) || unreachable(link.error);
+  const purchase = query.data ?? (offline ? saved?.purchase : undefined);
+  const savedAt = !query.data && purchase ? saved?.savedAt : null;
   const back = purchase?.ownedByAccount && user ? `/cuenta/compras/${code}` : `/compra/${code}`;
 
   if (!purchase) {
+    if (offline && checked) {
+      return (
+        <EmptyState title="Sin conexión">
+          Este boleto todavía no está guardado en el teléfono. Abrilo una vez con señal y después
+          vas a poder verlo sin conexión.
+        </EmptyState>
+      );
+    }
     if (query.isError || link.error) {
       const error = link.error ?? query.error;
       const status = error instanceof ApiRequestError ? error.status : 0;
@@ -88,6 +106,12 @@ export function BoardingPass({ code, ticketCode }: { code: string; ticketCode: s
       <Link href={back} className="self-start font-semibold text-act underline">
         Volver a la compra
       </Link>
+      {savedAt ? (
+        <Notice tone="info" title="Sin conexión" className="w-full text-left">
+          Este es el boleto guardado el {formatDateTime(savedAt)}. Si cambió algo, lo vas a ver
+          cuando vuelva la señal.
+        </Notice>
+      ) : null}
       <div className="flex w-full flex-col items-center gap-4 rounded-xl border border-rule bg-paper p-5">
         <p className="font-display text-[20px] font-bold uppercase">
           {purchase.origin.name} a {purchase.destination.name}
@@ -118,7 +142,7 @@ export function BoardingPass({ code, ticketCode }: { code: string; ticketCode: s
       </div>
       <p className="inline-flex items-center gap-2 text-ink-2">
         <Sun aria-hidden className="size-[18px]" />
-        Subí el brillo de la pantalla para que lean el QR.
+        Subí el brillo de la pantalla para que lean el QR. Funciona sin conexión.
       </p>
       {tickets.length > 1 ? (
         <nav aria-label="Otros boletos de la compra" className="flex w-full justify-between gap-2">
