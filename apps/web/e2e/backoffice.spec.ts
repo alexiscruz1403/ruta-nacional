@@ -86,6 +86,49 @@ test('the admin creates a branch from the side panel', async ({ page }) => {
   await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
 });
 
+test('the admin finds the new branch in the audit log, in plain words', async ({ page }) => {
+  const name = `Sucursal auditada ${Date.now()}`;
+  await login(page, 'admin@demo.com', '/admin/sucursales');
+  await page.getByRole('button', { name: 'Nueva sucursal' }).click();
+  const panel = page.getByRole('dialog', { name: 'Nueva sucursal' });
+  await panel.getByLabel('Nombre').fill(name);
+  await panel.getByLabel('Ciudad').fill('Salta');
+  await panel.getByLabel('Dirección').fill('Belgrano 1');
+  await panel.getByRole('button', { name: 'Crear sucursal' }).click();
+  await expect(panel).toBeHidden();
+
+  await page
+    .getByRole('navigation', { name: 'Backoffice' })
+    .getByRole('link', { name: 'Auditoría' })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Auditoría' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Sobre' }).selectOption('branches');
+  const row = page.getByRole('row', { name: new RegExp(name) });
+  await expect(row).toContainText('Creó una sucursal');
+  await expect(row).toContainText('Marta Sosa');
+  await row.click();
+  const detail = page.getByRole('dialog', { name: 'Creó una sucursal' });
+  await expect(detail).toContainText('Administrador');
+
+  // Seeded entries read in Spanish too, never as codes.
+  await page.keyboard.press('Escape');
+  await page.getByRole('combobox', { name: 'Sobre' }).selectOption('purchases');
+  await expect(
+    page.getByRole('cell', { name: /Registró un pago en efectivo|La compra quedó pagada/ }).first(),
+  ).toBeVisible();
+  await expect(page.getByText('CASH_PAYMENT')).toHaveCount(0);
+});
+
+test('only admins open the audit log', async ({ page }) => {
+  await login(page, 'operador@demo.com');
+  await expect(page.getByRole('heading', { level: 1, name: 'Tablero' })).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Backoffice' }).getByRole('link', { name: 'Auditoría' }),
+  ).toHaveCount(0);
+  await page.goto('/admin/auditoria');
+  await expect(page.getByRole('heading', { level: 1, name: 'Sin permiso' })).toBeVisible();
+});
+
 test('the password field can be shown and hidden', async ({ page }) => {
   await page.goto('/login');
   const password = page.getByLabel('Contraseña', { exact: true });
