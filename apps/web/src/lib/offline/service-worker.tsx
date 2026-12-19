@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
+// Loaded with the driver layout so the install prompt is caught as soon as the browser fires it.
+import './install';
 
 /**
  * Registers public/sw.js, which keeps the driver app and the ticket to board available without
