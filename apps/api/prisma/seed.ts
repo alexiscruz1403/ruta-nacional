@@ -1723,6 +1723,178 @@ async function seedTodaySales(prisma: PrismaClient): Promise<string> {
 }
 
 /** Midnight in Buenos Aires of a day. */
+/**
+ * Audit log (SPEC §5, audit_logs) rebuilt from what the seed left: the network set up by the
+ * admin, the generated trips, the latest payments, refunds, resolved incidents and finished
+ * trips, each one at the time it happened. Skipped when the log already has entries.
+ */
+async function seedAuditLog(prisma: PrismaClient): Promise<number> {
+  if ((await prisma.auditLog.count()) > 0) return 0;
+  const admin = await prisma.user.findUniqueOrThrow({ where: { email: 'admin@demo.com' } });
+  const operator = await prisma.user.findUniqueOrThrow({ where: { email: 'operador@demo.com' } });
+  // Old box office sales of the history have no seller: the demo seller made them.
+  const seller = await prisma.user.findUniqueOrThrow({ where: { email: 'vendedor@demo.com' } });
+  const setupAt = zonedToUtcSeed(dateInBuenosAires(new Date(Date.now() - 40 * 86_400_000)));
+  const at = (minutes: number) => new Date(+setupAt + minutes * 60_000);
+  const rows: Prisma.AuditLogCreateManyInput[] = [];
+
+  const branches = await prisma.branch.findMany({ orderBy: { name: 'asc' } });
+  branches.forEach((b, i) =>
+    rows.push({
+      userId: admin.id,
+      action: 'CREATED',
+      entity: 'branches',
+      entityId: b.id,
+      meta: { name: b.name },
+      createdAt: at(10 + i),
+    }),
+  );
+  const lines = await prisma.line.findMany({ orderBy: { code: 'asc' } });
+  lines.forEach((l, i) =>
+    rows.push({
+      userId: operator.id,
+      action: 'CREATED',
+      entity: 'lines',
+      entityId: l.id,
+      meta: { code: l.code, name: l.name },
+      createdAt: at(60 + i * 5),
+    }),
+  );
+  const tripCount = await prisma.trip.count({ where: { scheduleId: { not: null } } });
+  rows.push({
+    userId: operator.id,
+    action: 'TRIPS_GENERATED',
+    entity: 'schedules',
+    meta: {
+      from: dateInBuenosAires(at(120)),
+      to: dateInBuenosAires(new Date(Date.now() + 30 * 86_400_000)),
+      created: tripCount,
+      unassigned: 0,
+      schedules: await prisma.schedule.count(),
+    },
+    createdAt: at(120),
+  });
+
+  const payments = await prisma.payment.findMany({
+    where: { status: { in: ['APPROVED', 'REFUNDED'] } },
+    include: { purchase: { select: { code: true, total: true, paidAt: true, sellerId: true } } },
+    orderBy: { createdAt: 'desc' },
+    take: 60,
+  });
+  for (const p of payments) {
+    const when = p.purchase.paidAt ?? p.createdAt;
+    const meta = { code: p.purchase.code, total: p.purchase.total.toFixed(2) };
+    if (p.provider === 'MERCADO_PAGO') {
+      rows.push({
+        action: 'PAID',
+        entity: 'purchases',
+        entityId: p.purchaseId,
+        meta: { ...meta, late: false },
+        createdAt: when,
+      });
+    } else {
+      rows.push({
+        userId: p.recordedById ?? p.purchase.sellerId ?? seller.id,
+        action: p.provider === 'CASH' ? 'CASH_PAYMENT' : 'CARD_PAYMENT',
+        entity: 'purchases',
+        entityId: p.purchaseId,
+        meta:
+          p.provider === 'CASH'
+            ? { ...meta, amountReceived: (p.amountReceived ?? p.amount).toFixed(2), change: '0.00' }
+            : meta,
+        createdAt: when,
+      });
+    }
+  }
+
+  const refunds = await prisma.refund.findMany({
+    include: { purchase: { select: { code: true } }, payment: { select: { provider: true } } },
+  });
+  for (const r of refunds) {
+    rows.push({
+      userId: r.requestedById,
+      action: 'REFUNDED',
+      entity: 'purchases',
+      entityId: r.purchaseId,
+      meta: {
+        code: r.purchase.code,
+        amount: r.amount.toFixed(2),
+        reason: r.reason,
+        provider: r.payment.provider,
+      },
+      createdAt: r.createdAt,
+    });
+  }
+
+  const tripMeta = (t: {
+    departureAt: Date;
+    route: { line: { code: string }; stops: { stop: { city: string } }[] };
+  }) => ({
+    lineCode: t.route.line.code,
+    departureAt: t.departureAt.toISOString(),
+    origin: t.route.stops[0]?.stop.city ?? null,
+    destination: t.route.stops.at(-1)?.stop.city ?? null,
+  });
+  const routeInclude = {
+    route: {
+      include: {
+        line: true,
+        stops: {
+          orderBy: { stopOrder: 'asc' as const },
+          include: { stop: { select: { city: true } } },
+        },
+      },
+    },
+  };
+
+  const incidents = await prisma.incident.findMany({
+    where: { resolvedAt: { not: null } },
+    include: { trip: { include: routeInclude } },
+    orderBy: { resolvedAt: 'desc' },
+    take: 20,
+  });
+  for (const i of incidents) {
+    rows.push({
+      userId: i.resolvedById,
+      action: 'RESOLVED',
+      entity: 'incidents',
+      entityId: i.id,
+      meta: { type: i.type, tripId: i.tripId, ...tripMeta(i.trip) },
+      createdAt: i.resolvedAt!,
+    });
+  }
+
+  const finished = await prisma.trip.findMany({
+    where: { status: 'FINISHED', actualDepartureAt: { not: null }, actualArrivalAt: { not: null } },
+    include: routeInclude,
+    orderBy: { departureAt: 'desc' },
+    take: 15,
+  });
+  for (const t of finished) {
+    rows.push(
+      {
+        userId: t.driverId,
+        action: 'STARTED',
+        entity: 'trips',
+        entityId: t.id,
+        meta: { ...tripMeta(t), noShow: 0 },
+        createdAt: t.actualDepartureAt!,
+      },
+      {
+        userId: t.driverId,
+        action: 'FINISHED',
+        entity: 'trips',
+        entityId: t.id,
+        meta: { ...tripMeta(t), noShow: 0 },
+        createdAt: t.actualArrivalAt!,
+      },
+    );
+  }
+
+  await prisma.auditLog.createMany({ data: rows });
+  return rows.length;
+}
+
 function zonedToUtcSeed(day: string): Date {
   return zonedToUtc(day, '00:00');
 }
@@ -1798,9 +1970,10 @@ async function main(): Promise<void> {
     const online = await seedOnlinePurchases(prisma);
     const history = await seedReportHistory(prisma);
     const todaySales = await seedTodaySales(prisma);
+    const audit = await seedAuditLog(prisma);
 
     console.log(
-      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}, ${cashPayments} cash payments, ${online} online purchases, ${boarding}, ${tracking}, ${history}, ${todaySales}.`,
+      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}, ${cashPayments} cash payments, ${online} online purchases, ${boarding}, ${tracking}, ${history}, ${todaySales}, ${audit} audit entries.`,
     );
   } finally {
     await prisma.$disconnect();
