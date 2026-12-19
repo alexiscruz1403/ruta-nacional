@@ -15,6 +15,7 @@ export * from './pagination';
 export * from './payments';
 export * from './provinces';
 export * from './reports';
+export * from './route-paths';
 export * from './routes';
 export * from './schedules';
 export * from './search';

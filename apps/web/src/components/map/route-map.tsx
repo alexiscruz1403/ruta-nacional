@@ -4,7 +4,7 @@ import L from 'leaflet';
 import { useEffect } from 'react';
 import { MapContainer, Marker, Polyline, Tooltip, useMap } from 'react-leaflet';
 import { OsmTiles } from './leaflet-base';
-import { ARGENTINA_CENTER, type RoutePoint } from './map-points';
+import { ARGENTINA_CENTER, type LatLng, type RoutePoint } from './map-points';
 
 const numbered = (order: number, end: boolean) =>
   L.divIcon({
@@ -14,8 +14,12 @@ const numbered = (order: number, end: boolean) =>
     iconAnchor: [13, 13],
   });
 
-/** The route as a line with its stops numbered by stop_order. */
-export function RouteMap({ points }: { points: RoutePoint[] }) {
+/**
+ * The route as a line with its stops numbered by stop_order. `path` is the real line through
+ * the waypoints of each leg; without it the stops are joined straight.
+ */
+export function RouteMap({ points, path }: { points: RoutePoint[]; path?: LatLng[] }) {
+  const line = path ?? points;
   return (
     <MapContainer
       center={points[0] ?? ARGENTINA_CENTER}
@@ -25,9 +29,9 @@ export function RouteMap({ points }: { points: RoutePoint[] }) {
     >
       <OsmTiles />
       <FitTo points={points} />
-      {points.length > 1 ? (
+      {line.length > 1 ? (
         <Polyline
-          positions={points}
+          positions={line}
           // A creation option: pathOptions go through setStyle, which ignores className.
           className="map-route"
           pathOptions={{ weight: 4 }}

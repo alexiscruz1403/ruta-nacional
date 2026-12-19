@@ -40,6 +40,12 @@ const envSchema = z.object({
   // production answers 503 to online checkout. The webhook secret comes from MP's dashboard.
   MP_ACCESS_TOKEN: optional(z.string()),
   MP_WEBHOOK_SECRET: optional(z.string()),
+  // OSRM server that traces the real path of the routes along the roads (OpenStreetMap data).
+  // The public demo server is fine for a few routes; heavy use should run its own.
+  OSRM_URL: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.url().default('https://router.project-osrm.org'),
+  ),
   // Signs ticket QRs and the purchase links of the emails. Unset, it is derived from
   // JWT_ACCESS_SECRET (rotating that one then invalidates QRs and links).
   SIGNING_SECRET: optional(z.string().min(32, 'SIGNING_SECRET necesita al menos 32 caracteres')),

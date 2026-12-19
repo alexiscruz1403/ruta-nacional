@@ -6,6 +6,13 @@ import {
 } from '@nestjs/common';
 import {
   type CreateLineInput,
+  type LatLngTuple,
+  type ReplaceRoutePathInput,
+  type RouteLeg,
+  type TraceRoutePathInput,
+  type TracedRoutePath,
+  consecutivePairs,
+  legKey,
   type CreateRouteInput,
   type Line,
   type ListLinesQuery,
@@ -22,10 +29,12 @@ import { isUniqueViolation } from '../../common/prisma/errors';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { OsrmService } from './osrm.service';
 
 const routeInclude = {
   line: true,
   stops: { orderBy: { stopOrder: 'asc' }, include: { stop: true } },
+  legs: true,
 } as const satisfies Prisma.RouteInclude;
 type RouteRow = Prisma.RouteGetPayload<{ include: typeof routeInclude }>;
 
@@ -39,7 +48,7 @@ const lineInclude = (onlyActiveRoutes: boolean) =>
   }) as const satisfies Prisma.LineInclude;
 type LineRow = Prisma.LineGetPayload<{ include: ReturnType<typeof lineInclude> }>;
 
-type RouteWithStops = Omit<RouteRow, 'line'>;
+type RouteWithStops = Omit<RouteRow, 'line' | 'legs'>;
 
 export function toRouteSummary(r: RouteWithStops): RouteSummary {
   const first = r.stops[0];
@@ -78,8 +87,31 @@ export function toRouteDetail(r: RouteRow): RouteDetail {
       boardingAllowed: rs.boardingAllowed,
       alightingAllowed: rs.alightingAllowed,
     })),
+    legs: legsInOrder(r),
   };
 }
+
+/** Saved legs whose stops are still consecutive, in stop order. */
+function legsInOrder(r: RouteRow): RouteLeg[] {
+  const byPair = new Map(r.legs.map((l) => [legKey(l), l]));
+  const legs: RouteLeg[] = [];
+  for (const { from, to } of consecutivePairs(r.stops)) {
+    const leg = byPair.get(legKey({ fromStopId: from.stopId, toStopId: to.stopId }));
+    if (leg) {
+      legs.push({
+        fromStopId: leg.fromStopId,
+        toStopId: leg.toStopId,
+        points: leg.points as LatLngTuple[],
+        source: leg.source,
+      });
+    }
+  }
+  return legs;
+}
+
+type Coordinate = { toString(): string } | null;
+const pointOf = (s: { lat: Coordinate; lng: Coordinate }): LatLngTuple | null =>
+  s.lat === null || s.lng === null ? null : [Number(s.lat.toString()), Number(s.lng.toString())];
 
 function toLine(l: LineRow): Line {
   return {
@@ -100,6 +132,7 @@ export class LinesService {
   constructor(
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
+    private readonly osrm: OsrmService,
   ) {}
 
   /** The public and the roles that do not manage the network only see what is active. */
@@ -280,6 +313,12 @@ export class LinesService {
           update: data,
         });
       }
+      // Legs whose stops are no longer next to each other lose their path; the rest keep it.
+      const pairs = consecutivePairs(input.stops).map(({ from, to }) => ({
+        fromStopId: from.stopId,
+        toStopId: to.stopId,
+      }));
+      await tx.routeLeg.deleteMany({ where: { routeId: id, NOT: { OR: pairs } } });
       await this.audit.record(
         {
           action: 'STOPS_REPLACED',
@@ -294,6 +333,85 @@ export class LinesService {
       );
     });
     return this.getRoute(id);
+  }
+
+  /** Replaces every leg of the path. Legs left out, or without points, are drawn straight. */
+  async replacePath(id: string, input: ReplaceRoutePathInput): Promise<RouteDetail> {
+    const route = await this.findRoute(id);
+    const pairs = new Set(
+      consecutivePairs(route.stops).map(({ from, to }) =>
+        legKey({ fromStopId: from.stopId, toStopId: to.stopId }),
+      ),
+    );
+    const wrong = input.legs
+      .map((leg, i) => ({ leg, i }))
+      .filter(({ leg }) => !pairs.has(legKey(leg)));
+    if (wrong.length > 0) {
+      throw new BadRequestException({
+        message: 'Hay tramos que no unen dos paradas seguidas del recorrido.',
+        details: wrong.map(({ i }) => ({
+          path: ['legs', i],
+          message: 'Estas paradas no van seguidas en el recorrido.',
+        })),
+      });
+    }
+    const legs = input.legs.filter((l) => l.points.length > 0);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.routeLeg.deleteMany({ where: { routeId: id } });
+      if (legs.length > 0) {
+        await tx.routeLeg.createMany({
+          data: legs.map((l) => ({
+            routeId: id,
+            fromStopId: l.fromStopId,
+            toStopId: l.toStopId,
+            points: l.points,
+            source: l.source,
+          })),
+        });
+      }
+      await this.audit.record(
+        {
+          action: 'PATH_UPDATED',
+          entity: 'routes',
+          entityId: id,
+          diff: { legs: [legsInOrder(route).length, legs.length] },
+          meta: { lineCode: route.line.code, direction: route.direction },
+        },
+        tx,
+      );
+    });
+    return this.getRoute(id);
+  }
+
+  /**
+   * Computes the road between consecutive stops with OSRM, without saving: the editor shows it
+   * and the operator saves it, maybe after adjusting it by hand.
+   */
+  async tracePath(id: string, input: TraceRoutePathInput): Promise<TracedRoutePath> {
+    const route = await this.findRoute(id);
+    let pairs = consecutivePairs(route.stops);
+    if (input.fromStopId && input.toStopId) {
+      pairs = pairs.filter(
+        (p) => p.from.stopId === input.fromStopId && p.to.stopId === input.toStopId,
+      );
+      if (pairs.length === 0) {
+        throw new BadRequestException('Estas paradas no van seguidas en el recorrido.');
+      }
+    }
+    const legs: RouteLeg[] = [];
+    const skipped: string[] = [];
+    // One request at a time: the public OSRM server allows about one per second.
+    for (const { from, to } of pairs) {
+      const a = pointOf(from.stop);
+      const b = pointOf(to.stop);
+      if (!a || !b) {
+        skipped.push(`${from.stop.name} → ${to.stop.name}`);
+        continue;
+      }
+      const points = await this.osrm.road(a, b);
+      legs.push({ fromStopId: from.stopId, toStopId: to.stopId, points, source: 'AUTO' });
+    }
+    return { legs, skipped };
   }
 
   private async findRoute(id: string): Promise<RouteRow> {

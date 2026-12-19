@@ -130,6 +130,8 @@ function whatOf(action: AuditAction, entity: AuditEntity, automatic: boolean): s
       return `Borró ${a}`;
     case 'STOPS_REPLACED':
       return 'Cambió las paradas de un recorrido';
+    case 'PATH_UPDATED':
+      return 'Cambió el trazado de un recorrido';
     case 'TRIPS_GENERATED':
       return 'Generó viajes';
     case 'ASSIGNED':
@@ -311,6 +313,14 @@ function actionDetails(entry: AuditLogEntry): string[] {
           ]
         : [];
     }
+    case 'PATH_UPDATED': {
+      const [before, after] = (entry.diff?.legs ?? []) as [unknown, unknown];
+      return typeof after === 'number'
+        ? [
+            `Ahora ${after === 1 ? 'sigue' : 'siguen'} el camino real ${plural(after, 'tramo')}${typeof before === 'number' ? ` (antes ${before})` : ''}.`,
+          ]
+        : [];
+    }
     case 'STOPS_REPLACED': {
       const [before, after] = (entry.diff?.stops ?? []) as [unknown, unknown];
       return typeof after === 'number'
@@ -346,7 +356,7 @@ function hrefOf(entry: AuditLogEntry): string | null {
 export function describeAudit(entry: AuditLogEntry): AuditSentence {
   const automatic = entry.user === null;
   const details = [...actionDetails(entry)];
-  if (entry.diff && entry.action !== 'STOPS_REPLACED') {
+  if (entry.diff && entry.action !== 'STOPS_REPLACED' && entry.action !== 'PATH_UPDATED') {
     for (const [field, [before, after]] of Object.entries(entry.diff)) {
       // Becoming inactive already reads in the action ("Dio de baja").
       if (field === 'active' && entry.action !== 'UPDATED') continue;

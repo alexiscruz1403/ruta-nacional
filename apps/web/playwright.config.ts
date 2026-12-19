@@ -23,6 +23,7 @@ const API_URL = `http://localhost:${API_PORT}`;
 const WEB_URL = `http://localhost:${WEB_PORT}`;
 const TEST_DB = process.env.DATABASE_URL_TEST;
 const CI = Boolean(process.env.CI);
+const OSRM_URL = 'http://127.0.0.1:4798';
 if (!TEST_DB?.match(/_test(\?|$)/)) {
   throw new Error('DATABASE_URL_TEST must point to a *_test database.');
 }
@@ -57,6 +58,12 @@ export default defineConfig({
   ],
   webServer: [
     {
+      // Fake OSRM: "Trazar por rutas" never calls the public server from the tests.
+      command: 'node e2e/fake-osrm.mjs',
+      url: `${OSRM_URL}/health`,
+      reuseExistingServer: false,
+    },
+    {
       command: CI ? 'node dist/main.js' : 'pnpm run build && node dist/main.js',
       cwd: '../api',
       url: `${API_URL}/api/v1/health`,
@@ -70,6 +77,7 @@ export default defineConfig({
         CORS_ORIGIN: WEB_URL,
         PUBLIC_WEB_URL: WEB_URL,
         SWAGGER_ENABLED: 'false',
+        OSRM_URL,
       },
     },
     {

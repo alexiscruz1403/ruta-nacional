@@ -17,3 +17,8 @@ export const RouteMap = dynamic(() => import('./route-map').then((m) => m.RouteM
   ssr: false,
   loading: loading('h-[320px]'),
 });
+
+export const RoutePathMap = dynamic(() => import('./route-path-map').then((m) => m.RoutePathMap), {
+  ssr: false,
+  loading: loading('h-[420px]'),
+});

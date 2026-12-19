@@ -323,6 +323,7 @@ model Route {
 
   line      Line        @relation(fields: [lineId], references: [id])
   stops     RouteStop[]
+  legs      RouteLeg[]
   schedules Schedule[]
   trips     Trip[]
 
@@ -346,12 +347,41 @@ model Stop {
 
   terminal    Terminal?   @relation(fields: [terminalId], references: [id], onDelete: SetNull)
   routeStops  RouteStop[]
+  legsFrom    RouteLeg[]  @relation("RouteLegFrom")
+  legsTo      RouteLeg[]  @relation("RouteLegTo")
   ticketsFrom Ticket[]    @relation("TicketOrigin")
   ticketsTo   Ticket[]    @relation("TicketDestination")
 
   // The autocomplete's trigram indexes are on immutable_unaccent(name|city|province) and live
   // only in the migration SQL: Prisma does not model expression indexes and leaves them alone.
   @@map("stops")
+}
+
+enum RoutePathSource {
+  AUTO
+  MANUAL
+}
+
+/// Shape of the road between two consecutive stops of a route: waypoints that are not stops,
+/// only there to draw the real path. Keyed by the stop pair, not the order, so reordering keeps
+/// the legs that still exist. A pair without a row is drawn as a straight line.
+model RouteLeg {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  routeId    String          @map("route_id") @db.Uuid
+  fromStopId String          @map("from_stop_id") @db.Uuid
+  toStopId   String          @map("to_stop_id") @db.Uuid
+  /// [[lat, lng], ...] between the two stops, ends excluded.
+  points     Json            @db.JsonB
+  source     RoutePathSource
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  route    Route @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  fromStop Stop  @relation("RouteLegFrom", fields: [fromStopId], references: [id], onDelete: Cascade)
+  toStop   Stop  @relation("RouteLegTo", fields: [toStopId], references: [id], onDelete: Cascade)
+
+  @@unique([routeId, fromStopId, toStopId])
+  @@map("route_legs")
 }
 
 /// UNIQUE (route_id, stop_order) is DEFERRABLE INITIALLY DEFERRED and lives in the migration SQL.

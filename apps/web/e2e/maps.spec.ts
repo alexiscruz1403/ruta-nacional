@@ -1,4 +1,5 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type APIRequestContext, type Page, expect, test } from '@playwright/test';
+import { type Line } from '@boleteria/shared';
 
 /** Demo admin from the seed (apps/api/prisma/seed.ts). */
 async function login(page: Page, next: string) {
@@ -38,4 +39,62 @@ test('the line shows its route on a map with numbered stops', async ({ page }) =
   await expect(
     page.getByText(/6 paradas, de Terminal de Retiro a Terminal de Córdoba/),
   ).toBeVisible();
+});
+
+/** Leaves the outbound L1 straight again, so each run starts from the seed. */
+async function straightenL1(request: APIRequestContext) {
+  const login = await request.post('/api/v1/auth/login', {
+    data: { email: 'admin@demo.com', password: 'demo1234' },
+  });
+  const auth = {
+    Authorization: `Bearer ${((await login.json()) as { accessToken: string }).accessToken}`,
+  };
+  const lines = (await (await request.get('/api/v1/lines?limit=50', { headers: auth })).json()) as {
+    data: Line[];
+  };
+  const l1 = lines.data.find((l) => l.code === 'L1')!;
+  const outbound = l1.routes.find((r) => r.direction === 'OUTBOUND')!;
+  const res = await request.put(`/api/v1/routes/${outbound.id}/path`, {
+    headers: auth,
+    data: { legs: [] },
+  });
+  expect(res.ok()).toBe(true);
+}
+
+test('the route path follows the roads and is adjusted by hand', async ({ page, request }) => {
+  await straightenL1(request);
+  await login(page, '/admin/lineas');
+  await page.getByText('Buenos Aires a Córdoba', { exact: true }).first().click();
+  await expect(page.getByText('Las paradas se unen en línea recta.')).toBeVisible();
+  await page.getByRole('button', { name: 'Editar trazado' }).click();
+
+  const legs = page.getByTestId('route-leg');
+  await expect(legs).toHaveCount(5);
+  await page.getByRole('button', { name: 'Trazar todo por rutas' }).click();
+  await expect(legs.filter({ hasText: 'por rutas' })).toHaveCount(5);
+
+  // The first leg goes back to straight, then gets one waypoint clicked on its line.
+  await legs
+    .first()
+    .getByRole('button', { name: /^Dejar en línea recta/ })
+    .click();
+  await expect(legs.first()).toContainText('en línea recta');
+  await legs.first().getByRole('button', { name: /^1\. / }).click();
+  const map = page.getByTestId('route-path-map');
+  const [a, b] = await Promise.all(
+    [0, 1].map((i) => map.locator('.map-stop').nth(i).boundingBox()),
+  );
+  await page.mouse.click((a!.x + b!.x + a!.width) / 2, (a!.y + b!.y + a!.height) / 2);
+  await expect(map.locator('.map-waypoint')).toHaveCount(1);
+  await expect(legs.first()).toContainText('ajustado a mano, 1 punto');
+
+  await page.getByRole('button', { name: 'Guardar trazado' }).click();
+  await expect(page.getByText('5 de 5 tramos siguen el camino real.')).toBeVisible();
+  const route = page.getByRole('img', { name: 'Mapa del recorrido' }).locator('path.map-route');
+  // A straight line has one vertex per stop; Leaflet smooths the rest by pixels, so only the
+  // waypoints that bend the line at this zoom are drawn.
+  const vertices = ((await route.getAttribute('d')) ?? '').match(/[ML]/g)?.length ?? 0;
+  expect(vertices).toBeGreaterThan(6);
+
+  await straightenL1(request);
 });
