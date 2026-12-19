@@ -1,5 +1,6 @@
 import { type APIRequestContext, type Page, expect, test } from '@playwright/test';
 import { type Paginated, type PurchaseDetail, type PurchaseListItem } from '@boleteria/shared';
+import { offerInstall } from './install-prompt';
 
 /** Demo users from the seed (apps/api/prisma/seed.ts). */
 const PASSWORD = 'demo1234';
@@ -73,4 +74,69 @@ test('the driver app is installable', async ({ page, request }) => {
   }
   await login(page, 'conductor@demo.com', /\/driver$/);
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/driver.webmanifest');
+});
+
+test.describe('install banner of the driver app', () => {
+  const banner = (page: Page) => page.getByTestId('install-banner');
+  const headerButton = (page: Page) => page.getByRole('button', { name: 'Instalar la app' });
+
+  test('opens the browser dialog from the page', async ({ page }) => {
+    await login(page, 'conductor@demo.com', /\/driver$/);
+    await expect(banner(page)).toHaveCount(0);
+    await offerInstall(page);
+    await expect(banner(page)).toBeVisible();
+    await expect(headerButton(page)).toBeVisible();
+    await banner(page).getByRole('button', { name: 'Instalar' }).click();
+    await expect(banner(page)).toHaveCount(0);
+    await expect(headerButton(page)).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __installPrompted?: boolean }).__installPrompted,
+      ),
+    ).toBe(true);
+  });
+
+  test('"Ahora no" hides the banner but keeps the header button', async ({ page }) => {
+    await login(page, 'conductor@demo.com', /\/driver$/);
+    await offerInstall(page);
+    await banner(page).getByRole('button', { name: 'Ahora no' }).click();
+    await expect(banner(page)).toHaveCount(0);
+    await expect(headerButton(page)).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await offerInstall(page);
+    await expect(headerButton(page)).toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
+  });
+
+  test('is not offered inside the installed app', async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = window.matchMedia.bind(window);
+      window.matchMedia = (query: string) =>
+        query === '(display-mode: standalone)'
+          ? ({ ...original(query), matches: true } as MediaQueryList)
+          : original(query);
+    });
+    await login(page, 'conductor@demo.com', /\/driver$/);
+    await offerInstall(page);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
+    await expect(headerButton(page)).toHaveCount(0);
+  });
+
+  test.describe('on an iPhone', () => {
+    test.use({
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+      viewport: { width: 390, height: 844 },
+    });
+
+    test('explains the two taps', async ({ page }) => {
+      await login(page, 'conductor@demo.com', /\/driver$/);
+      await expect(banner(page)).toContainText('Agregar a inicio');
+      await expect(headerButton(page)).toHaveCount(0);
+      await banner(page).getByRole('button', { name: 'Entendido' }).click();
+      await expect(banner(page)).toHaveCount(0);
+    });
+  });
 });

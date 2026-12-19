@@ -10,6 +10,7 @@ import { TripStatusTag } from '@/features/trips/trip-tags';
 import { formatDayLong, formatDayShort, formatTime, plural } from '@/lib/format';
 import { useDriverTrips } from './driver-api';
 import { DriverHeader } from './driver-header';
+import { InstallBanner } from './install-banner';
 
 const route = (t: DriverTrip) =>
   t.origin && t.destination ? `${t.origin} → ${t.destination}` : t.routeName;
@@ -87,6 +88,7 @@ export function TodayPage() {
     <>
       <DriverHeader title={`Hoy, ${formatDayLong(today)}`} sub={user?.fullName} />
       <main id="contenido" tabIndex={-1} className="flex flex-col gap-4 px-4 py-5">
+        <InstallBanner />
         {query.isPending ? (
           <div aria-busy="true" aria-label="Cargando tus viajes" className="flex flex-col gap-3">
             <div className="skeleton h-48 rounded-xl" />
