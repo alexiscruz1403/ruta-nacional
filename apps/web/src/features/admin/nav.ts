@@ -8,6 +8,7 @@ import {
   Bus,
   CalendarDays,
   Clock,
+  History,
   IdCard,
   LayoutDashboard,
   type LucideIcon,
@@ -107,6 +108,7 @@ export const NAV: NavGroup[] = [
       { href: '/admin/usuarios', label: 'Usuarios', icon: Users, roles: ['ADMIN'] },
       { href: '/admin/sucursales', label: 'Sucursales', icon: Building2, roles: ['ADMIN'] },
       { href: '/admin/terminales', label: 'Terminales', icon: Building, roles: ['ADMIN'] },
+      { href: '/admin/auditoria', label: 'Auditoría', icon: History, roles: ['ADMIN'] },
     ],
   },
 ];
