@@ -18,16 +18,29 @@ import { type RequestUser } from '../../common/auth/auth-user';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { addMinutes } from '../trips/trip-rules';
+import { AuditService } from '../audit/audit.service';
 
 const TRIP_NOT_FOUND = 'No encontramos el viaje.';
 
 export const controlInclude = {
-  route: { include: { stops: { orderBy: { stopOrder: 'asc' }, include: { stop: true } } } },
+  route: {
+    include: { line: true, stops: { orderBy: { stopOrder: 'asc' }, include: { stop: true } } },
+  },
   stopEvents: true,
 } as const satisfies Prisma.TripInclude;
 export type ControlTrip = Prisma.TripGetPayload<{ include: typeof controlInclude }>;
 
 type Tx = Prisma.TransactionClient;
+
+function controlMeta(trip: ControlTrip) {
+  const stops = trip.route.stops;
+  return {
+    lineCode: trip.route.line.code,
+    departureAt: trip.departureAt.toISOString(),
+    origin: stops[0]?.stop.city ?? null,
+    destination: stops.at(-1)?.stop.city ?? null,
+  };
+}
 
 /** Route stops of the trip joined with their recorded events, in order. */
 export function stopRows(trip: ControlTrip) {
@@ -67,6 +80,7 @@ export function currentStopOrder(trip: ControlTrip): number | null {
 @Injectable()
 export class TripControlService {
   constructor(
+    private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly events: EventEmitter2,
   ) {}
@@ -104,7 +118,17 @@ export class TripControlService {
         })),
         skipDuplicates: true,
       });
-      return this.noShowAt(tx, trip.id, first.stopOrder);
+      const noShow = await this.noShowAt(tx, trip.id, first.stopOrder);
+      await this.audit.record(
+        {
+          action: 'STARTED',
+          entity: 'trips',
+          entityId: trip.id,
+          meta: { ...controlMeta(trip), noShow },
+        },
+        tx,
+      );
+      return noShow;
     });
   }
 
@@ -175,6 +199,15 @@ export class TripControlService {
         where: { tripId: trip.id, status: 'CONFIRMED', boardingStatus: 'PENDING' },
         data: { boardingStatus: 'NO_SHOW' },
       });
+      await this.audit.record(
+        {
+          action: 'FINISHED',
+          entity: 'trips',
+          entityId: trip.id,
+          meta: { ...controlMeta(trip), noShow: count },
+        },
+        tx,
+      );
       return count;
     });
   }

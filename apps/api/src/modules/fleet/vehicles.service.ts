@@ -17,6 +17,7 @@ import { isUniqueViolation } from '../../common/prisma/errors';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FilesService } from '../files/files.service';
+import { AuditService } from '../audit/audit.service';
 
 const include = { layout: true, photo: true } as const;
 type VehicleRow = Prisma.VehicleGetPayload<{ include: typeof include }>;
@@ -28,6 +29,7 @@ export class VehiclesService {
   private readonly logger = new Logger(VehiclesService.name);
 
   constructor(
+    private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly files: FilesService,
   ) {}
@@ -72,6 +74,12 @@ export class VehiclesService {
     if (input.photoFileId) await this.files.requireUploaded(input.photoFileId, 'VEHICLE_PHOTO');
     try {
       const row = await this.prisma.vehicle.create({ data: { ...input, capacity }, include });
+      await this.audit.record({
+        action: 'CREATED',
+        entity: 'vehicles',
+        entityId: row.id,
+        meta: { plate: row.plate, internalNumber: row.internalNumber },
+      });
       return this.toVehicle(row);
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException(PLATE_TAKEN);
@@ -90,6 +98,13 @@ export class VehiclesService {
         include,
       });
       await this.removeReplacedPhoto(current.photoFileId, input.photoFileId);
+      await this.audit.recordChange(
+        'vehicles',
+        id,
+        current,
+        { ...input, ...(capacity === undefined ? {} : { capacity }) },
+        { plate: row.plate, internalNumber: row.internalNumber },
+      );
       return this.toVehicle(row);
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException(PLATE_TAKEN);
@@ -99,8 +114,15 @@ export class VehiclesService {
 
   /** Vehicles are never hard deleted: trips will point to them. */
   async deactivate(id: string): Promise<void> {
-    await this.find(id);
+    const current = await this.find(id);
     await this.prisma.vehicle.update({ where: { id }, data: { status: 'INACTIVE' } });
+    await this.audit.recordChange(
+      'vehicles',
+      id,
+      current,
+      { status: 'INACTIVE' as const },
+      { plate: current.plate, internalNumber: current.internalNumber },
+    );
   }
 
   private async capacityOf(layoutId: string): Promise<number> {

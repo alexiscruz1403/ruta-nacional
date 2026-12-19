@@ -11,6 +11,7 @@ import {
   type Role,
   type UpdateUserInput,
   type User,
+  diffOf,
 } from '@boleteria/shared';
 import { hash } from 'argon2';
 import { pageArgs, paginated } from '../../common/dto/pagination';
@@ -18,8 +19,20 @@ import { isUniqueViolation } from '../../common/prisma/errors';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuthService } from '../auth/auth.service';
+import { AuditService } from '../audit/audit.service';
 
 type UserRow = Prisma.UserGetPayload<{ include: { branch: true } }>;
+
+/** Fields of a user that the audit log compares (never the password hash). */
+const USER_AUDIT_FIELDS = [
+  'fullName',
+  'email',
+  'role',
+  'branchId',
+  'phone',
+  'docNumber',
+  'active',
+] as const;
 
 export function toUser(u: UserRow): User {
   return {
@@ -54,6 +67,7 @@ export function assertSellerBranch(role: Role, branchId: string | null | undefin
 @Injectable()
 export class UsersService {
   constructor(
+    private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly auth: AuthService,
   ) {}
@@ -97,6 +111,12 @@ export class UsersService {
         data: { ...data, passwordHash: await hash(password), emailVerifiedAt: new Date() },
         include: { branch: true },
       });
+      await this.audit.record({
+        action: 'CREATED',
+        entity: 'users',
+        entityId: row.id,
+        meta: { fullName: row.fullName, email: row.email, role: row.role },
+      });
       return toUser(row);
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException(EMAIL_TAKEN);
@@ -123,6 +143,18 @@ export class UsersService {
       });
       // The access token carries the role: a new role or password needs a new session.
       if (password || role !== current.role) await this.auth.revokeAllSessions(id);
+      await this.audit.record({
+        action: 'UPDATED',
+        entity: 'users',
+        entityId: id,
+        // The password never reaches the log: only that it changed.
+        diff: diffOf(current, data, USER_AUDIT_FIELDS),
+        meta: {
+          fullName: row.fullName,
+          email: row.email,
+          ...(password ? { passwordChanged: true } : {}),
+        },
+      });
       return toUser(row);
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException(EMAIL_TAKEN);
@@ -134,13 +166,23 @@ export class UsersService {
     if (actorId === id && !active) {
       throw new BadRequestException('No podés desactivar tu propio usuario.');
     }
-    await this.find(id);
+    const current = await this.find(id);
     const row = await this.prisma.user.update({
       where: { id },
       data: { active },
       include: { branch: true },
     });
     if (!active) await this.auth.revokeAllSessions(id);
+    await this.audit.recordChange(
+      'users',
+      id,
+      current,
+      { active },
+      {
+        fullName: row.fullName,
+        email: row.email,
+      },
+    );
     return toUser(row);
   }
 

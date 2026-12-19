@@ -24,6 +24,7 @@ import { MailService } from '../mail/mail.service';
 import { cancellationMessage, lateRefundMessage, tripCancelledMessage } from '../mail/templates';
 import { purchaseLinkToken } from '../tickets/purchase-link';
 import { MERCADO_PAGO_CLIENT, type MercadoPagoClient } from './mercado-pago.client';
+import { AuditService } from '../audit/audit.service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -44,6 +45,7 @@ export class RefundsService {
   private readonly webUrl: string;
 
   constructor(
+    private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly booking: BookingService,
     private readonly company: CompanyService,
@@ -112,6 +114,21 @@ export class RefundsService {
             )
           : null;
       await this.updateStatus(tx, purchase.id);
+      await this.audit.record(
+        {
+          action: 'TICKETS_CANCELLED',
+          entity: 'purchases',
+          entityId: purchase.id,
+          meta: {
+            code: purchase.code,
+            tickets: tickets.map((t) => t.code),
+            seats: tickets.map((t) => t.seatNumber),
+            refund: quote.total,
+            withinPolicy: quote.withinPolicy,
+          },
+        },
+        tx,
+      );
       return refund?.id ?? null;
     });
 
@@ -288,7 +305,7 @@ export class RefundsService {
     requestedById: string | null | undefined,
   ) {
     const payment = await approvedPayment(tx, purchaseId);
-    return tx.refund.create({
+    const refund = await tx.refund.create({
       data: {
         purchaseId,
         paymentId: payment.id,
@@ -299,6 +316,21 @@ export class RefundsService {
         status: payment.provider === 'MERCADO_PAGO' ? 'PENDING' : 'DONE',
       },
     });
+    const { code } = await tx.purchase.findUniqueOrThrow({
+      where: { id: purchaseId },
+      select: { code: true },
+    });
+    // Every refund path goes through here: manual, cancellation, cancelled trip, late payment.
+    await this.audit.record(
+      {
+        action: 'REFUNDED',
+        entity: 'purchases',
+        entityId: purchaseId,
+        meta: { code, amount, reason, provider: payment.provider },
+      },
+      tx,
+    );
+    return refund;
   }
 
   /**

@@ -38,6 +38,7 @@ import {
 } from './mercado-pago.client';
 import { RefundsService, lockPurchase } from './refunds.service';
 import { isValidWebhookSignature } from './webhook-signature';
+import { AuditService } from '../audit/audit.service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -71,6 +72,7 @@ export class PaymentsService {
   private readonly webhookSecret: string | undefined;
 
   constructor(
+    private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly booking: BookingService,
     private readonly refunds: RefundsService,
@@ -299,6 +301,25 @@ export class PaymentsService {
           recordedById: actor.user?.id ?? null,
         },
       });
+      await this.audit.record(
+        {
+          action: input.method === 'CASH' ? 'CASH_PAYMENT' : 'CARD_PAYMENT',
+          entity: 'purchases',
+          entityId: purchase.id,
+          meta: {
+            code,
+            total,
+            tickets: held.length,
+            ...(input.method === 'CASH'
+              ? {
+                  amountReceived: input.amountReceived,
+                  change: changeDue(total, input.amountReceived),
+                }
+              : { operationNumber: input.operationNumber }),
+          },
+        },
+        tx,
+      );
     });
     if (outcome !== 'confirmed') throw new ConflictException(HOLD_EXPIRED);
     return this.booking.get(code, actor);
@@ -369,7 +390,24 @@ export class PaymentsService {
         if (status !== 'PENDING_PAYMENT' && first.trip.departureAt <= new Date()) {
           return 'unavailable' as const;
         }
-        if (record) await record(tx);
+        if (record) {
+          await record(tx);
+        } else {
+          // Online payment, confirmed by Mercado Pago (webhook, reconciliation or simulator).
+          const { code, total } = await tx.purchase.findUniqueOrThrow({
+            where: { id: purchaseId },
+            select: { code: true, total: true },
+          });
+          await this.audit.record(
+            {
+              action: 'PAID',
+              entity: 'purchases',
+              entityId: purchaseId,
+              meta: { code, total: total.toFixed(2), late: status !== 'PENDING_PAYMENT' },
+            },
+            tx,
+          );
+        }
         await tx.ticket.updateMany({
           where: { purchaseId, status: { in: ['HELD', 'EXPIRED'] } },
           data: { status: 'CONFIRMED', holdExpiresAt: null },

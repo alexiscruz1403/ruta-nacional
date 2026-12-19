@@ -20,6 +20,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { FilesService } from '../files/files.service';
 import { StorageService } from '../storage/storage.service';
 import { TripControlService } from './trip-control.service';
+import { AuditService } from '../audit/audit.service';
 
 const incidentInclude = {
   trip: {
@@ -45,6 +46,7 @@ const NOT_FOUND = 'No encontramos la incidencia.';
 @Injectable()
 export class IncidentsService {
   constructor(
+    private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly control: TripControlService,
     private readonly files: FilesService,
@@ -128,12 +130,28 @@ export class IncidentsService {
 
   /** Idempotent: resolving a resolved incident returns it as it is. */
   async resolve(id: string, user: RequestUser): Promise<Incident> {
-    await this.prisma.incident.updateMany({
+    const { count } = await this.prisma.incident.updateMany({
       where: { id, resolvedAt: null },
       data: { resolvedAt: new Date(), resolvedById: user.id },
     });
     const row = await this.prisma.incident.findUnique({ where: { id }, include: incidentInclude });
     if (!row) throw new NotFoundException(NOT_FOUND);
+    if (count > 0) {
+      const stops = row.trip.route.stops;
+      await this.audit.record({
+        action: 'RESOLVED',
+        entity: 'incidents',
+        entityId: row.id,
+        meta: {
+          type: row.type,
+          tripId: row.tripId,
+          lineCode: row.trip.route.line.code,
+          departureAt: row.trip.departureAt.toISOString(),
+          origin: stops[0]?.stop.city ?? null,
+          destination: stops.at(-1)?.stop.city ?? null,
+        },
+      });
+    }
     this.emit(row);
     return this.toIncident(row);
   }

@@ -5,11 +5,13 @@ import {
   type SeatLayout,
   type SeatLayoutInput,
   type SeatLayoutSummary,
+  diffOf,
   numberSeats,
 } from '@boleteria/shared';
 import { pageArgs, paginated } from '../../common/dto/pagination';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 
 const summaryInclude = {
   decks: { orderBy: { deck: 'asc' } },
@@ -56,7 +58,10 @@ function deckRows(input: SeatLayoutInput) {
 
 @Injectable()
 export class SeatLayoutsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async list(q: ListSeatLayoutsQuery): Promise<Paginated<SeatLayoutSummary>> {
     const where: Prisma.SeatLayoutWhereInput = q.q
@@ -89,7 +94,14 @@ export class SeatLayoutsService {
       },
       include: detailInclude,
     });
-    return toSeatLayout(row);
+    const layout = toSeatLayout(row);
+    await this.audit.record({
+      action: 'CREATED',
+      entity: 'seat_layouts',
+      entityId: row.id,
+      meta: { name: layout.name, capacity: layout.capacity },
+    });
+    return layout;
   }
 
   /**
@@ -97,7 +109,7 @@ export class SeatLayoutsService {
    * take the new capacity in the same transaction.
    */
   async update(id: string, input: SeatLayoutInput): Promise<SeatLayout> {
-    await this.get(id);
+    const before = await this.get(id);
     const numbered = numberSeats(input.seats);
     await this.prisma.$transaction([
       this.prisma.layoutSeat.deleteMany({ where: { layoutId: id } }),
@@ -115,7 +127,19 @@ export class SeatLayoutsService {
         data: { capacity: numbered.length },
       }),
     ]);
-    return this.get(id);
+    const after = await this.get(id);
+    await this.audit.record({
+      action: 'UPDATED',
+      entity: 'seat_layouts',
+      entityId: id,
+      diff: diffOf(
+        { name: before.name, capacity: before.capacity },
+        { name: after.name, capacity: after.capacity },
+        ['name', 'capacity'],
+      ),
+      meta: { name: after.name, capacity: after.capacity },
+    });
+    return after;
   }
 
   async remove(id: string): Promise<void> {
@@ -128,5 +152,11 @@ export class SeatLayoutsService {
       );
     }
     await this.prisma.seatLayout.delete({ where: { id } });
+    await this.audit.record({
+      action: 'DELETED',
+      entity: 'seat_layouts',
+      entityId: id,
+      meta: { name: layout.name, capacity: layout.capacity },
+    });
   }
 }

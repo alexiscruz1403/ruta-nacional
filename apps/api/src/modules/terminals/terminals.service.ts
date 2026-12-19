@@ -14,6 +14,7 @@ import {
 import { pageArgs, paginated } from '../../common/dto/pagination';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 
 type TerminalRow = Prisma.TerminalGetPayload<{ include: { branch: true } }>;
 
@@ -57,7 +58,10 @@ export function toTerminal(t: TerminalRow): Terminal {
 
 @Injectable()
 export class TerminalsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   /** `onlyActive` is forced for the public and for roles that do not manage terminals. */
   async list(q: ListTerminalsQuery, onlyActive: boolean): Promise<Paginated<Terminal>> {
@@ -92,6 +96,15 @@ export class TerminalsService {
     const row = await this.prisma.$transaction(async (tx) => {
       const terminal = await tx.terminal.create({ data: input, include: { branch: true } });
       await tx.stop.create({ data: { ...stopData(terminal), terminalId: terminal.id } });
+      await this.audit.record(
+        {
+          action: 'CREATED',
+          entity: 'terminals',
+          entityId: terminal.id,
+          meta: { name: terminal.name },
+        },
+        tx,
+      );
       return terminal;
     });
     return toTerminal(row);
@@ -99,7 +112,7 @@ export class TerminalsService {
 
   /** Changes reach the terminal's stop (name, place, coordinates and status). */
   async update(id: string, input: UpdateTerminalInput): Promise<Terminal> {
-    await this.find(id);
+    const before = await this.find(id);
     await this.assertBranch(input.branchId);
     if (input.active === false) await this.assertNotInRoutes(id);
     const row = await this.prisma.$transaction(async (tx) => {
@@ -109,6 +122,14 @@ export class TerminalsService {
         include: { branch: true },
       });
       await this.syncStop(tx, terminal);
+      await this.audit.recordChange(
+        'terminals',
+        id,
+        before,
+        input,
+        { name: terminal.name },
+        { db: tx },
+      );
       return terminal;
     });
     return toTerminal(row);
@@ -116,11 +137,19 @@ export class TerminalsService {
 
   /** Soft delete of the terminal and its stop, unless the stop is in an active route. */
   async deactivate(id: string): Promise<void> {
-    await this.find(id);
+    const before = await this.find(id);
     await this.assertNotInRoutes(id);
     await this.prisma.$transaction(async (tx) => {
       const terminal = await tx.terminal.update({ where: { id }, data: { active: false } });
       await this.syncStop(tx, terminal);
+      await this.audit.recordChange(
+        'terminals',
+        id,
+        before,
+        { active: false },
+        { name: terminal.name },
+        { db: tx },
+      );
     });
   }
 

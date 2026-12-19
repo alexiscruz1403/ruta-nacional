@@ -21,6 +21,24 @@ import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ASSIGNMENT_TAKEN, fromDbDate, fromDbTime, toDbDate, toDbTime } from '../trips/trip-rules';
 import { TripGeneratorService, scheduleTimes } from './trip-generator.service';
+import { AuditService } from '../audit/audit.service';
+
+/** Fields of a schedule the audit log compares, as the web shows them. */
+const SCHEDULE_AUDIT_FIELDS = [
+  'firstDeparture',
+  'lastDeparture',
+  'frequencyMinutes',
+  'daysOfWeek',
+  'validFrom',
+  'validTo',
+  'defaultVehicleLabel',
+  'defaultDriverName',
+  'active',
+] as const;
+
+function scheduleMeta(s: Schedule) {
+  return { lineCode: s.lineCode, direction: s.direction, firstDeparture: s.firstDeparture };
+}
 
 const include = {
   route: {
@@ -89,6 +107,7 @@ const fieldError = (path: string, message: string) =>
 @Injectable()
 export class SchedulesService {
   constructor(
+    private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly generator: TripGeneratorService,
   ) {}
@@ -144,7 +163,14 @@ export class SchedulesService {
       data: { routeId: input.routeId, ...toData(input) },
       include,
     });
-    return toSchedule(row, null);
+    const schedule = toSchedule(row, null);
+    await this.audit.record({
+      action: 'CREATED',
+      entity: 'schedules',
+      entityId: row.id,
+      meta: scheduleMeta(schedule),
+    });
+    return schedule;
   }
 
   /**
@@ -156,6 +182,7 @@ export class SchedulesService {
    */
   async update(id: string, input: UpdateScheduleInput): Promise<Schedule> {
     const current = await this.find(id);
+    const before = await this.get(id);
     await this.checkDefaults(input);
     const { applyToGeneratedTrips, active } = input;
 
@@ -221,17 +248,24 @@ export class SchedulesService {
         if (isExclusionViolation(error)) throw new ConflictException(ASSIGNMENT_TAKEN);
         throw error;
       });
-    return this.get(id);
+    const after = await this.get(id);
+    await this.audit.recordChange('schedules', id, before, after, scheduleMeta(after), {
+      fields: SCHEDULE_AUDIT_FIELDS,
+    });
+    return after;
   }
 
   /** Trips point to their schedule, so it is only deactivated. */
   async deactivate(id: string): Promise<void> {
-    await this.find(id);
+    const before = await this.get(id);
     await this.prisma.schedule.update({ where: { id }, data: { active: false } });
+    await this.audit.recordChange('schedules', id, before, { active: false }, scheduleMeta(before));
   }
 
-  generate(input: GenerateTripsInput): Promise<GenerateTripsResult> {
-    return this.generator.generate(input);
+  async generate(input: GenerateTripsInput): Promise<GenerateTripsResult> {
+    const result = await this.generator.generate(input);
+    await this.recordGenerated(result, null);
+    return result;
   }
 
   async generateOne(
@@ -242,7 +276,30 @@ export class SchedulesService {
     if (!schedule.active) {
       throw new BadRequestException('El horario está inactivo: activalo para generar viajes.');
     }
-    return this.generator.generate({ ...input, scheduleIds: [id] });
+    const result = await this.generator.generate({ ...input, scheduleIds: [id] });
+    await this.recordGenerated(result, toSchedule(schedule, null));
+    return result;
+  }
+
+  /** One entry per generation run that created trips (dry runs are not actions). */
+  private async recordGenerated(
+    result: GenerateTripsResult,
+    schedule: Schedule | null,
+  ): Promise<void> {
+    if (result.dryRun || result.created === 0) return;
+    await this.audit.record({
+      action: 'TRIPS_GENERATED',
+      entity: 'schedules',
+      entityId: schedule?.id ?? null,
+      meta: {
+        ...(schedule ? scheduleMeta(schedule) : {}),
+        from: result.from,
+        to: result.to,
+        created: result.created,
+        unassigned: result.unassigned,
+        schedules: result.schedules.length,
+      },
+    });
   }
 
   /** The defaults have to exist; whether they are fit for each trip is decided per trip. */
