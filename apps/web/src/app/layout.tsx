@@ -32,7 +32,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es-AR" className={`${barlow.variable} ${barlowCondensed.variable}`}>
+    <html
+      lang="es-AR"
+      className={`${barlow.variable} ${barlowCondensed.variable}`}
+      // next-themes sets data-theme before hydration
+      suppressHydrationWarning
+    >
       <body>
         <Providers>{children}</Providers>
       </body>
