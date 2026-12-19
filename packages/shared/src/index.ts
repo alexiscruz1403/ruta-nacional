@@ -10,6 +10,7 @@ export * from './drivers';
 export * from './files';
 export * from './lines';
 export * from './money';
+export * from './offline';
 export * from './pagination';
 export * from './payments';
 export * from './provinces';

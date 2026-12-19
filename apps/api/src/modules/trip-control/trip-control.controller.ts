@@ -7,6 +7,7 @@ import {
   type TripTimeline,
   createIncidentSchema,
   listIncidentsQuerySchema,
+  tripControlSchema,
 } from '@boleteria/shared';
 import { createZodDto } from 'nestjs-zod';
 import { type RequestUser } from '../../common/auth/auth-user';
@@ -18,6 +19,7 @@ import { TripControlService } from './trip-control.service';
 
 class CreateIncidentDto extends createZodDto(createIncidentSchema) {}
 class ListIncidentsQueryDto extends createZodDto(listIncidentsQuerySchema) {}
+class TripControlDto extends createZodDto(tripControlSchema) {}
 
 /** Trip control (SPEC §7). Drivers only reach the trips assigned to them. */
 @ApiTags('trip-control')
@@ -34,18 +36,20 @@ export class TripControlController {
   @Post('start')
   start(
     @Param('id', UuidPipe) id: string,
+    @Body() body: TripControlDto,
     @CurrentUser() user: RequestUser,
   ): Promise<TripControlResult> {
-    return this.control.start(id, user);
+    return this.control.start(id, user, body.occurredAt);
   }
 
   @Post('stops/:routeStopId/arrive')
   arrive(
     @Param('id', UuidPipe) id: string,
     @Param('routeStopId', UuidPipe) routeStopId: string,
+    @Body() body: TripControlDto,
     @CurrentUser() user: RequestUser,
   ): Promise<TripControlResult> {
-    return this.control.arrive(id, routeStopId, user);
+    return this.control.arrive(id, routeStopId, user, body.occurredAt);
   }
 
   /** Pending passengers that get on at the stop become NO_SHOW. */
@@ -53,18 +57,20 @@ export class TripControlController {
   depart(
     @Param('id', UuidPipe) id: string,
     @Param('routeStopId', UuidPipe) routeStopId: string,
+    @Body() body: TripControlDto,
     @CurrentUser() user: RequestUser,
   ): Promise<TripControlResult> {
-    return this.control.depart(id, routeStopId, user);
+    return this.control.depart(id, routeStopId, user, body.occurredAt);
   }
 
   /** IN_PROGRESS → FINISHED; every pending passenger becomes NO_SHOW. */
   @Post('finish')
   finish(
     @Param('id', UuidPipe) id: string,
+    @Body() body: TripControlDto,
     @CurrentUser() user: RequestUser,
   ): Promise<TripControlResult> {
-    return this.control.finish(id, user);
+    return this.control.finish(id, user, body.occurredAt);
   }
 
   /** Estimated vs. actual times by stop, and the current delay. */

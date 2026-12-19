@@ -19,6 +19,7 @@ import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { addMinutes } from '../trips/trip-rules';
 import { AuditService } from '../audit/audit.service';
+import { eventTime } from './event-time';
 
 const TRIP_NOT_FOUND = 'No encontramos el viaje.';
 
@@ -90,8 +91,8 @@ export class TripControlService {
   }
 
   /** SCHEDULED → IN_PROGRESS. Leaving the first stop: who did not get on there is a no show. */
-  start(id: string, user: RequestUser): Promise<TripControlResult> {
-    return this.change(id, user, async (tx, trip, now) => {
+  start(id: string, user: RequestUser, occurredAt?: string): Promise<TripControlResult> {
+    return this.change(id, user, occurredAt, async (tx, trip, now) => {
       if (trip.status !== 'SCHEDULED') throw new ConflictException(statusMessage(trip.status));
       if (!trip.vehicleId || !trip.driverId) {
         throw new ConflictException('Asigná vehículo y conductor antes de iniciar el viaje.');
@@ -133,8 +134,13 @@ export class TripControlService {
   }
 
   /** "Llegué a Y": the next stop, or a later one (the ones in between are skipped). */
-  arrive(id: string, routeStopId: string, user: RequestUser): Promise<TripControlResult> {
-    return this.change(id, user, async (tx, trip, now) => {
+  arrive(
+    id: string,
+    routeStopId: string,
+    user: RequestUser,
+    occurredAt?: string,
+  ): Promise<TripControlResult> {
+    return this.change(id, user, occurredAt, async (tx, trip, now) => {
       this.assertInProgress(trip);
       const rows = stopRows(trip);
       const target = this.stopOf(rows, routeStopId);
@@ -166,8 +172,13 @@ export class TripControlService {
   }
 
   /** "Salir de X": who was to get on there and did not becomes a no show. */
-  depart(id: string, routeStopId: string, user: RequestUser): Promise<TripControlResult> {
-    return this.change(id, user, async (tx, trip, now) => {
+  depart(
+    id: string,
+    routeStopId: string,
+    user: RequestUser,
+    occurredAt?: string,
+  ): Promise<TripControlResult> {
+    return this.change(id, user, occurredAt, async (tx, trip, now) => {
       this.assertInProgress(trip);
       const rows = stopRows(trip);
       const target = this.stopOf(rows, routeStopId);
@@ -188,8 +199,8 @@ export class TripControlService {
   }
 
   /** IN_PROGRESS → FINISHED; every passenger still pending is a no show. */
-  finish(id: string, user: RequestUser): Promise<TripControlResult> {
-    return this.change(id, user, async (tx, trip, now) => {
+  finish(id: string, user: RequestUser, occurredAt?: string): Promise<TripControlResult> {
+    return this.change(id, user, occurredAt, async (tx, trip, now) => {
       this.assertInProgress(trip);
       await tx.trip.update({
         where: { id: trip.id },
@@ -224,12 +235,15 @@ export class TripControlService {
   private async change(
     id: string,
     user: RequestUser,
+    occurredAt: string | undefined,
     apply: (tx: Tx, trip: ControlTrip, now: Date) => Promise<number>,
   ): Promise<TripControlResult> {
     const { trip, noShow } = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM trips WHERE id = ${id}::uuid FOR UPDATE`;
-      const now = new Date();
-      const noShow = await apply(tx, await this.load(tx, id, user), now);
+      const current = await this.load(tx, id, user);
+      // A replayed action keeps the time it happened (the driver's queue without signal).
+      const now = eventTime(occurredAt, current);
+      const noShow = await apply(tx, current, now);
       return { trip: await this.load(tx, id, user), noShow };
     });
     const timeline = timelineOf(trip);

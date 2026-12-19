@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { type BoardingStatus } from './boarding';
-import { requiredText, uuidSchema } from './common';
+import { occurredAtSchema, requiredText, uuidSchema } from './common';
 import { type Paginated } from './api';
 import { paginationQuerySchema } from './pagination';
 import { type TripStatus } from './trips';
@@ -49,7 +49,30 @@ export const createIncidentSchema = z.object({
     .array(uuidSchema)
     .max(MAX_INCIDENT_PHOTOS, `Podés adjuntar hasta ${MAX_INCIDENT_PHOTOS} fotos.`)
     .default([]),
+  occurredAt: occurredAtSchema,
 });
+
+/** Body of start, arrive, depart and finish: empty, or the time of a replayed action. */
+// A POST without a body (the usual case) arrives as undefined.
+export const tripControlSchema = z.preprocess(
+  (v) => v ?? {},
+  z.object({ occurredAt: occurredAtSchema }),
+);
+export type TripControlInput = z.infer<typeof tripControlSchema>;
+
+/** Late by more than this, a replayed action is in the future: the device clock is wrong. */
+export const OCCURRED_AT_TOLERANCE_MS = 60_000;
+
+/**
+ * Why a replayed time cannot be taken, or null. It cannot be ahead of the server (beyond a
+ * small tolerance) nor before the trip's boarding window opened.
+ */
+export function occurredAtError(at: Date, opensAt: Date, now: Date = new Date()): string | null {
+  if (+at > +now + OCCURRED_AT_TOLERANCE_MS)
+    return 'La hora del evento no puede estar en el futuro.';
+  if (+at < +opensAt) return 'La hora del evento es anterior al embarque del viaje.';
+  return null;
+}
 export type CreateIncidentInput = z.infer<typeof createIncidentSchema>;
 export type CreateIncidentForm = z.input<typeof createIncidentSchema>;
 

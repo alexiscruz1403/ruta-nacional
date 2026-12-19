@@ -2,6 +2,7 @@ import { type TripPassenger } from '@boleteria/shared';
 import { filterPassengers, passengerName, tabCounts } from './passenger-filter';
 
 const pax = (seat: number, over: Partial<TripPassenger> = {}): TripPassenger => ({
+  ticketId: `t-${seat}`,
   code: `TK-${seat}`,
   purchaseCode: 'BL-ABC123',
   seatNumber: seat,

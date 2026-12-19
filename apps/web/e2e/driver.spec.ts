@@ -119,3 +119,41 @@ test('the driver validates a QR and marks the passenger on board', async ({ page
   await typeQr(page, 'TK-ZZZZZZ');
   await expect(page.getByRole('alert').filter({ hasText: 'Código no válido' })).toBeVisible();
 });
+
+test('without signal the driver boards from the saved list and it syncs when back', async ({
+  page,
+  context,
+  request,
+}) => {
+  const { trip, pending } = await boardingTrip(request);
+  const passenger = pending[0];
+  const qr = await qrOf(request, passenger);
+  const driver = await token(request, 'conductor@demo.com');
+  const statusOnServer = async () =>
+    (await get<TripPassengers>(request, driver, `/trips/${trip.id}/passengers`)).passengers.find(
+      (p) => p.code === passenger.code,
+    )?.boardingStatus;
+  await loginAsDriver(page);
+
+  await page.goto(`/driver/viajes/${trip.id}/escanear`);
+  await expect(
+    page
+      .getByLabel('Código del boleto')
+      .or(page.getByRole('button', { name: 'Ingresar el código a mano' })),
+  ).toBeVisible();
+  await context.setOffline(true);
+  await expect(page.getByRole('status').filter({ hasText: 'Sin conexión.' })).toBeVisible();
+
+  // The QR is checked against the saved list of the trip.
+  await typeQr(page, qr);
+  await expect(page.getByRole('alert').filter({ hasText: 'Puede subir' })).toBeVisible();
+  await expect(page.getByText('Verificado sin conexión')).toBeVisible();
+  await page.getByRole('button', { name: 'Marcar a bordo' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '1 acción en cola' })).toBeVisible();
+  expect(await statusOnServer()).toBe('PENDING');
+
+  // Back online: the queue goes out by itself and the strip goes away.
+  await context.setOffline(false);
+  await expect(page.getByRole('status').filter({ hasText: 'en cola' })).toBeHidden();
+  await expect.poll(statusOnServer).toBe('BOARDED');
+});

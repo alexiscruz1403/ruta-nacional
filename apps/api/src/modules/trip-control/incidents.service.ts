@@ -21,6 +21,7 @@ import { FilesService } from '../files/files.service';
 import { StorageService } from '../storage/storage.service';
 import { TripControlService } from './trip-control.service';
 import { AuditService } from '../audit/audit.service';
+import { eventTime } from './event-time';
 
 const incidentInclude = {
   trip: {
@@ -66,6 +67,7 @@ export class IncidentsService {
 
   async create(tripId: string, user: RequestUser, input: CreateIncidentInput): Promise<Incident> {
     const trip = await this.control.load(this.prisma, tripId, user);
+    const createdAt = eventTime(input.occurredAt, trip);
     if (trip.status === 'CANCELLED') {
       throw new ConflictException('El viaje está cancelado: no se pueden reportar incidencias.');
     }
@@ -92,6 +94,7 @@ export class IncidentsService {
       data: {
         tripId,
         reportedById: user.id,
+        createdAt,
         type: input.type,
         description: input.description,
         delayMinutes: input.delayMinutes ?? null,

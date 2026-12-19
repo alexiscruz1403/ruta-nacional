@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type ControlKind,
   type StopAction,
   type TimelineStop,
   type TripPassenger,
@@ -17,18 +18,14 @@ import { Notice } from '@/components/ui/notice';
 import { Sheet } from '@/components/ui/sheet';
 import { ErrorState } from '@/components/ui/states';
 import { TripStatusTag } from '@/features/trips/trip-tags';
-import {
-  type ControlAction,
-  useLiveTrip,
-  useTimeline,
-  useTripControl,
-} from '@/features/trip-control/trip-control-api';
+import { useLiveTrip, useTimeline } from '@/features/trip-control/trip-control-api';
 import { DelayTag, StopTimes } from '@/features/trip-control/timeline-list';
 import { ApiRequestError } from '@/lib/api-client';
 import { formatTime, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useTrip, useTripPassengers } from './driver-api';
 import { DriverHeader } from './driver-header';
+import { useDriverControl } from './offline-provider';
 import { passengerName } from './passenger-filter';
 
 function Count({ value, label }: { value: number; label: string }) {
@@ -112,7 +109,7 @@ function TripBody({
   data: TripPassengers;
   timeline: TripTimeline;
 }) {
-  const control = useTripControl(tripId);
+  const control = useDriverControl(tripId);
   const [confirm, setConfirm] = useState<StopAction['kind'] | null>(null);
   const { stop, label } = focusStop(timeline);
   if (!stop) return null;
@@ -133,18 +130,18 @@ function TripBody({
   const pendingTotal = data.counts.pending;
   const live = timeline.status === 'IN_PROGRESS';
 
-  const run = (action: ControlAction, done: string) =>
+  const run = (action: ControlKind, done: string) =>
     control.mutate(action, {
       onSuccess: (result) => {
         setConfirm(null);
-        toast(done, {
-          description:
-            result.noShow === 1
-              ? '1 pasajero quedó como "No se presentó".'
-              : result.noShow > 1
-                ? `${result.noShow} pasajeros quedaron como "No se presentó".`
-                : undefined,
-        });
+        const noShow =
+          result.noShow === 1
+            ? '1 pasajero quedó como "No se presentó".'
+            : result.noShow > 1
+              ? `${result.noShow} pasajeros quedaron como "No se presentó".`
+              : '';
+        const queued = result.queued ? 'Sin conexión: se envía cuando vuelva la señal.' : '';
+        toast(done, { description: [noShow, queued].filter(Boolean).join(' ') || undefined });
       },
     });
 

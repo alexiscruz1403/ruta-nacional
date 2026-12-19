@@ -12,7 +12,8 @@ import { EmptyState, ErrorState } from '@/components/ui/states';
 import { BoardingStatusTag } from '@/features/trips/trip-tags';
 import { ApiRequestError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
-import { useSetBoarding, useTripPassengers } from './driver-api';
+import { useTripPassengers } from './driver-api';
+import { useSetBoarding } from './offline-provider';
 import { DriverHeader } from './driver-header';
 import { type PassengerTab, filterPassengers, passengerName, tabCounts } from './passenger-filter';
 import { useCurrentStop } from './use-current-stop';
@@ -83,8 +84,10 @@ function PassengerList({ tripId, data }: { tripId: string; data: TripPassengers 
         ...(status === 'BOARDED' && p.boardingStatus === 'PENDING' ? { stopOrder } : {}),
       },
       {
-        onSuccess: () =>
-          toast(done, { description: `Asiento ${p.seatNumber}, ${passengerName(p)}` }),
+        onSuccess: (result) =>
+          toast(done, {
+            description: `Asiento ${p.seatNumber}, ${passengerName(p)}.${result.queued ? ' Se envía cuando vuelva la señal.' : ''}`,
+          }),
         onError: (error) =>
           toast.error('No pudimos guardar el cambio', {
             description: error instanceof ApiRequestError ? error.message : 'Probá de nuevo.',

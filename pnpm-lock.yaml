@@ -210,9 +210,15 @@ importers:
       '@radix-ui/react-slot':
         specifier: 1.5.1
         version: 1.5.1(@types/react@19.3.3)(react@19.3.1)
+      '@tanstack/query-async-storage-persister':
+        specifier: 5.108.5
+        version: 5.108.5
       '@tanstack/react-query':
         specifier: 5.108.5
         version: 5.108.5(@types/react@19.3.3)(react@19.3.1)
+      '@tanstack/react-query-persist-client':
+        specifier: 5.108.5
+        version: 5.108.5(@tanstack/react-query@5.108.5(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/react-table':
         specifier: 9.3.1
         version: 9.3.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -225,6 +231,9 @@ importers:
       clsx:
         specifier: 2.1.1
         version: 2.1.1
+      idb-keyval:
+        specifier: 6.3.0
+        version: 6.3.0
       leaflet:
         specifier: 1.9.4
         version: 1.9.4
@@ -2308,8 +2317,24 @@ packages:
   '@tailwindcss/postcss@4.3.5':
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
 
+  '@tanstack/query-async-storage-persister@5.108.5':
+    resolution: {integrity: sha512-qmueKXyhpTtmHoA9aq7lbTFRc9Po656WqZzzHcR4sIpRx4/FvFttuVfhnIAlYbIEcH8DZfB7mmSS8uWadBkzug==}
+
   '@tanstack/query-core@5.108.5':
     resolution: {integrity: sha512-jdRxvdXnM+BnmwRtKUjeSeML/Tqi/Nwe4tzMe9OtnQAZNGDe3fi2W2OeC3Tj1v77o5BtOEJQgjMKXVz+OOxKFQ==}
+
+  '@tanstack/query-persist-client-core@5.108.5':
+    resolution: {integrity: sha512-9XxjTpgZJRlE2+eeW3OX9c7Dq51bW0Ak2KXGvVjj20q1V6juSJzwloW4E6g4hz8NInwf1CD5caXPDxI3/H/Cjw==}
+
+  '@tanstack/react-query-persist-client@5.108.5':
+    resolution: {integrity: sha512-6H6JTqKD0H8nSV7aSOgXHM/72ce5JA8farMjrJSTmWM2S895ocubD6tI8mL7+ZMR22OxZTH/Zy41ol1Zl1FhbA==}
+    peerDependencies:
+      '@tanstack/react-query': ^5.108.5
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@tanstack/react-query@5.108.5':
     resolution: {integrity: sha512-LdEDnALG7eaWKJ0qkkdU9RsT7DCsy4p4yepOsGbXETfiwI/mXQej3kwuFBQNDN5iJSC8gpmJB+JBI7nhCPooeg==}
@@ -4117,6 +4142,9 @@ packages:
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
     engines: {node: '>=0.10.0'}
+
+  idb-keyval@6.3.0:
+    resolution: {integrity: sha512-um+2dgAWmYsu615EXpWVwSmapJhON0G43t3Ka/EVaohzPQXSMqKEqeDK/oIW3Ow+BXaF2PvSc+oBTFp793A5Ow==}
 
   ieee754@1.2.1:
     resolution: {integrity: sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==}
@@ -8047,7 +8075,24 @@ snapshots:
       postcss: 8.5.34
       tailwindcss: 4.3.5
 
+  '@tanstack/query-async-storage-persister@5.108.5':
+    dependencies:
+      '@tanstack/query-core': 5.108.5
+      '@tanstack/query-persist-client-core': 5.108.5
+
   '@tanstack/query-core@5.108.5': {}
+
+  '@tanstack/query-persist-client-core@5.108.5':
+    dependencies:
+      '@tanstack/query-core': 5.108.5
+
+  '@tanstack/react-query-persist-client@5.108.5(@tanstack/react-query@5.108.5(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)':
+    dependencies:
+      '@tanstack/query-persist-client-core': 5.108.5
+      '@tanstack/react-query': 5.108.5(@types/react@19.3.3)(react@19.3.1)
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.3
 
   '@tanstack/react-query@5.108.5(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
@@ -10096,6 +10141,8 @@ snapshots:
   iconv-lite@0.7.3:
     dependencies:
       safer-buffer: 2.1.2
+
+  idb-keyval@6.3.0: {}
 
   ieee754@1.2.1: {}
 

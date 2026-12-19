@@ -30,6 +30,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ticketIdFromQr } from '../tickets/qr';
 import { currentStopOrder } from '../trip-control/trip-control.service';
 import { addMinutes } from '../trips/trip-rules';
+import { eventTime } from '../trip-control/event-time';
 
 const TRIP_NOT_FOUND = 'No encontramos el viaje.';
 const TICKET_NOT_FOUND = 'No encontramos el boleto.';
@@ -52,6 +53,7 @@ type PassengerRow = Prisma.TicketGetPayload<{ include: typeof ticketInclude }>;
 
 function toPassenger(t: PassengerRow): TripPassenger {
   return {
+    ticketId: t.id,
     code: t.code,
     purchaseCode: t.purchase.code,
     seatNumber: t.seatNumber,
@@ -223,7 +225,7 @@ export class BoardingService {
       }
     }
 
-    const now = new Date();
+    const now = eventTime(input.occurredAt, ticket.trip);
     const data: Prisma.TicketUpdateManyMutationInput =
       to === 'PENDING'
         ? { boardingStatus: to, boardedAt: null, boardedStopOrder: null, alightedAt: null }
