@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type Page, expect, test } from '@playwright/test';
+import { offerInstall } from './install-prompt';
 
 /**
  * Accessibility sweep (docs/DESIGN.md §9): the key screens of each surface, in both themes,
@@ -120,6 +121,9 @@ for (const theme of THEMES) {
     test('driver app', async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await login(page, 'conductor@demo.com', '/driver');
+      // With the install banner showing.
+      await offerInstall(page);
+      await expect(page.getByTestId('install-banner')).toBeVisible();
       await expectAccessible(page, '/driver');
       const trip = await page.getByRole('link', { name: 'Escanear' }).first().getAttribute('href');
       const base = trip!.replace(/\/escanear$/, '');
