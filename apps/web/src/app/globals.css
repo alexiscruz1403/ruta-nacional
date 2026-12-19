@@ -360,6 +360,25 @@
 .map-route {
   stroke: var(--series-1);
 }
+/* Route path editor: the chosen leg stands out and its waypoints are handles. */
+.map-route-muted {
+  stroke: var(--series-3);
+  cursor: pointer;
+}
+.map-route-selected {
+  stroke: var(--series-1);
+  cursor: crosshair;
+}
+.map-waypoint span {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--series-1);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: var(--shadow-pop);
+  cursor: grab;
+}
 .map-pin span {
   display: block;
   width: 28px;

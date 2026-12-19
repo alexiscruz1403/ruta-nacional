@@ -37,6 +37,7 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   DEACTIVATED: 'Bajas',
   DELETED: 'Borrados',
   STOPS_REPLACED: 'Paradas de recorridos',
+  PATH_UPDATED: 'Trazado de recorridos',
   TRIPS_GENERATED: 'Generación de viajes',
   ASSIGNED: 'Asignaciones',
   CANCELLED: 'Cancelación de viajes',
