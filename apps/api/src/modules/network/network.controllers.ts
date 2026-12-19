@@ -18,12 +18,15 @@ import {
   type Role,
   type RouteDetail,
   type Stop,
+  type TracedRoutePath,
   createLineSchema,
   createRouteSchema,
   createStopSchema,
   listLinesQuerySchema,
   listStopsQuerySchema,
+  replaceRoutePathSchema,
   replaceRouteStopsSchema,
+  traceRoutePathSchema,
   updateLineSchema,
   updateRouteSchema,
   updateStopSchema,
@@ -37,6 +40,8 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { LinesService } from './lines.service';
 import { StopsService } from './stops.service';
 
+class ReplaceRoutePathDto extends createZodDto(replaceRoutePathSchema) {}
+class TraceRoutePathDto extends createZodDto(traceRoutePathSchema) {}
 class CreateStopDto extends createZodDto(createStopSchema) {}
 class UpdateStopDto extends createZodDto(updateStopSchema) {}
 class ListStopsQueryDto extends createZodDto(listStopsQuerySchema) {}
@@ -175,5 +180,24 @@ export class RoutesController {
     @Body() body: ReplaceRouteStopsDto,
   ): Promise<RouteDetail> {
     return this.lines.replaceStops(id, body);
+  }
+
+  /** Replaces the waypoints of every leg; a leg left out is drawn straight. */
+  @Put(':id/path')
+  replacePath(
+    @Param('id', UuidPipe) id: string,
+    @Body() body: ReplaceRoutePathDto,
+  ): Promise<RouteDetail> {
+    return this.lines.replacePath(id, body);
+  }
+
+  /** Traces the road with OSRM (the whole route or one leg) without saving it. 502 if OSRM fails. */
+  @Post(':id/path/trace')
+  @HttpCode(HttpStatus.OK)
+  tracePath(
+    @Param('id', UuidPipe) id: string,
+    @Body() body: TraceRoutePathDto,
+  ): Promise<TracedRoutePath> {
+    return this.lines.tracePath(id, body);
   }
 }
