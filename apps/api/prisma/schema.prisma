@@ -450,6 +450,7 @@ model Trip {
   @@index([routeId, departureAt])
   @@index([driverId, serviceDate])
   @@index([departureAt])
+  @@index([serviceDate], map: "trips_service_date_idx")
   @@map("trips")
 }
 
@@ -523,6 +524,7 @@ model Purchase {
   @@index([userId, createdAt(sort: Desc)], map: "purchases_user_created_idx")
   @@index([buyerEmail], map: "purchases_buyer_email_idx")
   @@index([mpOrderId])
+  @@index([createdAt(sort: Desc)], map: "purchases_created_at_idx")
   @@map("purchases")
 }
 

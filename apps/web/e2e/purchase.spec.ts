@@ -29,7 +29,7 @@ test('anonymous purchase: search, segment and seat, passengers and summary', asy
 
   // Segment: board in Rosario instead of Retiro (first touch sets the boarding stop).
   await expect(page.getByRole('group', { name: /Recorrido/ })).toBeVisible();
-  await page.getByRole('button', { name: /^Terminal Mariano Moreno,/ }).click();
+  await page.getByRole('button', { name: /^Terminal Mariano Moreno \d/ }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: /Terminal Mariano Moreno.*Terminal de Córdoba/ }),
   ).toBeVisible();

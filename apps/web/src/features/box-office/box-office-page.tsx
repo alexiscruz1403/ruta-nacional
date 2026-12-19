@@ -701,7 +701,8 @@ function Step({
   return (
     <section
       aria-labelledby={`step-${n}`}
-      className={cn('flex flex-col gap-4', disabled && 'opacity-60')}
+      // No opacity: the hint of a locked step says what unlocks it and must stay readable.
+      className="flex flex-col gap-4"
     >
       <h2 id={`step-${n}`} className="flex items-center gap-3">
         <span
@@ -713,7 +714,7 @@ function Step({
         >
           {n}
         </span>
-        <span className="h2">{title}</span>
+        <span className={cn('h2', disabled && 'text-ink-3')}>{title}</span>
       </h2>
       {children}
     </section>

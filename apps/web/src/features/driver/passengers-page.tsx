@@ -39,7 +39,7 @@ export function PassengersPage({ tripId }: { tripId: string }) {
   return (
     <>
       <DriverHeader title="Pasajeros" sub={sub} back={`/driver/viajes/${tripId}`} />
-      <main id="contenido" className="flex flex-col gap-3 px-4 py-5">
+      <main id="contenido" tabIndex={-1} className="flex flex-col gap-3 px-4 py-5">
         {query.isPending ? (
           <div aria-busy="true" aria-label="Cargando los pasajeros" className="flex flex-col gap-3">
             <div className="skeleton h-[52px] rounded-md" />
@@ -165,29 +165,31 @@ function PassengerList({ tripId, data }: { tripId: string; data: TripPassengers 
             {search ? 'Probá con otro asiento, nombre o DNI.' : EMPTY[tab]}
           </EmptyState>
         ) : (
-          <ul role="tabpanel" aria-label={TABS.find((t) => t.value === tab)!.label}>
-            {rows.map((p) => (
-              <li
-                key={p.code}
-                className="flex min-h-[68px] items-center gap-3 border-t border-rule px-3 py-2 first:border-t-0"
-              >
-                <span className="grid size-12 shrink-0 place-items-center rounded-md bg-paper-2 font-display text-[26px] font-bold tabular">
-                  {p.seatNumber}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <b className="block truncate">{passengerName(p)}</b>
-                  <span className="block truncate text-[13px] text-ink-3">
-                    {p.docNumber ? `${p.docType ?? 'Doc.'} ${p.docNumber}, ` : ''}
-                    {p.origin} → {p.destination}
+          <div role="tabpanel" aria-label={TABS.find((t) => t.value === tab)!.label}>
+            <ul>
+              {rows.map((p) => (
+                <li
+                  key={p.code}
+                  className="flex min-h-[68px] items-center gap-3 border-t border-rule px-3 py-2 first:border-t-0"
+                >
+                  <span className="grid size-12 shrink-0 place-items-center rounded-md bg-paper-2 font-display text-[26px] font-bold tabular">
+                    {p.seatNumber}
                   </span>
-                  <BoardingStatusTag status={p.boardingStatus} />
-                </span>
-                {open ? (
-                  <RowAction p={p} tab={tab} busy={setBoarding.isPending} onChange={change} />
-                ) : null}
-              </li>
-            ))}
-          </ul>
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate">{passengerName(p)}</b>
+                    <span className="block truncate text-[13px] text-ink-3">
+                      {p.docNumber ? `${p.docType ?? 'Doc.'} ${p.docNumber}, ` : ''}
+                      {p.origin} → {p.destination}
+                    </span>
+                    <BoardingStatusTag status={p.boardingStatus} />
+                  </span>
+                  {open ? (
+                    <RowAction p={p} tab={tab} busy={setBoarding.isPending} onChange={change} />
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </Sheet>
     </>

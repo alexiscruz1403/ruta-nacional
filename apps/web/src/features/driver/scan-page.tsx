@@ -49,7 +49,7 @@ export function ScanPage({ tripId }: { tripId: string }) {
   ) : query.isError ? (
     <>
       <DriverHeader title="Escanear boleto" back={`/driver/viajes/${tripId}`} />
-      <main id="contenido" className="px-4 py-5">
+      <main id="contenido" tabIndex={-1} className="px-4 py-5">
         <Sheet>
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         </Sheet>
@@ -136,7 +136,7 @@ function Scan({ tripId, data }: { tripId: string; data: TripPassengers }) {
         sub={`En ${stopName}`}
         back={`/driver/viajes/${tripId}`}
       />
-      <main id="contenido" className="flex flex-col gap-3 px-4 py-5">
+      <main id="contenido" tabIndex={-1} className="flex flex-col gap-3 px-4 py-5">
         <div ref={top} className="scroll-mt-20" />
         <label htmlFor="scan-stop" className="text-[13px] font-semibold text-ink-2">
           Estás en

@@ -86,7 +86,7 @@ export function TodayPage() {
   return (
     <>
       <DriverHeader title={`Hoy, ${formatDayLong(today)}`} sub={user?.fullName} />
-      <main id="contenido" className="flex flex-col gap-4 px-4 py-5">
+      <main id="contenido" tabIndex={-1} className="flex flex-col gap-4 px-4 py-5">
         {query.isPending ? (
           <div aria-busy="true" aria-label="Cargando tus viajes" className="flex flex-col gap-3">
             <div className="skeleton h-48 rounded-xl" />
