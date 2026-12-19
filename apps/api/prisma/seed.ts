@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { hash } from 'argon2';
 import {
@@ -14,6 +14,7 @@ import {
   reverseRouteStops,
   percentOf,
   segmentPrice,
+  zonedToUtc,
 } from '@boleteria/shared';
 import {
   PrismaClient,
@@ -1241,6 +1242,491 @@ async function seedOnlinePurchases(prisma: PrismaClient): Promise<number> {
   return specs.length;
 }
 
+// ─── Stage 8: report history ──────────────────────────────────────────────────
+
+/** Days of finished trips the seed adds behind today, so the reports have something to show. */
+const HISTORY_DAYS = 30;
+
+/** Final delay range (minutes) of each line, so punctuality differs between them. */
+const LINE_DELAY: Record<string, [number, number]> = {
+  L1: [0, 8],
+  L2: [2, 18],
+  L3: [5, 30],
+  L4: [0, 12],
+};
+
+/** Share of seat-segments sold, by line. */
+const LINE_LOAD: Record<string, [number, number]> = {
+  L1: [55, 95],
+  L2: [30, 70],
+  L3: [40, 85],
+  L4: [20, 60],
+};
+
+const between = ([min, max]: [number, number]) => min + randomInt(max - min + 1);
+const chance = (percent: number) => randomInt(100) < percent;
+const pick = <T>(list: readonly T[]): T => list[randomInt(list.length)]!;
+
+interface Interval {
+  from: number;
+  to: number;
+}
+const overlaps = (list: readonly Interval[], from: number, to: number) =>
+  list.some((i) => i.from < to && from < i.to);
+
+interface SeedRouteStop {
+  id: string;
+  stopId: string;
+  stopOrder: number;
+  minutesFromStart: number;
+  dwellMinutes: number;
+  fareFromStart: Prisma.Decimal;
+}
+
+interface SeedTrip {
+  id: string;
+  departureAt: Date;
+  capacity: number;
+  seats: number[];
+  stops: SeedRouteStop[];
+  lineCode: string;
+  /** Seats already sold, by seat number. */
+  taken: Map<number, Interval[]>;
+}
+
+interface SaleBatch {
+  purchases: Prisma.PurchaseCreateManyInput[];
+  tickets: Prisma.TicketCreateManyInput[];
+  payments: Prisma.PaymentCreateManyInput[];
+  refunds: Prisma.RefundCreateManyInput[];
+}
+
+interface SaleContext {
+  codes: Set<string>;
+  branches: { id: string; sellerId: string | null }[];
+  refundPercent: number;
+}
+
+/** A code no other purchase or ticket has. */
+function uniqueCode(prefix: 'BL' | 'TK', codes: Set<string>): string {
+  for (;;) {
+    const c = code(prefix);
+    if (!codes.has(c)) {
+      codes.add(c);
+      return c;
+    }
+  }
+}
+
+/**
+ * Random purchases of one to three seats on a segment until the trip reaches `loadPercent` of
+ * its seat-segments. Online sales pay with Mercado Pago, box office ones in cash or card at one
+ * of the branches; a few online purchases cancel a ticket and get the policy's refund.
+ */
+function sellTrip(
+  trip: SeedTrip,
+  loadPercent: number,
+  paidBetween: [Date, Date],
+  ctx: SaleContext,
+  batch: SaleBatch,
+  finished: boolean,
+): number {
+  const orders = trip.stops.map((s) => s.stopOrder);
+  const first = orders[0]!;
+  const last = orders.at(-1)!;
+  const segments = orders.length - 1;
+  const target = Math.round((trip.capacity * segments * loadPercent) / 100);
+  let sold = 0;
+  let sales = 0;
+  for (let attempt = 0; attempt < 400 && sold < target; attempt++) {
+    // Most passengers ride end to end; the rest get on or off on the way.
+    const from = chance(65) ? first : orders[randomInt(segments)]!;
+    const to = chance(65) ? last : orders[orders.indexOf(from) + 1 + randomInt(last - from)]!;
+    if (to <= from) continue;
+    const wanted = 1 + randomInt(3);
+    const seats = trip.seats.filter((s) => !overlaps(trip.taken.get(s) ?? [], from, to));
+    if (seats.length === 0) continue;
+    const start = randomInt(seats.length);
+    const chosen = seats.slice(start, start + wanted);
+    for (const s of chosen) trip.taken.set(s, [...(trip.taken.get(s) ?? []), { from, to }]);
+    sold += chosen.length * orders.filter((o) => o >= from && o < to).length;
+
+    const origin = trip.stops.find((s) => s.stopOrder === from)!;
+    const destination = trip.stops.find((s) => s.stopOrder === to)!;
+    const price = segmentPrice(
+      origin.fareFromStart.toString(),
+      destination.fareFromStart.toString(),
+    );
+    const total = multiplyPrice(price, chosen.length);
+    const [earliest, latest] = paidBetween;
+    const paidAt = new Date(+earliest + randomInt(Math.max(1, +latest - +earliest)));
+    const online = chance(60);
+    const branch = online ? null : pick(ctx.branches);
+    const buyer = pick(PASSENGERS);
+    const cancel = online && chosen.length > 1 && chance(8);
+    const purchaseId = randomUUID();
+    const paymentId = randomUUID();
+    const refund = cancel ? percentOf(price, ctx.refundPercent) : null;
+    batch.purchases.push({
+      id: purchaseId,
+      code: uniqueCode('BL', ctx.codes),
+      channel: online ? 'ONLINE' : 'BOX_OFFICE',
+      branchId: branch?.id ?? null,
+      sellerId: branch?.sellerId ?? null,
+      buyerName: `${buyer[0]} ${buyer[1]}`,
+      buyerEmail: online
+        ? `${buyer[0]}.${buyer[1]}.${randomInt(1000)}@correo.example`
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+        : null,
+      total,
+      status: cancel ? 'PARTIALLY_REFUNDED' : 'PAID',
+      expiresAt: paidAt,
+      paidAt,
+      createdAt: paidAt,
+    });
+    const provider = online ? 'MERCADO_PAGO' : chance(70) ? 'CASH' : 'CARD';
+    batch.payments.push({
+      id: paymentId,
+      purchaseId,
+      provider,
+      providerRef:
+        provider === 'MERCADO_PAGO'
+          ? `PAYHIST${purchaseId.slice(0, 13).toUpperCase()}`
+          : provider === 'CASH'
+            ? `CASH-${purchaseId}`
+            : `POS${purchaseId.slice(0, 13).toUpperCase()}`,
+      status: 'APPROVED',
+      amount: total,
+      amountReceived: provider === 'CASH' ? total : null,
+      recordedById: branch?.sellerId ?? null,
+      createdAt: paidAt,
+    });
+    const cancelledAt = new Date(+paidAt + 3_600_000);
+    if (refund) {
+      batch.refunds.push({
+        purchaseId,
+        paymentId,
+        amount: refund,
+        reason: 'Cancelación de 1 boleto',
+        status: 'DONE',
+        providerRef: `REFHIST${purchaseId.slice(0, 13).toUpperCase()}`,
+        createdAt: cancelledAt,
+      });
+    }
+    for (const [i, seatNumber] of chosen.entries()) {
+      const cancelled = cancel && i === 0;
+      if (cancelled) {
+        // The seat is free again for that segment.
+        const list = trip.taken.get(seatNumber)!;
+        list.pop();
+      }
+      const [firstName, lastName] = pick(PASSENGERS);
+      const noShow = finished && chance(7);
+      const boardedAt = new Date(+trip.departureAt + origin.minutesFromStart * 60_000);
+      batch.tickets.push({
+        code: uniqueCode('TK', ctx.codes),
+        purchaseId,
+        tripId: trip.id,
+        seatNumber,
+        fromOrder: from,
+        toOrder: to,
+        originStopId: origin.stopId,
+        destinationStopId: destination.stopId,
+        passengerFirstName: firstName,
+        passengerLastName: lastName,
+        docType: 'DNI',
+        docNumber: String(30_000_000 + randomInt(9_999_999)),
+        price,
+        status: cancelled ? 'CANCELLED' : 'CONFIRMED',
+        qrNonce: cancelled ? null : qrNonce(),
+        cancelledAt: cancelled ? cancelledAt : null,
+        refundAmount: cancelled ? refund : null,
+        ...(finished && !cancelled
+          ? noShow
+            ? { boardingStatus: 'NO_SHOW' as const }
+            : {
+                boardingStatus: 'ALIGHTED' as const,
+                boardedAt,
+                boardedStopOrder: from,
+                alightedAt: new Date(+trip.departureAt + destination.minutesFromStart * 60_000),
+              }
+          : {}),
+      });
+    }
+    sales++;
+  }
+  return sales;
+}
+
+async function flushSales(prisma: PrismaClient, batch: SaleBatch): Promise<void> {
+  const chunks = <T>(list: T[]) =>
+    Array.from({ length: Math.ceil(list.length / 1000) }, (_, i) =>
+      list.slice(i * 1000, i * 1000 + 1000),
+    );
+  for (const c of chunks(batch.purchases)) await prisma.purchase.createMany({ data: c });
+  for (const c of chunks(batch.tickets)) await prisma.ticket.createMany({ data: c });
+  for (const c of chunks(batch.payments)) await prisma.payment.createMany({ data: c });
+  for (const c of chunks(batch.refunds)) await prisma.refund.createMany({ data: c });
+}
+
+async function saleContext(prisma: PrismaClient): Promise<SaleContext> {
+  const [purchases, tickets, branches, sellers, settings] = await Promise.all([
+    prisma.purchase.findMany({ select: { code: true } }),
+    prisma.ticket.findMany({ select: { code: true } }),
+    prisma.branch.findMany({ where: { active: true }, select: { id: true } }),
+    prisma.user.findMany({
+      where: { role: 'SELLER', active: true },
+      select: { id: true, branchId: true },
+    }),
+    prisma.companySettings.findUniqueOrThrow({ where: { id: 1 } }),
+  ]);
+  return {
+    codes: new Set([...purchases, ...tickets].map((r) => r.code)),
+    branches: branches.map((b) => ({
+      id: b.id,
+      sellerId: sellers.find((s) => s.branchId === b.id)?.id ?? null,
+    })),
+    refundPercent: Number(settings.refundPercent),
+  };
+}
+
+/**
+ * The last HISTORY_DAYS days of every schedule as finished trips: vehicle and driver without
+ * overlaps (a trip is skipped when none is free), arrivals with a delay that depends on the
+ * line, sales on several segments paid up to ten days before, a few no shows, refunds and
+ * resolved incidents. Skipped when finished trips already exist.
+ */
+async function seedReportHistory(prisma: PrismaClient): Promise<string> {
+  if ((await prisma.trip.count({ where: { status: 'FINISHED' } })) > 0) {
+    return 'report history already there';
+  }
+  const today = dateInBuenosAires();
+  const from = addDays(today, -HISTORY_DAYS).toISOString().slice(0, 10);
+  const now = Date.now();
+  const minute = 60_000;
+  const operator = await prisma.user.findUniqueOrThrow({ where: { email: 'operador@demo.com' } });
+  const vehicles = await prisma.vehicle.findMany({
+    where: { status: 'ACTIVE' },
+    include: { layout: { include: { seats: true } } },
+    orderBy: { plate: 'asc' },
+  });
+  const drivers = await prisma.user.findMany({
+    where: { role: 'DRIVER', active: true },
+    include: { driverProfile: true },
+    orderBy: { email: 'asc' },
+  });
+  // Trips already in the window (the one in progress) keep their vehicle and driver busy.
+  const busy = new Map<string, Interval[]>();
+  const book = (id: string, i: Interval) => busy.set(id, [...(busy.get(id) ?? []), i]);
+  const existing = await prisma.trip.findMany({
+    where: {
+      status: { not: 'CANCELLED' },
+      arrivalAt: { gt: zonedToUtcSeed(from) },
+      departureAt: { lt: new Date(now) },
+    },
+  });
+  for (const t of existing) {
+    const i = { from: +t.departureAt, to: +t.arrivalAt };
+    if (t.vehicleId) book(t.vehicleId, i);
+    if (t.driverId) book(t.driverId, i);
+  }
+
+  const ctx = await saleContext(prisma);
+  const batch: SaleBatch = { purchases: [], tickets: [], payments: [], refunds: [] };
+  const events: Prisma.TripStopEventCreateManyInput[] = [];
+  const incidents: Prisma.IncidentCreateManyInput[] = [];
+  let trips = 0;
+  let skipped = 0;
+
+  for (const s of SCHEDULES) {
+    const route = await prisma.route.findFirstOrThrow({
+      where: { direction: s.direction, line: { code: s.line } },
+      include: { line: true, stops: { orderBy: { stopOrder: 'asc' } } },
+    });
+    const schedule = await prisma.schedule.findFirstOrThrow({
+      where: { routeId: route.id, firstDeparture: toTime(s.first) },
+    });
+    const preferredVehicle = vehicles.find((v) => v.plate === s.vehicle);
+    const preferredDriver = drivers.find((d) => d.email === s.driver);
+    const duration = route.stops.at(-1)!.minutesFromStart;
+    // A database seeded on earlier days already has some of these departures (never started).
+    const generated = new Set(
+      (
+        await prisma.trip.findMany({
+          where: { scheduleId: schedule.id, departureAt: { lt: new Date(now) } },
+          select: { departureAt: true },
+        })
+      ).map((t) => +t.departureAt),
+    );
+    const planned = expandSchedule(
+      {
+        firstDeparture: s.first,
+        lastDeparture: s.last ?? null,
+        frequencyMinutes: s.every ?? null,
+        daysOfWeek: s.days,
+        validFrom: from,
+        validTo: today,
+      },
+      from,
+      today,
+    ).filter((p) => +p.departureAt + duration * minute < now && !generated.has(+p.departureAt));
+
+    for (const p of planned) {
+      const span = { from: +p.departureAt, to: +p.departureAt + duration * minute };
+      const free = (id: string) => !overlaps(busy.get(id) ?? [], span.from, span.to);
+      const vehicle = [preferredVehicle, ...vehicles].find((v) => v && free(v.id));
+      const driver = [preferredDriver, ...drivers].find(
+        (d) =>
+          d &&
+          free(d.id) &&
+          d.driverProfile &&
+          d.driverProfile.licenseExpiresAt.toISOString().slice(0, 10) >= p.serviceDate,
+      );
+      if (!vehicle || !driver) {
+        skipped++;
+        continue;
+      }
+      book(vehicle.id, span);
+      book(driver.id, span);
+
+      // Delay grows along the route up to the line's final delay.
+      const finalDelay = between(LINE_DELAY[s.line] ?? [0, 10]);
+      const last = route.stops.length - 1;
+      const delayAt = (i: number) =>
+        i === 0 ? 0 : Math.max(0, Math.round((finalDelay * i) / last) + randomInt(3) - 1);
+      const tripId = randomUUID();
+      const arrivalDelay = delayAt(last);
+      await prisma.trip.create({
+        data: {
+          id: tripId,
+          routeId: route.id,
+          scheduleId: schedule.id,
+          vehicleId: vehicle.id,
+          driverId: driver.id,
+          serviceDate: addDays(p.serviceDate, 0),
+          departureAt: p.departureAt,
+          arrivalAt: new Date(span.to),
+          status: 'FINISHED',
+          actualDepartureAt: p.departureAt,
+          actualArrivalAt: new Date(span.to + arrivalDelay * minute),
+        },
+      });
+      trips++;
+      for (const [i, rs] of route.stops.entries()) {
+        const scheduledArrival = new Date(+p.departureAt + rs.minutesFromStart * minute);
+        const arrival = new Date(+scheduledArrival + delayAt(i) * minute);
+        events.push({
+          tripId,
+          routeStopId: rs.id,
+          scheduledArrival,
+          actualArrival: arrival,
+          actualDeparture:
+            i === last ? null : new Date(+arrival + (i === 0 ? 0 : rs.dwellMinutes) * minute),
+        });
+      }
+      if (finalDelay >= 15 || chance(5)) {
+        const stop = route.stops[Math.max(1, Math.floor(last / 2))]!;
+        const reportedAt = new Date(+p.departureAt + stop.minutesFromStart * minute);
+        incidents.push({
+          tripId,
+          reportedById: driver.id,
+          type: finalDelay >= 15 ? 'DELAY' : pick(['ROAD', 'PASSENGER', 'MECHANICAL'] as const),
+          description:
+            finalDelay >= 15
+              ? 'Tránsito lento en la ruta, llegamos con demora.'
+              : 'Inconveniente menor en el camino, resuelto sin cambios en el viaje.',
+          delayMinutes: finalDelay >= 15 ? finalDelay : null,
+          routeStopId: stop.id,
+          createdAt: reportedAt,
+          resolvedAt: new Date(+reportedAt + 90 * minute),
+          resolvedById: operator.id,
+        });
+      }
+
+      const trip: SeedTrip = {
+        id: tripId,
+        departureAt: p.departureAt,
+        capacity: vehicle.capacity,
+        seats: vehicle.layout.seats.map((x) => x.seatNumber).sort((a, b) => a - b),
+        stops: route.stops,
+        lineCode: s.line,
+        taken: new Map(),
+      };
+      sellTrip(
+        trip,
+        between(LINE_LOAD[s.line] ?? [30, 70]),
+        [new Date(+p.departureAt - 10 * 86_400_000), new Date(+p.departureAt - 30 * minute)],
+        ctx,
+        batch,
+        true,
+      );
+    }
+  }
+  await prisma.tripStopEvent.createMany({ data: events });
+  await prisma.incident.createMany({ data: incidents });
+  await flushSales(prisma, batch);
+  return `${trips} finished trips (${skipped} skipped, no vehicle or driver free) with ${batch.purchases.length} sales and ${incidents.length} incidents`;
+}
+
+/**
+ * Sales paid today, on trips of the next week that have no tickets, so the dashboard's
+ * figures of the day are not empty. Skipped when there are online sales today already.
+ */
+async function seedTodaySales(prisma: PrismaClient): Promise<string> {
+  const today = dateInBuenosAires();
+  const dayStart = zonedToUtcSeed(today);
+  const now = new Date();
+  if (
+    (await prisma.purchase.count({ where: { channel: 'ONLINE', paidAt: { gte: dayStart } } })) >= 5
+  ) {
+    return 'sales of today already there';
+  }
+  const trips = await prisma.trip.findMany({
+    where: {
+      status: 'SCHEDULED',
+      vehicleId: { not: null },
+      departureAt: { gt: new Date(+now + 6 * 3_600_000), lt: new Date(+now + 7 * 86_400_000) },
+      tickets: { none: {} },
+    },
+    include: {
+      route: { include: { line: true, stops: { orderBy: { stopOrder: 'asc' } } } },
+      vehicle: { include: { layout: { include: { seats: true } } } },
+    },
+    orderBy: { departureAt: 'asc' },
+    take: 8,
+  });
+  const ctx = await saleContext(prisma);
+  const batch: SaleBatch = { purchases: [], tickets: [], payments: [], refunds: [] };
+  for (const t of trips) {
+    sellTrip(
+      {
+        id: t.id,
+        departureAt: t.departureAt,
+        capacity: t.vehicle!.capacity,
+        seats: t.vehicle!.layout.seats.map((x) => x.seatNumber).sort((a, b) => a - b),
+        stops: t.route.stops,
+        lineCode: t.route.line.code,
+        taken: new Map(),
+      },
+      between([8, 20]),
+      // Sold earlier today: never in the future, so the figures match the clock.
+      [dayStart, now],
+      ctx,
+      batch,
+      false,
+    );
+  }
+  await flushSales(prisma, batch);
+  return `${batch.purchases.length} sales today`;
+}
+
+/** Midnight in Buenos Aires of a day. */
+function zonedToUtcSeed(day: string): Date {
+  return zonedToUtc(day, '00:00');
+}
+
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('Set DATABASE_URL to run the seed.');
@@ -1310,9 +1796,11 @@ async function main(): Promise<void> {
     const tracking = await seedTripControlDemo(prisma);
     const cashPayments = await seedBoxOfficePayments(prisma);
     const online = await seedOnlinePurchases(prisma);
+    const history = await seedReportHistory(prisma);
+    const todaySales = await seedTodaySales(prisma);
 
     console.log(
-      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}, ${cashPayments} cash payments, ${online} online purchases, ${boarding}, ${tracking}.`,
+      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}, ${cashPayments} cash payments, ${online} online purchases, ${boarding}, ${tracking}, ${history}, ${todaySales}.`,
     );
   } finally {
     await prisma.$disconnect();

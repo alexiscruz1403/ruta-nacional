@@ -11,6 +11,7 @@ import { ConfigService } from '@nestjs/config';
 import { type Env } from '../../config/env';
 import {
   type AllowedContentType,
+  type GeneratedContentType,
   MAX_UPLOAD_BYTES,
   type StorageArea,
   buildKey,
@@ -102,7 +103,7 @@ export class StorageService {
     area: StorageArea,
     folders: string[],
     body: Buffer,
-    contentType: AllowedContentType,
+    contentType: GeneratedContentType,
   ): Promise<string> {
     const r2 = this.requireR2();
     const key = buildKey(this.prefix, area, folders, contentType);

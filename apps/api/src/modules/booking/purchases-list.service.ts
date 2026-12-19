@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import {
+  CSV_MAX_ROWS,
   type ListPurchasesQuery,
   type Paginated,
   type PurchaseListItem,
@@ -43,14 +44,32 @@ export class PurchasesListService {
   /** Sellers only see their branch; holds never paid are left out unless asked by status. */
   async list(q: ListPurchasesQuery, user: RequestUser): Promise<Paginated<PurchaseListItem>> {
     const where: Prisma.PurchaseWhereInput = { ...this.filters(q) };
-    if (user.role === 'SELLER') {
-      const seller = await this.prisma.user.findUnique({
-        where: { id: user.id },
-        select: { branchId: true },
-      });
-      where.branchId = seller?.branchId ?? '00000000-0000-0000-0000-000000000000';
-    }
+    if (user.role === 'SELLER') where.branchId = await this.sellerBranch(user);
     return this.page(where, q);
+  }
+
+  private async sellerBranch(user: RequestUser): Promise<string> {
+    const seller = await this.prisma.user.findUnique({
+      where: { id: user.id },
+      select: { branchId: true },
+    });
+    return seller?.branchId ?? '00000000-0000-0000-0000-000000000000';
+  }
+
+  /**
+   * Every purchase that matches the filters, for the CSV (one more than the limit, so the
+   * caller can tell the export is too big).
+   */
+  async exportRows(q: ListPurchasesQuery, user: RequestUser): Promise<PurchaseListItem[]> {
+    const where: Prisma.PurchaseWhereInput = { ...this.filters(q) };
+    if (user.role === 'SELLER') where.branchId = await this.sellerBranch(user);
+    const rows = await this.prisma.purchase.findMany({
+      where,
+      include: listInclude,
+      orderBy: { createdAt: 'desc' },
+      take: CSV_MAX_ROWS + 1,
+    });
+    return rows.map(toItem);
   }
 
   /** The customer's purchases: their own and those linked by their confirmed email. */

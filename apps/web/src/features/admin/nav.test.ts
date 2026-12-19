@@ -12,6 +12,7 @@ describe('back office navigation', () => {
       'Ventanilla',
       'Compras',
       'Incidencias',
+      'Reportes',
       'Líneas',
       'Paradas',
       'Horarios',
@@ -28,9 +29,16 @@ describe('back office navigation', () => {
   it('hides the company group from sellers and operators', () => {
     expect(labels('SELLER')).toEqual(['Tablero', 'Viajes', 'Ventanilla', 'Compras']);
     expect(canOpen('OPERATOR', '/admin/ventanilla')).toBe(false);
-    expect(navFor('OPERATOR').map((g) => g.label)).toEqual(['Operación', 'Red', 'Flota']);
+    expect(navFor('OPERATOR').map((g) => g.label)).toEqual([
+      'Operación',
+      'Análisis',
+      'Red',
+      'Flota',
+    ]);
     expect(canOpen('SELLER', '/admin/incidencias')).toBe(false);
     expect(canOpen('OPERATOR', '/admin/incidencias')).toBe(true);
+    expect(canOpen('SELLER', '/admin/reportes')).toBe(false);
+    expect(canOpen('OPERATOR', '/admin/reportes')).toBe(true);
   });
 
   it('opens editors under their list item', () => {

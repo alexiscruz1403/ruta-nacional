@@ -10,6 +10,14 @@ export const ALLOWED_CONTENT_TYPES = {
 
 export type AllowedContentType = keyof typeof ALLOWED_CONTENT_TYPES;
 
+/**
+ * Types the API itself may store (report CSVs). Kept apart from the upload list so the
+ * browser can never upload them.
+ */
+export const GENERATED_CONTENT_TYPES = { ...ALLOWED_CONTENT_TYPES, 'text/csv': 'csv' } as const;
+
+export type GeneratedContentType = keyof typeof GENERATED_CONTENT_TYPES;
+
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 export function isAllowedContentType(value: string): value is AllowedContentType {
@@ -29,12 +37,12 @@ export function buildKey(
   prefix: string,
   area: StorageArea,
   folders: string[],
-  contentType: AllowedContentType,
+  contentType: GeneratedContentType,
 ): string {
   for (const folder of folders) {
     if (!SEGMENT.test(folder)) throw new Error(`Invalid key segment: "${folder}"`);
   }
-  const path = [area, ...folders, `${randomUUID()}.${ALLOWED_CONTENT_TYPES[contentType]}`];
+  const path = [area, ...folders, `${randomUUID()}.${GENERATED_CONTENT_TYPES[contentType]}`];
   return `${prefix}${path.join('/')}`;
 }
 

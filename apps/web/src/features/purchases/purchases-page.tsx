@@ -22,6 +22,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useBranchOptions } from '@/features/branches/use-branch-options';
 import { PurchasesTable } from '@/features/purchase/purchases-table';
+import { ExportButton } from '@/features/reports/export-button';
 import { api, toQuery } from '@/lib/api-client';
 
 const LIMIT = 20;
@@ -90,14 +91,19 @@ export function PurchasesPage() {
             : 'Las compras online y de ventanilla, con su pago y reintegros.'
         }
         actions={
-          canSell ? (
-            <Button asChild>
-              <Link href="/admin/ventanilla">
-                <Banknote aria-hidden />
-                Vender en ventanilla
-              </Link>
-            </Button>
-          ) : null
+          <>
+            <ExportButton
+              path={`/purchases/export.csv${toQuery({ ...params, page: undefined, limit: undefined })}`}
+            />
+            {canSell ? (
+              <Button asChild>
+                <Link href="/admin/ventanilla">
+                  <Banknote aria-hidden />
+                  Vender en ventanilla
+                </Link>
+              </Button>
+            ) : null}
+          </>
         }
       />
       <Sheet>

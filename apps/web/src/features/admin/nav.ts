@@ -2,6 +2,7 @@ import { type Role } from '@boleteria/shared';
 import {
   Armchair,
   Banknote,
+  BarChart3,
   Building,
   Building2,
   Bus,
@@ -34,13 +35,10 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/**
- * Back office rail (docs/DESIGN.md §6.2). Items are added stage by stage: Análisis fills up
- * with the reports.
- */
 /** Network and fleet are managed by admins and operations (SPEC §4). */
 const NETWORK: readonly Role[] = ['ADMIN', 'OPERATOR'];
 
+/** Back office rail (docs/DESIGN.md §6.2). */
 export const NAV: NavGroup[] = [
   {
     label: 'Operación',
@@ -77,6 +75,13 @@ export const NAV: NavGroup[] = [
         roles: ['ADMIN', 'OPERATOR'],
         badge: 'openIncidents',
       },
+    ],
+  },
+  {
+    label: 'Análisis',
+    items: [
+      // Sellers see the sales of their branch on the dashboard, not here.
+      { href: '/admin/reportes', label: 'Reportes', icon: BarChart3, roles: ['ADMIN', 'OPERATOR'] },
     ],
   },
   {

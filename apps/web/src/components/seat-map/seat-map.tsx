@@ -79,7 +79,7 @@ export function SeatMap({ decks, seats, selected, onToggle, conflict, className 
           }}
         />
       </div>
-      <SeatLegend />
+      <SeatLegend choosing={!!onToggle} />
     </div>
   );
 }
@@ -129,8 +129,8 @@ function SeatButton({
   );
 }
 
-/** Always below the map (docs/DESIGN.md §5.2). */
-export function SeatLegend() {
+/** Always below the map (docs/DESIGN.md §5.2). A read-only map has no "Tu elección". */
+export function SeatLegend({ choosing = true }: { choosing?: boolean }) {
   const item = 'inline-flex items-center gap-2';
   const box = 'relative inline-block size-4 rounded-[4px] border-2';
   return (
@@ -139,10 +139,12 @@ export function SeatLegend() {
         <span aria-hidden className={cn(box, 'border-rule-2 bg-paper')} />
         Libre
       </li>
-      <li className={item}>
-        <span aria-hidden className={cn(box, 'border-act bg-act')} />
-        Tu elección
-      </li>
+      {choosing ? (
+        <li className={item}>
+          <span aria-hidden className={cn(box, 'border-act bg-act')} />
+          Tu elección
+        </li>
+      ) : null}
       <li className={item}>
         <span aria-hidden className={cn(box, 'border-dashed border-rule-2 bg-paper')} />
         En reserva
