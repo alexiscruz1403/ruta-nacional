@@ -13,13 +13,13 @@ Plataforma de venta de pasajes para una empresa de colectivos de media y larga d
 
 ## Qué hace
 
-| Rol                | Qué puede hacer                                                                                                                                                                                                                                                                    |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Pasajero**       | Buscar viajes entre dos paradas cualesquiera del recorrido, elegir tramo y asiento en el plano, cargar los pasajeros y pagar con Mercado Pago. Recibe el boleto con QR por email y lo ve en el teléfono, también sin conexión. Puede cancelar dentro de la política de reintegros. |
-| **Vendedor**       | Vender en ventanilla (efectivo o posnet) y consultar las compras de su sucursal.                                                                                                                                                                                                   |
-| **Operaciones**    | Administrar la red (paradas en un mapa, líneas, recorridos y tarifas por tramo), la flota (planos de asientos y vehículos), los horarios y la generación de viajes; asignar vehículo y conductor, cancelar viajes con reintegro automático y seguir cada viaje en vivo.            |
-| **Conductor**      | App instalable (PWA) con sus viajes del día, pasajeros por parada, escáner de QR, "Llegué a" y "Salir de" cada parada e incidencias con fotos. Sin señal, todo se guarda en una cola y se envía en orden al volver la conexión.                                                    |
-| **Administración** | Todo lo anterior, más el tablero, los reportes (ventas, ocupación por tramo y puntualidad, con exportación a CSV), los usuarios, la configuración de la empresa y la auditoría de cada acción sensible.                                                                            |
+| Rol                | Qué puede hacer                                                                                                                                                                                                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pasajero**       | Buscar viajes entre dos paradas cualesquiera del recorrido, elegir tramo y asiento en el plano, cargar los pasajeros y pagar con Mercado Pago. Recibe el boleto con QR por email y lo ve en el teléfono, también sin conexión. Puede cancelar dentro de la política de reintegros.                        |
+| **Vendedor**       | Vender en ventanilla (efectivo o posnet) y consultar las compras de su sucursal.                                                                                                                                                                                                                          |
+| **Operaciones**    | Administrar la red (paradas en un mapa, líneas, recorridos con su trazado real por las rutas y tarifas por tramo), la flota (planos de asientos y vehículos), los horarios y la generación de viajes; asignar vehículo y conductor, cancelar viajes con reintegro automático y seguir cada viaje en vivo. |
+| **Conductor**      | App instalable (PWA), que ofrece instalarse desde la misma web, con sus viajes del día, pasajeros por parada, escáner de QR, "Llegué a" y "Salir de" cada parada e incidencias con fotos. Sin señal, todo se guarda en una cola y se envía en orden al volver la conexión.                                |
+| **Administración** | Todo lo anterior, más el tablero, los reportes (ventas, ocupación por tramo y puntualidad, con exportación a CSV), los usuarios, la configuración de la empresa y la auditoría de cada acción sensible.                                                                                                   |
 
 <table>
   <tr>
@@ -40,7 +40,15 @@ Plataforma de venta de pasajes para una empresa de colectivos de media y larga d
     <td colspan="2">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset=".github/readme/line-map-dark.png">
-        <img alt="Detalle de una línea con el mapa del recorrido y las paradas numeradas en orden" src=".github/readme/line-map-light.png">
+        <img alt="Detalle de una línea con el mapa del recorrido: la línea sigue las rutas entre las paradas numeradas en orden" src=".github/readme/line-map-light.png">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/route-path-editor-dark.png">
+        <img alt="Editor del trazado con un tramo elegido: sus puntos de paso se pueden arrastrar, borrar o sumar sobre la línea" src=".github/readme/route-path-editor-light.png">
       </picture>
     </td>
   </tr>
@@ -68,6 +76,7 @@ flowchart LR
   r2[(Cloudflare R2<br/>fotos, PDFs, backups)]
   mp[Mercado Pago]
   resend[Resend<br/>emails]
+  osrm[OSRM<br/>OpenStreetMap]
 
   pasajero & backoffice & conductor --> caddy
   caddy -- "/" --> web
@@ -79,6 +88,7 @@ flowchart LR
   api -- "órdenes y reintegros" --> mp
   mp -. webhook .-> api
   api --> resend
+  api -- "trazado por rutas" --> osrm
   conductor -. "service worker,<br/>IndexedDB y cola offline" .-> conductor
 ```
 
@@ -87,6 +97,7 @@ flowchart LR
 - **Tiempo real:** el seguimiento del viaje en el backoffice se actualiza por Socket.IO, en una sala por viaje: llegadas y salidas de cada parada, embarques e incidencias que reporta el conductor.
 - **Pagos:** checkout de Mercado Pago, con webhook y un job de conciliación por si el webhook no llega. Sin credenciales, la API usa un simulador local, y así la demo se puede pagar de punta a punta.
 - **Auditoría:** cada acción sensible deja un registro con quién, qué cambió (diff) y una foto del contexto, escrito en la misma transacción que el cambio.
+- **Trazado de los recorridos:** entre cada par de paradas seguidas se guardan puntos de paso, que no son paradas ni terminales: solo dibujan el camino real, para que el mapa no cruce campos ni ríos en línea recta. "Trazar por rutas" los calcula con OSRM (sobre OpenStreetMap), simplificados a 30 m, y en el mapa se ajustan a mano. Se guardan por par de paradas, así que reordenar o sumar paradas conserva los tramos que siguen existiendo.
 - **Archivos:** fotos de vehículos e incidencias y PDFs de boletos en R2, siempre por URLs prefirmadas y con claves que no usan el nombre original.
 
 ## Modelo de datos
@@ -97,6 +108,7 @@ Las entidades principales (hay más: tokens, archivos, planos y sus asientos, es
 erDiagram
   LINE ||--|{ ROUTE : "ida y vuelta"
   ROUTE ||--|{ ROUTE_STOP : "paradas en orden"
+  ROUTE ||--o{ ROUTE_LEG : "trazado por tramo"
   STOP ||--o{ ROUTE_STOP : ""
   TERMINAL |o--o| STOP : ""
   ROUTE ||--o{ SCHEDULE : ""
@@ -120,6 +132,12 @@ erDiagram
     smallint stop_order
     int minutes_from_start
     decimal fare_from_start
+  }
+  ROUTE_LEG {
+    uuid from_stop_id
+    uuid to_stop_id
+    jsonb points "puntos de paso"
+    RoutePathSource source "AUTO o MANUAL"
   }
   TRIP {
     date service_date
@@ -170,7 +188,15 @@ erDiagram
   </tr>
 </table>
 
-- **Instalable:** manifiesto propio (`/driver.webmanifest`) e íconos. Desde Chrome en Android, "Agregar a la pantalla principal" la abre a pantalla completa en `/driver`.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/driver-install-dark.png">
+  <img width="390" alt="Tarjeta para instalar la app del conductor, con los botones Instalar y Ahora no, y el botón de instalar en el cabezal" src=".github/readme/driver-install-light.png">
+</picture>
+
+- **Instalable:**
+  - Manifiesto propio (`/driver.webmanifest`) e íconos; instalada, se abre a pantalla completa en `/driver`.
+  - La pantalla Hoy ofrece instalarla con una tarjeta (**Instalar** abre el diálogo del navegador; **Ahora no** la oculta por 7 días) y el cabezal tiene un botón para hacerlo en cualquier momento.
+  - En iPhone, donde Safari no permite instalar desde la web, la tarjeta explica el camino: Compartir → "Agregar a inicio".
 - **Sin señal:**
   - Un service worker guarda la app, y los datos del viaje (pasajeros, recorrido e incidencias) quedan en IndexedDB.
   - El escaneo valida el QR contra la lista guardada y avisa "Verificado sin conexión".
@@ -189,7 +215,7 @@ Para probarla con el seed: el viaje de hoy de `conductor@demo.com` sale unos 45 
 | Web       | Next.js 16 (App Router, Turbopack), React 19, Tailwind CSS 4, TanStack Query, Leaflet, Recharts |
 | API       | NestJS 11, Prisma 7 (PostgreSQL 17), nestjs-zod, Socket.IO, pino, Swagger                       |
 | Offline   | Service worker propio, IndexedDB (`idb-keyval`), persistencia de TanStack Query                 |
-| Servicios | Mercado Pago, Resend, Cloudflare R2 (API compatible con S3, URLs prefirmadas)                   |
+| Servicios | Mercado Pago, Resend, Cloudflare R2 (API compatible con S3, URLs prefirmadas), OSRM             |
 | Tests     | Vitest, Supertest, Testing Library, Playwright, axe-core                                        |
 | Infra     | Docker, Caddy, GitHub Actions, VPS compartida                                                   |
 
@@ -232,6 +258,9 @@ Sin credenciales externas todo funciona en local:
 - Sin `MP_ACCESS_TOKEN`, el pago pasa por un simulador de Mercado Pago.
 - Sin `RESEND_API_KEY`, los emails se escriben en el log de la API con su enlace.
 - Sin R2, las subidas de archivos responden 503, pero el resto funciona.
+- `OSRM_URL` vacío usa el servidor público de demo de OSRM para "Trazar por rutas". Sin red, trazar avisa que no se pudo y el resto funciona; el trazado también se puede dibujar a mano.
+
+Los recorridos del seed vienen en línea recta. Para verlos por las rutas: **Líneas → la línea → Editar trazado → Trazar todo por rutas → Guardar trazado**. El script de capturas traza la L1 de ida así antes de sacarlas.
 
 El service worker solo se registra en el build de producción (`pnpm build` y después `pnpm --filter @boleteria/web start`). En `pnpm dev` la cola offline funciona igual, pero las páginas no quedan guardadas.
 
@@ -267,7 +296,8 @@ Todos con la contraseña `demo1234` (los crea `pnpm db:seed`):
 - **Tests:**
   - Unitarios de las reglas de negocio (tramos, precios, veredictos de embarque, cola offline, catálogo de auditoría).
   - e2e de la API contra una base de test real, incluidas 20 reservas simultáneas del mismo asiento (se vende una sola).
-  - Playwright de los flujos completos: compra con pago, ventanilla, conductor con y sin señal, backoffice y mapas.
+  - Playwright de los flujos completos: compra con pago, ventanilla, conductor con y sin señal e instalación de la app, backoffice, mapas y el editor del trazado.
+  - Los tests nunca llaman al OSRM público: la API y Playwright usan un OSRM falso local.
 - **Accesibilidad:** `e2e/a11y.spec.ts` recorre con axe las pantallas clave de cada superficie, en claro y oscuro, sin violaciones serias de WCAG 2.1 AA. También exige el salto al contenido, el foco en `main` y un `h1` por pantalla.
 - **Performance:** los índices salen de `EXPLAIN ANALYZE` de las consultas reales. Hay índices parciales para los boletos activos y las reservas, trigramas para buscar paradas y GiST para las reglas de no superposición.
 - **CI:** GitHub Actions corre lint, typecheck, tests, e2e de la API y Playwright en cada PR.
