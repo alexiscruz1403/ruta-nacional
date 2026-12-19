@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { requiredText, uuidSchema } from './common';
+import { type RouteLeg } from './route-paths';
 
 export const ROUTE_DIRECTIONS = ['OUTBOUND', 'RETURN'] as const;
 export const routeDirectionSchema = z.enum(ROUTE_DIRECTIONS, { error: 'Elegí el sentido.' });
@@ -240,4 +241,6 @@ export interface RouteDetail extends RouteSummary {
   lineCode: string;
   lineName: string;
   stops: RouteStop[];
+  /** Waypoints of the legs that have them, in stop order; the rest are drawn straight. */
+  legs: RouteLeg[];
 }
