@@ -360,6 +360,11 @@
 .map-route {
   stroke: var(--series-1);
 }
+/* Leaflet lets every marker take clicks; the stops are labels only, so a click near one
+   reaches the line under it (the path editor adds a waypoint there). */
+.map-frame .leaflet-marker-icon:not(.leaflet-interactive) {
+  pointer-events: none;
+}
 /* Route path editor: the chosen leg stands out and its waypoints are handles. */
 .map-route-muted {
   stroke: var(--series-3);
