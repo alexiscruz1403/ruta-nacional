@@ -81,10 +81,11 @@ test('the route path follows the roads and is adjusted by hand', async ({ page, 
   await expect(legs.first()).toContainText('en línea recta');
   await legs.first().getByRole('button', { name: /^1\. / }).click();
   const map = page.getByTestId('route-path-map');
-  const [a, b] = await Promise.all(
-    [0, 1].map((i) => map.locator('.map-stop').nth(i).boundingBox()),
-  );
-  await page.mouse.click((a!.x + b!.x + a!.width) / 2, (a!.y + b!.y + a!.height) / 2);
+  // The middle of a straight leg is on its line. A locator click waits until nothing covers
+  // it (the "trazados por rutas" toast sits over this corner for a few seconds).
+  await map.locator('path.map-route-selected').click();
+  // The stops are labels: a click near one must reach the line under it.
+  await expect(map.locator('.map-stop').first()).toHaveCSS('pointer-events', 'none');
   await expect(map.locator('.map-waypoint')).toHaveCount(1);
   await expect(legs.first()).toContainText('ajustado a mano, 1 punto');
 
