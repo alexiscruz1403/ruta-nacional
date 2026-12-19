@@ -5,6 +5,7 @@ import { type LucideIcon, LogOut, Receipt, Ticket, UserRound } from 'lucide-reac
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Brand } from '@/components/brand';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/features/auth/auth-provider';
 import { cn } from '@/lib/utils';
 
@@ -35,7 +36,8 @@ export function PublicHeader() {
             Mis compras
           </NavLink>
         </nav>
-        <div className="ml-auto flex items-center gap-2 text-[15px]">
+        <div className="ml-auto flex items-center gap-1 text-[15px] sm:gap-2">
+          <ThemeToggle />
           {status === 'loading' ? null : user ? (
             <>
               <span className="hidden items-center gap-2 text-on-shell-2 md:inline-flex">
@@ -45,14 +47,14 @@ export function PublicHeader() {
               {isBackofficeRole(user.role) ? (
                 <Link
                   href="/admin"
-                  className="rounded-md px-3 py-2 font-semibold hover:bg-on-shell/10"
+                  className="rounded-md px-2 py-2 font-semibold hover:bg-on-shell/10 sm:px-3"
                 >
                   Backoffice
                 </Link>
               ) : user.role === 'DRIVER' ? (
                 <Link
                   href="/driver"
-                  className="rounded-md px-3 py-2 font-semibold hover:bg-on-shell/10"
+                  className="rounded-md px-2 py-2 font-semibold hover:bg-on-shell/10 sm:px-3"
                 >
                   Mis viajes
                 </Link>
@@ -60,7 +62,7 @@ export function PublicHeader() {
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="inline-flex items-center gap-2 rounded-md px-3 py-2 font-semibold hover:bg-on-shell/10"
+                className="inline-flex items-center gap-2 rounded-md px-2 py-2 font-semibold hover:bg-on-shell/10 sm:px-3"
               >
                 <LogOut aria-hidden className="size-[18px]" />
                 <span className="max-sm:sr-only">Salir</span>
@@ -70,7 +72,7 @@ export function PublicHeader() {
             <>
               <Link
                 href={`/login?next=${next}`}
-                className="rounded-md px-3 py-2 font-semibold hover:bg-on-shell/10"
+                className="rounded-md px-2 py-2 font-semibold hover:bg-on-shell/10 sm:px-3"
               >
                 Ingresar
               </Link>

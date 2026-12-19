@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Brand } from '@/components/brand';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-provider';
 import { homeFor } from '@/features/auth/redirect';
@@ -78,17 +79,20 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
       <div className="border-t border-on-shell/15 p-4">
         <p className="truncate font-semibold">{user.fullName}</p>
         <p className="text-[13px] text-on-shell-2">{ROLE_LABELS[user.role]}</p>
-        <button
-          type="button"
-          onClick={async () => {
-            await logout();
-            router.replace('/login');
-          }}
-          className="mt-3 inline-flex h-10 items-center gap-2 rounded-md px-2 -mx-2 text-[15px] text-on-shell-2 hover:bg-on-shell/8 hover:text-on-shell"
-        >
-          <LogOut aria-hidden className="size-[18px]" />
-          Salir
-        </button>
+        <div className="mt-3 -mx-2 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              await logout();
+              router.replace('/login');
+            }}
+            className="inline-flex h-10 items-center gap-2 rounded-md px-2 text-[15px] text-on-shell-2 hover:bg-on-shell/8 hover:text-on-shell"
+          >
+            <LogOut aria-hidden className="size-[18px]" />
+            Salir
+          </button>
+          <ThemeToggle className="h-10 min-w-10" />
+        </div>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import { ArrowLeft, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode } from 'react';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/features/auth/auth-provider';
 
 /** Sticky shell header of the driver app: back, title and sign out (docs/DESIGN.md §6.1). */
@@ -40,6 +41,7 @@ export function DriverHeader({
           </h1>
           {sub ? <p className="truncate text-[14px] text-on-shell-2">{sub}</p> : null}
         </div>
+        <ThemeToggle className="size-12" />
         <button
           type="button"
           aria-label="Salir"
