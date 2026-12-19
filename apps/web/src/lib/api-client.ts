@@ -17,6 +17,14 @@ export class ApiRequestError extends Error {
  * Access token kept in memory only (SPEC §12). The refresh token lives in an httpOnly cookie
  * the browser sends to /api/v1/auth by itself.
  */
+/** The refresh could not reach the API (no signal): the session may still be valid. */
+export class OfflineError extends Error {
+  constructor() {
+    super('Sin conexión');
+    this.name = 'OfflineError';
+  }
+}
+
 let accessToken: string | null = null;
 let refreshing: Promise<AuthSession | null> | null = null;
 const listeners = new Set<(session: AuthSession | null) => void>();
@@ -38,7 +46,8 @@ export function onSessionChange(listener: (session: AuthSession | null) => void)
 
 /**
  * Renews the access token. Concurrent callers share one request: two refreshes in parallel
- * would reuse the same rotating token and the API would close the session.
+ * would reuse the same rotating token and the API would close the session. Rejects with
+ * OfflineError when the API cannot be reached.
  */
 export function refreshSession(): Promise<AuthSession | null> {
   refreshing ??= (async () => {
@@ -53,7 +62,8 @@ export function refreshSession(): Promise<AuthSession | null> {
       for (const listener of listeners) listener(session);
       return session;
     } catch {
-      return null;
+      // No answer at all: unlike a 401, this says nothing about the session.
+      throw new OfflineError();
     } finally {
       refreshing = null;
     }

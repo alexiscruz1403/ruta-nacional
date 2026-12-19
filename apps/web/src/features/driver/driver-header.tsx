@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { type ReactNode } from 'react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/features/auth/auth-provider';
+import { OfflineStrip } from './offline-provider';
 
 /** Sticky shell header of the driver app: back, title and sign out (docs/DESIGN.md §6.1). */
 export function DriverHeader({
@@ -55,6 +56,7 @@ export function DriverHeader({
         </button>
       </div>
       {children}
+      <OfflineStrip />
     </header>
   );
 }

@@ -32,13 +32,15 @@ import { Field, InputAddon, Select, Textarea } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Sheet } from '@/components/ui/sheet';
 import { ErrorState } from '@/components/ui/states';
-import { useReportIncident, useTimeline } from '@/features/trip-control/trip-control-api';
+import { useTimeline } from '@/features/trip-control/trip-control-api';
+import { ApiRequestError } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
 import { formatTime } from '@/lib/format';
 import { uploadFile } from '@/lib/upload';
 import { cn } from '@/lib/utils';
 import { useTrip } from './driver-api';
 import { DriverHeader } from './driver-header';
+import { useDriverIncident } from './offline-provider';
 
 const TYPE_ICONS: Record<IncidentType, LucideIcon> = {
   DELAY: Clock,
@@ -58,6 +60,8 @@ interface Photo {
   progress: number;
   fileId: string | null;
   error: string | null;
+  /** Taken without signal: uploaded with the incident when the connection is back. */
+  file: File | null;
 }
 
 /** `/driver/viajes/[id]/incidencia` (docs/DESIGN.md §6.3, Incidencia). */
@@ -103,7 +107,7 @@ function IncidentForm({
   currentStop: string;
 }) {
   const router = useRouter();
-  const report = useReportIncident(tripId);
+  const report = useDriverIncident(tripId);
   const [error, setError] = useState<string | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const form = useForm<CreateIncidentForm, unknown, CreateIncidentInput>({
@@ -117,7 +121,7 @@ function IncidentForm({
     },
   });
   const errors = form.formState.errors;
-  const uploading = photos.some((p) => !p.fileId && !p.error);
+  const uploading = photos.some((p) => !p.fileId && !p.error && !p.file);
 
   const update = (key: string, change: Partial<Photo>) =>
     setPhotos((list) => list.map((p) => (p.key === key ? { ...p, ...change } : p)));
@@ -132,21 +136,28 @@ function IncidentForm({
       progress: 0,
       fileId: null,
       error: null,
+      file: null,
     };
     if (!IMAGE_TYPES.includes(file.type))
       photo.error = 'Formato no permitido. Usá JPG, PNG o WebP.';
     else if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
       photo.error = `La foto supera los ${MAX_UPLOAD_MB} MB.`;
     }
+    if (!photo.error && !navigator.onLine) photo.file = file;
     setPhotos((list) => [...list, photo]);
-    if (photo.error) return;
+    if (photo.error || photo.file) return;
     try {
       const uploaded = await uploadFile(file, 'INCIDENT_PHOTO', (progress) =>
         update(key, { progress }),
       );
       update(key, { fileId: uploaded.id, progress: 100 });
     } catch (e) {
-      update(key, { error: e instanceof Error ? e.message : 'No pudimos subir la foto.' });
+      // The signal dropped while uploading: it goes with the incident later.
+      if (!navigator.onLine || (e instanceof ApiRequestError && e.status === 0)) {
+        update(key, { file, progress: 0 });
+      } else {
+        update(key, { error: e instanceof Error ? e.message : 'No pudimos subir la foto.' });
+      }
     }
   };
 
@@ -160,11 +171,16 @@ function IncidentForm({
   const onSubmit = form.handleSubmit((values) => {
     setError(null);
     const fileIds = photos.flatMap((p) => (p.fileId ? [p.fileId] : []));
+    const files = photos.flatMap((p) => (p.file && !p.fileId ? [p.file] : []));
     report.mutate(
-      { ...values, fileIds },
+      { input: { ...values, fileIds }, files },
       {
-        onSuccess: () => {
-          toast('Incidencia reportada', { description: 'La ven en la oficina al instante.' });
+        onSuccess: ({ queued }) => {
+          toast(queued ? 'Incidencia guardada' : 'Incidencia reportada', {
+            description: queued
+              ? 'Se envía con las fotos cuando vuelva la señal.'
+              : 'La ven en la oficina al instante.',
+          });
           router.push(`/driver/viajes/${tripId}`);
         },
         onError: (e) => setError(applyApiErrors(e, form.setError) || null),
@@ -279,7 +295,12 @@ function IncidentForm({
                     p.error ? 'text-bad' : p.fileId ? 'text-ok' : 'text-ink-3',
                   )}
                 >
-                  {p.error ?? (p.fileId ? 'Subida' : `Subiendo ${p.progress} %`)}
+                  {p.error ??
+                    (p.fileId
+                      ? 'Subida'
+                      : p.file
+                        ? 'Se sube con la señal'
+                        : `Subiendo ${p.progress} %`)}
                 </p>
               </li>
             ))}

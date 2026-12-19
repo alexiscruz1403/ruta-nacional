@@ -1,6 +1,11 @@
 'use client';
 
-import { type ScanResponse, type TripPassengers, ticketCodeFrom } from '@boleteria/shared';
+import {
+  type ScanResponse,
+  type TripPassengers,
+  offlineScan,
+  ticketCodeFrom,
+} from '@boleteria/shared';
 import { useMutation } from '@tanstack/react-query';
 import { type IScannerError } from '@yudiel/react-qr-scanner';
 import { Check, Keyboard, ScanLine, UserSearch } from 'lucide-react';
@@ -14,12 +19,16 @@ import { Notice } from '@/components/ui/notice';
 import { Sheet } from '@/components/ui/sheet';
 import { ErrorState } from '@/components/ui/states';
 import { ApiRequestError, api } from '@/lib/api-client';
-import { useSetBoarding, useTripPassengers } from './driver-api';
+import { useTripPassengers } from './driver-api';
+import { useSetBoarding } from './offline-provider';
 import { DriverHeader } from './driver-header';
 import { passengerName } from './passenger-filter';
 import { cameraErrorText } from './camera-errors';
 import { useCurrentStop } from './use-current-stop';
 import { Verdict } from './verdict';
+
+/** A verdict made without signal, against the trip's saved list. */
+type ScanResult = ScanResponse & { offline?: boolean };
 
 const QrReader = dynamic(() => import('./qr-reader'), {
   ssr: false,
@@ -57,7 +66,7 @@ function Scan({ tripId, data }: { tripId: string; data: TripPassengers }) {
     data.stops.map((s) => s.stopOrder),
     data.currentStopOrder,
   );
-  const [result, setResult] = useState<ScanResponse | null>(null);
+  const [result, setResult] = useState<ScanResult | null>(null);
   const [byCode, setByCode] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [manual, setManual] = useState('');
@@ -65,8 +74,21 @@ function Scan({ tripId, data }: { tripId: string; data: TripPassengers }) {
   const top = useRef<HTMLDivElement>(null);
   const setBoarding = useSetBoarding(tripId);
   const scan = useMutation({
-    mutationFn: (qr: string) =>
-      api<ScanResponse>(`/trips/${tripId}/scan`, { method: 'POST', json: { qr, stopOrder } }),
+    networkMode: 'always',
+    mutationFn: async (qr: string): Promise<ScanResult> => {
+      if (navigator.onLine) {
+        try {
+          return await api<ScanResponse>(`/trips/${tripId}/scan`, {
+            method: 'POST',
+            json: { qr, stopOrder },
+          });
+        } catch (e) {
+          if (!(e instanceof ApiRequestError && e.status === 0)) throw e;
+        }
+      }
+      // No signal: the QR is looked up in the saved list; the API checks its signature later.
+      return { ...offlineScan(data, qr, stopOrder!, new Date()), offline: true };
+    },
     onSuccess: (res) => {
       setResult(res);
       setManual('');
@@ -91,9 +113,11 @@ function Scan({ tripId, data }: { tripId: string; data: TripPassengers }) {
     setBoarding.mutate(
       { code: t.code, status: 'BOARDED', stopOrder },
       {
-        onSuccess: () => {
+        onSuccess: (res) => {
           navigator.vibrate?.(40);
-          toast('A bordo', { description: `Asiento ${t.seatNumber}, ${passengerName(t)}` });
+          toast('A bordo', {
+            description: `Asiento ${t.seatNumber}, ${passengerName(t)}.${res.queued ? ' Se envía cuando vuelva la señal.' : ''}`,
+          });
           setResult(null);
         },
       },
@@ -140,6 +164,13 @@ function Scan({ tripId, data }: { tripId: string; data: TripPassengers }) {
         ) : result ? (
           <>
             <Verdict scan={result} currentStop={stopName} byCode={byCode} />
+            {result.offline ? (
+              <Notice tone="info" title="Verificado sin conexión">
+                {result.ticket
+                  ? 'El boleto está en la lista guardada de este viaje. La firma del QR se confirma cuando vuelva la señal.'
+                  : 'No está en la lista guardada de este viaje. Sin señal no podemos saber si es de otro viaje: pedí el código o buscalo por nombre.'}
+              </Notice>
+            ) : null}
             {setBoarding.isError ? (
               <Notice tone="bad" title="No pudimos marcarlo a bordo">
                 {setBoarding.error instanceof ApiRequestError

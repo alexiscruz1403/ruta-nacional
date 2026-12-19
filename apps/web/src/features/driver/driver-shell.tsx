@@ -10,6 +10,7 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { homeFor } from '@/features/auth/redirect';
 import { cn } from '@/lib/utils';
 import { useDriverTrips } from './driver-api';
+import { OfflineProvider } from './offline-provider';
 
 const TRIP_PATH = /^\/driver\/viajes\/([^/]+)/;
 
@@ -119,11 +120,13 @@ export function DriverShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh bg-ground">
-      <div className="mx-auto w-full max-w-[480px] pb-[calc(84px+env(safe-area-inset-bottom))]">
-        {children}
+    <OfflineProvider>
+      <div className="min-h-dvh bg-ground">
+        <div className="mx-auto w-full max-w-[480px] pb-[calc(84px+env(safe-area-inset-bottom))]">
+          {children}
+        </div>
+        <BottomNav />
       </div>
-      <BottomNav />
-    </div>
+    </OfflineProvider>
   );
 }
