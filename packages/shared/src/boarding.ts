@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { occurredAtSchema } from './common';
 import { type TripStatus, type TripSummary } from './trips';
 
 // ─── States (docs/DESIGN.md §7, §5.7) ─────────────────────────────────────────
@@ -157,6 +158,7 @@ export const setBoardingSchema = z.object({
   status: boardingStatusSchema,
   /** Where the passenger got on; defaults to the ticket's own stop. */
   stopOrder: stopOrderSchema.optional(),
+  occurredAt: occurredAtSchema,
 });
 export type SetBoardingInput = z.infer<typeof setBoardingSchema>;
 
@@ -170,6 +172,8 @@ export type PassengersQuery = z.infer<typeof passengersQuerySchema>;
 // ─── Output ───────────────────────────────────────────────────────────────────
 
 export interface TripPassenger {
+  /** Id the QR carries: lets the driver's app check a QR without signal. */
+  ticketId: string;
   code: string;
   /** Purchase the ticket belongs to (link to its detail in the back office). */
   purchaseCode: string;

@@ -246,6 +246,50 @@ describe('Trip control (e2e)', () => {
     expect(await boarding(pending)).toBe('NO_SHOW');
   });
 
+  it('keeps the real time of actions replayed by the offline queue', async () => {
+    const code = await ticket(1, 1, 3);
+    const ago = (minutes: number) => new Date(Date.now() - minutes * MINUTE).toISOString();
+    await post('/start')
+      .send({ occurredAt: ago(20) })
+      .expect(201);
+    await ctx.http
+      .patch(`${API}/tickets/${code}/boarding`)
+      .set(driver.auth)
+      .send({ status: 'BOARDED', occurredAt: ago(25) })
+      .expect(200);
+    await arrive(2)
+      .send({ occurredAt: ago(5) })
+      .expect(201);
+
+    const tl = await timeline();
+    const around = (iso: string | null, minutes: number) =>
+      Math.abs(+new Date(iso!) - (Date.now() - minutes * MINUTE));
+    expect(around(tl.actualDepartureAt, 20)).toBeLessThan(MINUTE);
+    expect(around(tl.stops[1]!.actualArrival, 5)).toBeLessThan(MINUTE);
+    const row = await ctx.prisma.ticket.findUniqueOrThrow({ where: { code } });
+    expect(+row.boardedAt!).toBeLessThan(Date.now() - 24 * MINUTE);
+
+    const incident = await ctx.http
+      .post(`${API}/trips/${tripId}/incidents`)
+      .set(driver.auth)
+      .send({ type: 'DELAY', description: 'Piquete', occurredAt: ago(3) })
+      .expect(201);
+    expect(+new Date(incident.body.createdAt)).toBeLessThan(Date.now() - 2 * MINUTE);
+  });
+
+  it('rejects replayed times in the future or before boarding opens', async () => {
+    const future = new Date(Date.now() + 10 * MINUTE).toISOString();
+    const res = await post('/start').send({ occurredAt: future }).expect(400);
+    expect(res.body.details).toEqual([
+      { path: ['occurredAt'], message: 'La hora del evento no puede estar en el futuro.' },
+    ]);
+    // The trip leaves in 30 minutes: boarding opens 2 hours before.
+    const early = new Date(Date.now() - 3 * 60 * MINUTE).toISOString();
+    await post('/start').send({ occurredAt: early }).expect(400);
+    await post('/start').send({ occurredAt: 'ayer' }).expect(400);
+    await post('/start').expect(201);
+  });
+
   it('checks the trip before starting it', async () => {
     tripId = await replaceTrip(300);
     expect((await post('/start').expect(409)).body.message).toMatch(/2 horas antes/);

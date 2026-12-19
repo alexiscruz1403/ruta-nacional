@@ -23,6 +23,14 @@ export const emailSchema = z
 
 export const uuidSchema = z.uuid('Identificador inválido.');
 
+/**
+ * When the action really happened. The driver's app sends it when it replays an action queued
+ * without signal, so the trip keeps the real time; the API checks it is not in the future.
+ */
+export const occurredAtSchema = z.iso
+  .datetime({ offset: true, error: 'La hora del evento no es válida.' })
+  .optional();
+
 /** Boolean from a query string (`?active=true`). */
 export const queryBoolean = z
   .enum(['true', 'false'])
