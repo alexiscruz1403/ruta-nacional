@@ -4,6 +4,7 @@ import { type PurchaseDetail } from '@boleteria/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
+import { type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState } from '@/components/ui/states';
@@ -20,11 +21,14 @@ export function PurchaseDetailPage({
   back,
   staff = false,
   canRefund = false,
+  extra,
 }: {
   code: string;
   back: { href: string; label: string };
   staff?: boolean;
   canRefund?: boolean;
+  /** Shown under the detail once the purchase loaded (the back office history). */
+  extra?: ReactNode;
 }) {
   // On a fresh load the access token is restored by a refresh: asking before it ends goes out
   // without a session, and the API answers 404 for a purchase it would show.
@@ -58,6 +62,7 @@ export function PurchaseDetailPage({
             canRefund={canRefund}
             boardingHref={(t) => `/compra/${purchase.code}/boletos/${t}`}
           />
+          {extra ? <div className="mt-6">{extra}</div> : null}
         </>
       ) : query.isError ? (
         query.error instanceof ApiRequestError &&
