@@ -69,6 +69,8 @@ export function toRouteDetail(r: RouteRow): RouteDetail {
       city: rs.stop.city,
       province: rs.stop.province,
       isTerminal: rs.stop.terminalId !== null,
+      lat: rs.stop.lat?.toString() ?? null,
+      lng: rs.stop.lng?.toString() ?? null,
       stopOrder: rs.stopOrder,
       minutesFromStart: rs.minutesFromStart,
       dwellMinutes: rs.dwellMinutes,

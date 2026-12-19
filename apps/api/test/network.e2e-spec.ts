@@ -27,11 +27,15 @@ describe('Network (e2e)', () => {
     await ctx.app.close();
   });
 
-  async function createStop(name: string, city = name): Promise<string> {
+  async function createStop(
+    name: string,
+    city = name,
+    coords: { lat?: string; lng?: string } = {},
+  ): Promise<string> {
     const res = await ctx.http
       .post(`${API}/stops`)
       .set(as.OPERATOR.auth)
-      .send({ name, city, province: 'Buenos Aires' })
+      .send({ name, city, province: 'Buenos Aires', ...coords })
       .expect(201);
     return res.body.id as string;
   }
@@ -238,7 +242,7 @@ describe('Network (e2e)', () => {
     it('saves the ordered stops with fares as strings and a summary', async () => {
       const { routeId } = await createLineWithRoute();
       const [a, b, c] = [
-        await createStop('A', 'Retiro'),
+        await createStop('A', 'Retiro', { lat: '-34.5889', lng: '-58.3746' }),
         await createStop('B', 'Rosario'),
         await createStop('C', 'Córdoba'),
       ];
@@ -266,6 +270,9 @@ describe('Network (e2e)', () => {
         [2, '18500.50'],
         [3, '42000.00'],
       ]);
+      // The map of the route needs the coordinates; a stop without them sends nulls.
+      expect(res.body.stops[0]).toMatchObject({ lat: '-34.5889', lng: '-58.3746' });
+      expect(res.body.stops[1]).toMatchObject({ lat: null, lng: null });
     });
 
     it('reorders in one transaction and keeps the row ids', async () => {
