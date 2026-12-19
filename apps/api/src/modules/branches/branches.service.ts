@@ -9,6 +9,7 @@ import {
 import { pageArgs, paginated } from '../../common/dto/pagination';
 import { type Branch as BranchRow, type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 
 export function toBranch(b: BranchRow): Branch {
   return {
@@ -25,7 +26,10 @@ export function toBranch(b: BranchRow): Branch {
 
 @Injectable()
 export class BranchesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async list(q: ListBranchesQuery): Promise<Paginated<Branch>> {
     const where: Prisma.BranchWhereInput = {
@@ -55,20 +59,30 @@ export class BranchesService {
   }
 
   async create(input: CreateBranchInput): Promise<Branch> {
-    return toBranch(await this.prisma.branch.create({ data: input }));
+    const row = await this.prisma.branch.create({ data: input });
+    await this.audit.record({
+      action: 'CREATED',
+      entity: 'branches',
+      entityId: row.id,
+      meta: { name: row.name },
+    });
+    return toBranch(row);
   }
 
   async update(id: string, input: UpdateBranchInput): Promise<Branch> {
-    await this.find(id);
+    const before = await this.find(id);
     if (input.active === false) await this.assertNoActiveSellers(id);
-    return toBranch(await this.prisma.branch.update({ where: { id }, data: input }));
+    const row = await this.prisma.branch.update({ where: { id }, data: input });
+    await this.audit.recordChange('branches', id, before, input, { name: row.name });
+    return toBranch(row);
   }
 
   /** Soft delete (SPEC §12: `active` for logical deletion). */
   async deactivate(id: string): Promise<void> {
-    await this.find(id);
+    const before = await this.find(id);
     await this.assertNoActiveSellers(id);
     await this.prisma.branch.update({ where: { id }, data: { active: false } });
+    await this.audit.recordChange('branches', id, before, { active: false }, { name: before.name });
   }
 
   private async assertNoActiveSellers(branchId: string): Promise<void> {

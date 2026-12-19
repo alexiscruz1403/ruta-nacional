@@ -11,6 +11,7 @@ import {
   cancelTripSchema,
   createTripSchema,
   listTripsQuerySchema,
+  type AuditLogEntry,
 } from '@boleteria/shared';
 import { createZodDto } from 'nestjs-zod';
 import { type RequestUser } from '../../common/auth/auth-user';
@@ -18,6 +19,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UuidPipe } from '../../common/dto/id-param';
 import { TripsService } from './trips.service';
+import { AuditService } from '../audit/audit.service';
 
 class ListTripsQueryDto extends createZodDto(listTripsQuerySchema) {}
 class CreateTripDto extends createZodDto(createTripSchema) {}
@@ -28,7 +30,10 @@ class CancelTripDto extends createZodDto(cancelTripSchema) {}
 @ApiBearerAuth()
 @Controller('trips')
 export class TripsController {
-  constructor(private readonly trips: TripsService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly trips: TripsService,
+  ) {}
 
   /** Filters: service days, line, route, schedule, driver, status and unassigned. */
   @Get()
@@ -49,6 +54,17 @@ export class TripsController {
   @Roles('ADMIN', 'OPERATOR', 'SELLER', 'DRIVER')
   get(@Param('id', UuidPipe) id: string, @CurrentUser() user: RequestUser): Promise<TripDetail> {
     return this.trips.get(id, user);
+  }
+
+  /** History of the trip (audit log), oldest first. */
+  @Get(':id/history')
+  @Roles('ADMIN', 'OPERATOR', 'SELLER')
+  async history(
+    @Param('id', UuidPipe) id: string,
+    @CurrentUser() user: RequestUser,
+  ): Promise<AuditLogEntry[]> {
+    await this.trips.get(id, user);
+    return this.audit.history('trips', id);
   }
 
   /** Sold tickets and the total a cancellation would refund. */

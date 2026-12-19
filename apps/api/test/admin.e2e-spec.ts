@@ -1,4 +1,4 @@
-import { type Role } from '@boleteria/shared';
+import { type AuditLogEntry, type Role } from '@boleteria/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   type LoggedIn,
@@ -188,6 +188,78 @@ describe('Base administration (e2e)', () => {
         .get(`${API}/branches/8f14e45f-ceea-4e7a-9e3a-0c8a3a6b5f10`)
         .set(as.ADMIN.auth)
         .expect(404);
+    });
+  });
+
+  describe('audit log', () => {
+    it('records who changed a branch, what changed and from where', async () => {
+      const created = await ctx.http
+        .post(`${API}/branches`)
+        .set(as.ADMIN.auth)
+        .send({ name: 'Sucursal Salta', city: 'Salta', address: 'Belgrano 1' })
+        .expect(201);
+      const id = created.body.id as string;
+      await ctx.http
+        .patch(`${API}/branches/${id}`)
+        .set(as.ADMIN.auth)
+        .send({ phone: '0387 400', name: 'Sucursal Salta' })
+        .expect(200);
+      // Nothing changed: no entry.
+      await ctx.http
+        .patch(`${API}/branches/${id}`)
+        .set(as.ADMIN.auth)
+        .send({ phone: '0387 400' })
+        .expect(200);
+      await ctx.http.delete(`${API}/branches/${id}`).set(as.ADMIN.auth).expect(204);
+
+      const res = await ctx.http
+        .get(`${API}/audit-logs?entity=branches`)
+        .set(as.ADMIN.auth)
+        .expect(200);
+      const entries = res.body.data as AuditLogEntry[];
+      expect(entries.map((e) => e.action)).toEqual(['DEACTIVATED', 'UPDATED', 'CREATED']);
+      expect(entries[1]).toMatchObject({
+        entityId: id,
+        diff: { phone: [null, '0387 400'] },
+        meta: { name: 'Sucursal Salta' },
+        user: { id: as.ADMIN.id, role: 'ADMIN' },
+      });
+      const row = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'CREATED' } });
+      expect(row.ip).toBeTruthy();
+    });
+
+    it('never stores a password, only that it changed', async () => {
+      await ctx.http
+        .patch(`${API}/users/${as.SELLER.id}`)
+        .set(as.ADMIN.auth)
+        .send({ password: 'otra-clave-123', fullName: 'Vendedora Nueva' })
+        .expect(200);
+      const entry = await ctx.prisma.auditLog.findFirstOrThrow({ where: { entity: 'users' } });
+      expect(JSON.stringify(entry)).not.toContain('otra-clave');
+      expect(entry.meta).toMatchObject({ passwordChanged: true });
+      expect(Object.keys(entry.diff as object)).toEqual(['fullName']);
+    });
+
+    it('is only for admins and filters by action and dates', async () => {
+      for (const role of ['OPERATOR', 'SELLER', 'DRIVER', 'CUSTOMER'] as Role[]) {
+        await ctx.http.get(`${API}/audit-logs`).set(as[role].auth).expect(403);
+      }
+      await ctx.http
+        .post(`${API}/branches`)
+        .set(as.ADMIN.auth)
+        .send({ name: 'Sucursal Jujuy', city: 'Jujuy', address: 'Lavalle 1' })
+        .expect(201);
+      const created = await ctx.http
+        .get(`${API}/audit-logs?action=CREATED&from=2020-01-01`)
+        .set(as.ADMIN.auth)
+        .expect(200);
+      expect(created.body.meta.total).toBe(1);
+      const before = await ctx.http
+        .get(`${API}/audit-logs?to=2020-01-01`)
+        .set(as.ADMIN.auth)
+        .expect(200);
+      expect(before.body.meta.total).toBe(0);
+      await ctx.http.get(`${API}/audit-logs?action=HACKED`).set(as.ADMIN.auth).expect(400);
     });
   });
 

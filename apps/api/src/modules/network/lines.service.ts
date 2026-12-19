@@ -21,6 +21,7 @@ import { pageArgs, paginated } from '../../common/dto/pagination';
 import { isUniqueViolation } from '../../common/prisma/errors';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 
 const routeInclude = {
   line: true,
@@ -94,7 +95,10 @@ const CODE_TAKEN = 'Ya existe una línea con ese código.';
 
 @Injectable()
 export class LinesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   /** The public and the roles that do not manage the network only see what is active. */
   async list(q: ListLinesQuery, onlyActive: boolean): Promise<Paginated<Line>> {
@@ -131,6 +135,12 @@ export class LinesService {
   async create(input: CreateLineInput): Promise<Line> {
     try {
       const row = await this.prisma.line.create({ data: input, include: lineInclude(false) });
+      await this.audit.record({
+        action: 'CREATED',
+        entity: 'lines',
+        entityId: row.id,
+        meta: { code: row.code, name: row.name },
+      });
       return toLine(row);
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException(CODE_TAKEN);
@@ -139,13 +149,14 @@ export class LinesService {
   }
 
   async update(id: string, input: UpdateLineInput): Promise<Line> {
-    await this.get(id);
+    const before = await this.get(id);
     try {
       const row = await this.prisma.line.update({
         where: { id },
         data: input,
         include: lineInclude(false),
       });
+      await this.audit.recordChange('lines', id, before, input, { code: row.code, name: row.name });
       return toLine(row);
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException(CODE_TAKEN);
@@ -155,8 +166,18 @@ export class LinesService {
 
   /** Soft delete: schedules and trips will point to the line. */
   async deactivate(id: string): Promise<void> {
-    await this.get(id);
+    const before = await this.get(id);
     await this.prisma.line.update({ where: { id }, data: { active: false } });
+    await this.audit.recordChange(
+      'lines',
+      id,
+      before,
+      { active: false },
+      {
+        code: before.code,
+        name: before.name,
+      },
+    );
   }
 
   async createRoute(lineId: string, input: CreateRouteInput): Promise<RouteDetail> {
@@ -165,6 +186,12 @@ export class LinesService {
       const row = await this.prisma.route.create({
         data: { ...input, lineId },
         include: routeInclude,
+      });
+      await this.audit.record({
+        action: 'CREATED',
+        entity: 'routes',
+        entityId: row.id,
+        meta: { lineCode: row.line.code, direction: row.direction },
       });
       return toRouteDetail(row);
     } catch (error) {
@@ -182,18 +209,32 @@ export class LinesService {
   }
 
   async updateRoute(id: string, input: UpdateRouteInput): Promise<RouteDetail> {
-    await this.findRoute(id);
+    const before = await this.findRoute(id);
     const row = await this.prisma.route.update({
       where: { id },
       data: input,
       include: routeInclude,
     });
+    await this.audit.recordChange('routes', id, before, input, {
+      lineCode: row.line.code,
+      direction: row.direction,
+    });
     return toRouteDetail(row);
   }
 
   async deactivateRoute(id: string): Promise<void> {
-    await this.findRoute(id);
+    const before = await this.findRoute(id);
     await this.prisma.route.update({ where: { id }, data: { active: false } });
+    await this.audit.recordChange(
+      'routes',
+      id,
+      before,
+      { active: false },
+      {
+        lineCode: before.line.code,
+        direction: before.direction,
+      },
+    );
   }
 
   /**
@@ -202,7 +243,7 @@ export class LinesService {
    * deferred, so swapping two orders only has to hold at commit.
    */
   async replaceStops(id: string, input: ReplaceRouteStopsInput): Promise<RouteDetail> {
-    await this.findRoute(id);
+    const route = await this.findRoute(id);
     const stopIds = input.stops.map((s) => s.stopId);
     const found = await this.prisma.stop.findMany({
       where: { id: { in: stopIds }, active: true },
@@ -237,6 +278,18 @@ export class LinesService {
           update: data,
         });
       }
+      await this.audit.record(
+        {
+          action: 'STOPS_REPLACED',
+          entity: 'routes',
+          entityId: id,
+          diff: {
+            stops: [route.stops.length, input.stops.length],
+          },
+          meta: { lineCode: route.line.code, direction: route.direction },
+        },
+        tx,
+      );
     });
     return this.getRoute(id);
   }

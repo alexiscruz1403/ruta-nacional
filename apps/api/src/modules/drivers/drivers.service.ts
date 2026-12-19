@@ -19,6 +19,7 @@ import { pageArgs } from '../../common/dto/pagination';
 import { isUniqueViolation } from '../../common/prisma/errors';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 
 type DriverRow = Prisma.UserGetPayload<{ include: { driverProfile: true } }>;
 
@@ -56,7 +57,10 @@ const EMAIL_TAKEN = 'Ya existe un usuario con ese email.';
 
 @Injectable()
 export class DriversService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async list(q: ListDriversQuery): Promise<DriversList> {
     const today = dateInBuenosAires();
@@ -136,6 +140,12 @@ export class DriversService {
         },
         include: { driverProfile: true },
       });
+      await this.audit.record({
+        action: 'CREATED',
+        entity: 'drivers',
+        entityId: row.id,
+        meta: { fullName: row.fullName, licenseNumber },
+      });
       return toDriver(row, dateInBuenosAires());
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -157,6 +167,7 @@ export class DriversService {
       licenseCategory: input.licenseCategory ?? null,
       licenseExpiresAt: toDbDate(input.licenseExpiresAt),
     };
+    const previous = await this.prisma.driverProfile.findUnique({ where: { userId } });
     try {
       await this.prisma.driverProfile.upsert({
         where: { userId },
@@ -171,6 +182,13 @@ export class DriversService {
       where: { id: userId },
       include: { driverProfile: true },
     });
+    await this.audit.recordChange(
+      'drivers',
+      userId,
+      previous ?? { licenseNumber: null, licenseCategory: null, licenseExpiresAt: null },
+      data,
+      { fullName: row.fullName, licenseNumber: data.licenseNumber },
+    );
     return toDriver(row, dateInBuenosAires());
   }
 }

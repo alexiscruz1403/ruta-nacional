@@ -8,6 +8,7 @@ import {
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FilesService } from '../files/files.service';
+import { AuditService } from '../audit/audit.service';
 
 type CompanyRow = Prisma.CompanySettingsGetPayload<{ include: { logo: true } }>;
 
@@ -16,6 +17,7 @@ export class CompanyService {
   private readonly logger = new Logger(CompanyService.name);
 
   constructor(
+    private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly files: FilesService,
   ) {}
@@ -76,6 +78,12 @@ export class CompanyService {
       update: data,
       include: { logo: true },
     });
+
+    if (previous) {
+      await this.audit.recordChange('company_settings', null, previous, data, null);
+    } else {
+      await this.audit.record({ action: 'UPDATED', entity: 'company_settings' });
+    }
 
     // The replaced logo is no longer referenced: remove it so the bucket does not fill up.
     const oldLogo = previous?.logoFileId;

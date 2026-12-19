@@ -9,6 +9,7 @@ import {
 import { pageArgs, paginated } from '../../common/dto/pagination';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 
 const include = {
   terminal: true,
@@ -36,7 +37,10 @@ export function toStop(s: StopRow): Stop {
 
 @Injectable()
 export class StopsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   /** `onlyActive` is forced for the public and for roles that do not manage the network. */
   async list(q: ListStopsQuery, onlyActive: boolean): Promise<Paginated<Stop>> {
@@ -73,6 +77,12 @@ export class StopsService {
 
   async create(input: CreateStopInput): Promise<Stop> {
     const row = await this.prisma.stop.create({ data: input, include });
+    await this.audit.record({
+      action: 'CREATED',
+      entity: 'stops',
+      entityId: row.id,
+      meta: { name: row.name, city: row.city },
+    });
     return toStop(row);
   }
 
@@ -81,6 +91,7 @@ export class StopsService {
     this.assertNotTerminal(current);
     if (input.active === false && current._count.routeStops > 0) throw this.inUse(current);
     const row = await this.prisma.stop.update({ where: { id }, data: input, include });
+    await this.audit.recordChange('stops', id, current, input, { name: row.name, city: row.city });
     return toStop(row);
   }
 
@@ -90,6 +101,13 @@ export class StopsService {
     this.assertNotTerminal(stop);
     if (stop._count.routeStops > 0) throw this.inUse(stop);
     await this.prisma.stop.update({ where: { id }, data: { active: false } });
+    await this.audit.recordChange(
+      'stops',
+      id,
+      stop,
+      { active: false },
+      { name: stop.name, city: stop.city },
+    );
   }
 
   private inUse(stop: StopRow): ConflictException {

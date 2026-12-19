@@ -1,5 +1,6 @@
 'use client';
 
+import { PurchaseHistorySection } from '@/features/audit/history-section';
 import { useAuth } from '@/features/auth/auth-provider';
 import { PurchaseDetailPage } from '@/features/purchase/purchase-detail-page';
 
@@ -12,6 +13,7 @@ export function AdminPurchase({ code }: { code: string }) {
       back={{ href: '/admin/compras', label: 'Compras' }}
       staff
       canRefund={user?.role === 'ADMIN'}
+      extra={<PurchaseHistorySection code={code} />}
     />
   );
 }

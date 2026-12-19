@@ -20,6 +20,7 @@ import {
   dateInBuenosAires,
   sumMoney,
   zonedToUtc,
+  diffOf,
 } from '@boleteria/shared';
 import { type RequestUser } from '../../common/auth/auth-user';
 import { pageArgs, paginated } from '../../common/dto/pagination';
@@ -38,15 +39,41 @@ import {
   toTripSummary,
   tripInclude,
 } from './trip-rules';
+import { AuditService } from '../audit/audit.service';
 
 const NOT_FOUND = 'No encontramos el viaje.';
 
 /** Days ahead that the driver sees in "Mis viajes". */
 const DRIVER_DAYS_AHEAD = 7;
 
+/** What a sentence about a trip needs: "Viaje L2 del 08/12 a las 09:00". */
+export function tripMeta(
+  t: Pick<TripDetail, 'lineCode' | 'departureAt' | 'origin' | 'destination'>,
+) {
+  return {
+    lineCode: t.lineCode,
+    departureAt: t.departureAt,
+    origin: t.origin,
+    destination: t.destination,
+  };
+}
+
+/** Vehicle and driver as people read them (plate and internal number, full name). */
+function assignmentOf(t: TripDetail): { vehicle: string | null; driver: string | null } {
+  return {
+    vehicle: t.vehicle
+      ? t.vehicle.internalNumber
+        ? `${t.vehicle.plate} (interno ${t.vehicle.internalNumber})`
+        : t.vehicle.plate
+      : null,
+    driver: t.driver?.fullName ?? null,
+  };
+}
+
 @Injectable()
 export class TripsService {
   constructor(
+    private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly assignment: AssignmentService,
     private readonly refunds: RefundsService,
@@ -132,7 +159,14 @@ export class TripsService {
           include: tripInclude,
         });
       });
-      return toTripDetail(row);
+      const detail = toTripDetail(row);
+      await this.audit.record({
+        action: 'CREATED',
+        entity: 'trips',
+        entityId: row.id,
+        meta: { ...tripMeta(detail), ...assignmentOf(detail) },
+      });
+      return detail;
     } catch (error) {
       if (isExclusionViolation(error)) throw new ConflictException(ASSIGNMENT_TAKEN);
       throw error;
@@ -153,7 +187,21 @@ export class TripsService {
         await this.assignment.validate(this.windowOf(trip), input, tx);
         return tx.trip.update({ where: { id }, data: input, include: tripInclude });
       });
-      return toTripDetail(row);
+      const detail = toTripDetail(row);
+      const diff = diffOf(assignmentOf(toTripDetail(trip)), assignmentOf(detail), [
+        'vehicle',
+        'driver',
+      ]);
+      if (diff) {
+        await this.audit.record({
+          action: 'ASSIGNED',
+          entity: 'trips',
+          entityId: id,
+          diff,
+          meta: tripMeta(detail),
+        });
+      }
+      return detail;
     } catch (error) {
       if (isExclusionViolation(error)) throw new ConflictException(ASSIGNMENT_TAKEN);
       throw error;
@@ -200,8 +248,20 @@ export class TripsService {
       }),
     ]);
     // After the trip is CANCELLED: a payment arriving now cannot confirm its seats.
-    await this.refunds.refundCancelledTrip(id, input.reason);
-    return toTripDetail(row);
+    const refunded = await this.refunds.refundCancelledTrip(id, input.reason);
+    const detail = toTripDetail(row);
+    await this.audit.record({
+      action: 'CANCELLED',
+      entity: 'trips',
+      entityId: id,
+      meta: {
+        ...tripMeta(detail),
+        reason: input.reason,
+        purchases: refunded.purchases,
+        refunded: refunded.total,
+      },
+    });
+    return detail;
   }
 
   /** Trips of the driver from today on, with their passengers (SPEC §7, GET /drivers/me/trips). */

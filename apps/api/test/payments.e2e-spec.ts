@@ -1,4 +1,5 @@
 import {
+  type AuditLogEntry,
   type CancelResult,
   type CheckoutResult,
   type HoldResult,
@@ -414,6 +415,50 @@ describe('Payments and tickets (e2e)', () => {
       expect(ctx.mail.outbox.at(-1)?.text).toContain('Motivo: Paro');
     });
 
+    it('keeps the history of the purchase and of the cancelled trip', async () => {
+      const { code } = await paidPurchase([1, 2]);
+      const admin = await loginAs(ctx, 'ADMIN');
+      await ctx.http
+        .post(`${API}/purchases/${code}/refund`)
+        .set(admin.auth)
+        .send({ amount: '5000', reason: 'Demora' })
+        .expect(200);
+      await ctx.http
+        .post(`${API}/trips/${tripId}/cancel`)
+        .set(admin.auth)
+        .send({ reason: 'Paro' })
+        .expect(201);
+
+      const history = (
+        await ctx.http.get(`${API}/purchases/${code}/history`).set(admin.auth).expect(200)
+      ).body as AuditLogEntry[];
+      expect(history.map((e) => [e.action, e.user?.id ?? null])).toEqual([
+        // Paid in Mercado Pago: an automatic process.
+        ['PAID', null],
+        ['REFUNDED', admin.id],
+        // The trip cancellation refunds what was left; the admin cancelled it.
+        ['REFUNDED', admin.id],
+      ]);
+      expect(history[0]!.meta).toMatchObject({ code, total: '60000.00', late: false });
+      expect(history[1]!.meta).toMatchObject({ amount: '5000.00', reason: 'Demora' });
+
+      const trip = (
+        await ctx.http.get(`${API}/trips/${tripId}/history`).set(admin.auth).expect(200)
+      ).body as AuditLogEntry[];
+      expect(trip).toHaveLength(1);
+      expect(trip[0]).toMatchObject({
+        action: 'CANCELLED',
+        meta: { lineCode: 'L1', reason: 'Paro', purchases: 1 },
+      });
+
+      // A seller of another branch cannot reach the purchase; a customer has no history.
+      const seller = await loginAs(ctx, 'SELLER');
+      await ctx.http.get(`${API}/purchases/${code}/history`).set(seller.auth).expect(404);
+      const customer = await loginAs(ctx, 'CUSTOMER');
+      await ctx.http.get(`${API}/purchases/${code}/history`).set(customer.auth).expect(403);
+      await ctx.http.get(`${API}/trips/${tripId}/history`).set(customer.auth).expect(403);
+    });
+
     it('lets an admin refund by amount up to what is left', async () => {
       const { code } = await paidPurchase([1]);
       const admin = await loginAs(ctx, 'ADMIN');
@@ -480,6 +525,16 @@ describe('Payments and tickets (e2e)', () => {
         branchName: 'Retiro',
         payment: { provider: 'CASH', state: 'ACCEPTED', change: '10000.00', operationNumber: null },
       });
+      const cashHistory = (
+        await ctx.http.get(`${API}/purchases/${cash}/history`).set(seller.auth).expect(200)
+      ).body as AuditLogEntry[];
+      expect(cashHistory).toEqual([
+        expect.objectContaining({
+          action: 'CASH_PAYMENT',
+          user: expect.objectContaining({ id: user.id, role: 'SELLER' }),
+          meta: expect.objectContaining({ amountReceived: '20000.00', change: '10000.00' }),
+        }),
+      ]);
 
       const card = await sellerHold(seller.auth, [2]);
       const byCard = await ctx.http

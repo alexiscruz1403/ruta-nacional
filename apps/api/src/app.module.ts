@@ -11,6 +11,7 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { validateEnv } from './config/env';
+import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BoardingModule } from './modules/boarding/boarding.module';
 import { BookingModule } from './modules/booking/booking.module';
@@ -64,6 +65,7 @@ const isTest = process.env.NODE_ENV === 'test';
     EventEmitterModule.forRoot(),
     ScheduleModule.forRoot(),
     PrismaModule,
+    AuditModule,
     StorageModule,
     MailModule,
     HealthModule,

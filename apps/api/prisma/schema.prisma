@@ -130,6 +130,7 @@ model User {
   ticketScans         TicketScan[]
   reportedIncidents   Incident[]     @relation("IncidentReporter")
   resolvedIncidents   Incident[]     @relation("IncidentResolver")
+  auditLogs           AuditLog[]
 
   @@index([role, active])
   @@map("users")
@@ -748,4 +749,27 @@ model IncidentAttachment {
 
   @@id([incidentId, fileId])
   @@map("incident_attachments")
+}
+
+/// Administrative actions (SPEC §5, audit_logs). Codes only: the web turns them into sentences.
+/// `meta` keeps a snapshot of what the sentence needs (purchase code, line and departure), so
+/// the history reads the same after the entity changes.
+model AuditLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// null = automatic process (jobs, payment webhooks)
+  userId    String?  @map("user_id") @db.Uuid
+  action    String   @db.VarChar(40)
+  entity    String   @db.VarChar(40)
+  entityId  String?  @map("entity_id") @db.Uuid
+  diff      Json?
+  meta      Json?
+  ip        String?  @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([entity, entityId, createdAt])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("audit_logs")
 }

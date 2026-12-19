@@ -23,6 +23,7 @@ describe('back office navigation', () => {
       'Usuarios',
       'Sucursales',
       'Terminales',
+      'Auditoría',
     ]);
   });
 
