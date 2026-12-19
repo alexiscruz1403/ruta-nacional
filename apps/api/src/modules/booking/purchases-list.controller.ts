@@ -1,6 +1,11 @@
-import { Controller, Get, Query, Req, Res } from '@nestjs/common';
+import { Controller, Get, Param, Query, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { type Paginated, type PurchaseListItem, listPurchasesQuerySchema } from '@boleteria/shared';
+import {
+  type AuditLogEntry,
+  type Paginated,
+  type PurchaseListItem,
+  listPurchasesQuerySchema,
+} from '@boleteria/shared';
 import { type Request, type Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import { type RequestUser } from '../../common/auth/auth-user';
@@ -8,6 +13,8 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CsvExportService, sendCsv } from '../reports/csv-export.service';
 import { assertCsvSize, purchasesCsv } from '../reports/report-csv';
+import { AuditService } from '../audit/audit.service';
+import { BookingService } from './booking.service';
 import { PurchasesListService } from './purchases-list.service';
 
 class ListPurchasesQueryDto extends createZodDto(listPurchasesQuerySchema) {}
@@ -19,6 +26,8 @@ export class PurchasesListController {
   constructor(
     private readonly purchases: PurchasesListService,
     private readonly csv: CsvExportService,
+    private readonly booking: BookingService,
+    private readonly audit: AuditService,
   ) {}
 
   @Get('purchases')
@@ -45,6 +54,18 @@ export class PurchasesListController {
     const rows = await this.purchases.exportRows(query, user);
     assertCsvSize(rows.length);
     sendCsv(req, res, await this.csv.deliver('compras', purchasesCsv(rows), user));
+  }
+
+  /** History of the purchase in the back office (DESIGN §6.2): sellers, their branch only. */
+  @Get('purchases/:code/history')
+  @Roles('ADMIN', 'OPERATOR', 'SELLER')
+  @ApiOperation({ summary: 'Historial de la compra (auditoría), del más viejo al más nuevo' })
+  async history(
+    @Param('code') code: string,
+    @CurrentUser() user: RequestUser,
+  ): Promise<AuditLogEntry[]> {
+    const { purchase } = await this.booking.load(code, { user }, 'read');
+    return this.audit.history('purchases', purchase.id);
   }
 
   @Get('me/purchases')
