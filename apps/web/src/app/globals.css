@@ -170,6 +170,17 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Browser surfaces (docs/DESIGN.md §10) */
+  ::selection {
+    background: var(--signal);
+    color: var(--on-signal);
+  }
+
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule-2) var(--ground);
+  }
+
   :focus-visible {
     outline: 3px solid var(--signal);
     outline-offset: 2px;
