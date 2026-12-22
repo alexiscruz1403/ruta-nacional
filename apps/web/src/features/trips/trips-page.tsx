@@ -9,7 +9,8 @@ import {
   dateInBuenosAires,
   weekdayOf,
 } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { CalendarPlus, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -164,7 +165,7 @@ export function TripsPage() {
   const query = useQuery({
     queryKey: ['trips', params],
     queryFn: () => api<Paginated<TripSummary>>(`/trips${toQuery(params)}`),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
   const filtered = Boolean(lineId || status || unassigned);
 

@@ -1,7 +1,8 @@
 'use client';
 
 import { type Paginated, type Stop } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { Building, MapPin, Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { ActiveTag } from '@/components/admin/active-tag';
@@ -71,7 +72,7 @@ export function StopsPage() {
   const query = useQuery({
     queryKey: ['stops', params],
     queryFn: () => api<Paginated<Stop>>(`/stops${toQuery(params)}`),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
 
   const onSearch = useCallback((value: string) => {

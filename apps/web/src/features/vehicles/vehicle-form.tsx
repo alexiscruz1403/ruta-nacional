@@ -117,6 +117,7 @@ export function VehicleForm({ open, onOpenChange, vehicle }: Props) {
           <Button
             type="submit"
             form="vehicle-form"
+            needsConnection
             loading={save.isPending}
             disabled={progress !== null || noLayouts}
           >

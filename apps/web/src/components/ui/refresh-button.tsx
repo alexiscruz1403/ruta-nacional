@@ -56,7 +56,13 @@ export function RefreshControl({
         </span>
       ) : null}
       {/* Stays enabled while it loads, so the focus is not lost. */}
-      <Button variant="line" aria-busy={refreshing} onClick={refresh} title="Actualizar">
+      <Button
+        needsConnection
+        variant="line"
+        aria-busy={refreshing}
+        onClick={refresh}
+        title="Actualizar"
+      >
         <RefreshCw aria-hidden className={cn(refreshing && 'animate-spin')} />
         <span className="max-sm:sr-only">Actualizar</span>
       </Button>

@@ -5,7 +5,8 @@ import {
   type PunctualityRow,
   type ReportRange,
 } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { HBars } from '@/components/charts/hbars';
 import { DataCard, DataTable, columnHelper } from '@/components/ui/data-table';
 import { Sheet } from '@/components/ui/sheet';
@@ -60,7 +61,7 @@ export function PunctualityTab({ filters }: { filters: ReportFilters }) {
     queryFn: fetchReport<ReportRange & { rows: PunctualityRow[] }>(
       `/reports/punctuality${toQuery(params)}`,
     ),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
   const rows = query.data?.rows ?? [];
 

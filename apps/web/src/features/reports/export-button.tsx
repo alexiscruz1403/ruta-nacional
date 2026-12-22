@@ -47,7 +47,7 @@ export function ExportButton({ path, label = 'Exportar CSV' }: { path: string; l
     }
   };
   return (
-    <Button variant="line" onClick={() => void run()} loading={busy}>
+    <Button variant="line" onClick={() => void run()} needsConnection loading={busy}>
       {busy ? null : <Download aria-hidden />}
       {busy ? 'Generando…' : label}
     </Button>

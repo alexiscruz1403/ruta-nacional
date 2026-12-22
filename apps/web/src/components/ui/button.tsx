@@ -1,7 +1,10 @@
+'use client';
+
 import { Slot } from '@radix-ui/react-slot';
 import { type VariantProps, cva } from 'class-variance-authority';
 import { LoaderCircle } from 'lucide-react';
 import { type ComponentProps } from 'react';
+import { useOnline } from '@/lib/offline/online';
 import { cn } from '@/lib/utils';
 
 /** Button variants from docs/DESIGN.md §4.1. One primary (`act`) per view. */
@@ -35,6 +38,8 @@ export interface ButtonProps extends ComponentProps<'button'>, VariantProps<type
   asChild?: boolean;
   /** Shows a spinner and disables the button so it is not sent twice. Pass the gerund as children. */
   loading?: boolean;
+  /** Off without signal: what it does needs the API (the connection banner says why). */
+  needsConnection?: boolean;
 }
 
 export function Button({
@@ -43,10 +48,13 @@ export function Button({
   size,
   asChild = false,
   loading = false,
+  needsConnection = false,
   disabled,
   children,
   ...props
 }: ButtonProps) {
+  const online = useOnline();
+  const offline = needsConnection && !online;
   if (asChild) {
     return (
       <Slot className={cn(buttonVariants({ variant, size }), className)} {...props}>
@@ -57,9 +65,10 @@ export function Button({
   return (
     <button
       className={cn(buttonVariants({ variant, size }), className)}
-      disabled={disabled || loading}
+      disabled={disabled || loading || offline}
       aria-busy={loading || undefined}
       {...props}
+      title={offline ? 'Necesitás conexión' : props.title}
     >
       {loading ? <LoaderCircle aria-hidden className="animate-spin !size-4" /> : null}
       {children}

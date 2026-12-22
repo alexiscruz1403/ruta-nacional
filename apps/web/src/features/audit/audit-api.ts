@@ -1,7 +1,8 @@
 'use client';
 
 import { type AuditLogEntry, type ListAuditLogsQuery, type Paginated } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { purchaseKey } from '@/features/checkout/use-purchase';
 import { api, toQuery } from '@/lib/api-client';
 
@@ -10,7 +11,7 @@ export function useAuditLogs(params: Partial<ListAuditLogsQuery>) {
   return useQuery({
     queryKey: ['audit-logs', params],
     queryFn: () => api<Paginated<AuditLogEntry>>(`/audit-logs${toQuery(params)}`),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
 }
 

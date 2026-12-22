@@ -89,7 +89,7 @@ export function TripForm({
           <Button variant="line" onClick={() => onOpenChange(false)} disabled={save.isPending}>
             Cancelar
           </Button>
-          <Button type="submit" form="trip-form" loading={save.isPending}>
+          <Button type="submit" form="trip-form" needsConnection loading={save.isPending}>
             {save.isPending ? 'Creando…' : 'Crear viaje'}
           </Button>
         </>

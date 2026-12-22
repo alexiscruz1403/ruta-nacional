@@ -136,6 +136,7 @@ function SummaryView({ purchase, onExpire }: { purchase: PurchaseDetail; onExpir
           <Button
             size="lg"
             className="w-full"
+            needsConnection
             loading={checkout.isPending}
             onClick={() => {
               setMustAccept(true);
@@ -154,6 +155,7 @@ function SummaryView({ purchase, onExpire }: { purchase: PurchaseDetail; onExpir
           <Button
             variant="quiet"
             className="w-full"
+            needsConnection
             loading={release.isPending}
             onClick={() => release.mutate()}
           >

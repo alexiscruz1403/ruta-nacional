@@ -122,6 +122,7 @@ export function TripFinder({ initial }: { initial?: Partial<TripFinderValues> })
           variant="signal"
           size="lg"
           className={cn('h-[42px] md:col-span-3 lg:col-span-1')}
+          needsConnection
           loading={searching}
         >
           {searching ? null : <Search aria-hidden />}

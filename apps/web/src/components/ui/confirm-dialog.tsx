@@ -16,6 +16,8 @@ interface ConfirmDialogProps {
   error?: ReactNode;
   /** Keeps the confirm button off until the form inside is ready (e.g. typing CANCELAR). */
   confirmDisabled?: boolean;
+  /** Off without signal (docs/DESIGN.md §8). The driver's actions work without it. */
+  needsConnection?: boolean;
   /** `act` for confirmations that are not destructive (a refund, a sale). */
   variant?: 'danger' | 'act';
 }
@@ -32,6 +34,7 @@ export function ConfirmDialog({
   onConfirm,
   error,
   confirmDisabled,
+  needsConnection,
   variant = 'danger',
 }: ConfirmDialogProps) {
   return (
@@ -50,7 +53,13 @@ export function ConfirmDialog({
                 Volver
               </Button>
             </Dialog.Close>
-            <Button variant={variant} loading={busy} disabled={confirmDisabled} onClick={onConfirm}>
+            <Button
+              variant={variant}
+              loading={busy}
+              disabled={confirmDisabled}
+              needsConnection={needsConnection}
+              onClick={onConfirm}
+            >
               {busy ? busyLabel : confirmLabel}
             </Button>
           </div>

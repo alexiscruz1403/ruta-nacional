@@ -12,6 +12,8 @@ import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/format';
+import { useOnline } from '@/lib/offline/online';
+import { useSavedPurchase } from '@/lib/offline/saved-ticket';
 import { purchaseKey } from '../checkout/use-purchase';
 import { PurchaseDetailView } from './purchase-detail-view';
 import { PurchaseStatusTag } from './status-tags';
@@ -39,7 +41,10 @@ export function PurchaseDetailPage({
     queryFn: () => api<PurchaseDetail>(`/purchases/${encodeURIComponent(code)}`),
     enabled: status !== 'loading',
   });
-  const purchase = query.data;
+  // The buyer's copy, tickets included. Staff only keep theirs for the session (query-cache).
+  const online = useOnline();
+  const { saved } = useSavedPurchase(code, staff ? undefined : query.data);
+  const purchase = query.data ?? (online || staff ? undefined : saved?.purchase);
 
   return (
     <div className="flex flex-col">

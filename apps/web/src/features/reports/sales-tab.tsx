@@ -7,7 +7,8 @@ import {
   type SalesReport,
   type SalesRow,
 } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { ChannelBars } from '@/components/charts/stacked-bars';
 import { DataCard, DataTable, columnHelper } from '@/components/ui/data-table';
 import { Figures } from '@/components/ui/figures';
@@ -76,7 +77,7 @@ export function SalesTab({ filters }: { filters: ReportFilters }) {
   const query = useQuery({
     queryKey: ['reports', 'sales', params],
     queryFn: fetchReport<SalesReport>(`/reports/sales${toQuery(params)}`),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
   const report = query.data;
   const label = (r: SalesRow) => (groupBy === 'day' ? formatDayMonth(r.key) : r.label);

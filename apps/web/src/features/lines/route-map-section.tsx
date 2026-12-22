@@ -166,6 +166,7 @@ function RoutePathEditor({ route, onDone }: { route: RouteDetail; onDone(): void
         <Button
           variant="line"
           onClick={() => trace.mutate(null)}
+          needsConnection
           loading={trace.isPending && trace.variables === null}
           disabled={busy}
         >
@@ -229,6 +230,7 @@ function RoutePathEditor({ route, onDone }: { route: RouteDetail; onDone(): void
                 variant="quiet"
                 size="sm"
                 disabled={!drawable || busy}
+                needsConnection
                 loading={trace.isPending && trace.variables?.key === leg.key}
                 onClick={() => trace.mutate(leg)}
                 aria-label={`Trazar por rutas ${leg.fromName} a ${leg.toName}`}
@@ -257,7 +259,12 @@ function RoutePathEditor({ route, onDone }: { route: RouteDetail; onDone(): void
       {error ? <Notice tone="bad" title={error} /> : null}
 
       <div className="flex flex-wrap gap-3">
-        <Button onClick={() => save.mutate()} loading={save.isPending} disabled={busy}>
+        <Button
+          onClick={() => save.mutate()}
+          needsConnection
+          loading={save.isPending}
+          disabled={busy}
+        >
           {save.isPending ? 'Guardando…' : 'Guardar trazado'}
         </Button>
         <Button variant="quiet" onClick={onDone} disabled={save.isPending}>

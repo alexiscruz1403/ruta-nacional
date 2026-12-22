@@ -3,7 +3,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/api-client';
+import { api, isNetworkError } from '@/lib/api-client';
+import { useOnline } from '@/lib/offline/online';
 
 /**
  * Signed link of the email (`?t=`): exchanged for the purchase cookie, then removed from the
@@ -27,14 +28,16 @@ export function useLinkAccess(code: string) {
     },
   });
   const { mutate } = access;
+  const online = useOnline();
   useEffect(() => {
-    if (token) mutate(token);
-  }, [token, mutate]);
+    // Without signal the link says nothing yet: exchanged when the connection is back.
+    if (token && online) mutate(token);
+  }, [token, mutate, online]);
 
   return {
     /** Still exchanging the link. */
     ready: !token || access.isSuccess,
-    error: token && access.isError ? access.error : null,
+    error: token && access.isError && !isNetworkError(access.error) ? access.error : null,
     fromEmail,
   };
 }

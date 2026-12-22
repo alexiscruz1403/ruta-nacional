@@ -334,7 +334,7 @@ function PassengersFormView({
 
         <div className="flex flex-wrap justify-between gap-3">
           <StepBack href={seatsUrl(purchase, 'kept')} className="h-12" />
-          <Button type="submit" size="lg" loading={saving}>
+          <Button type="submit" size="lg" needsConnection loading={saving}>
             {saving ? 'Guardando…' : 'Ver el resumen'}
           </Button>
         </div>

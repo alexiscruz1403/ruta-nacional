@@ -1,7 +1,8 @@
 'use client';
 
 import { type Paginated, type SeatLayoutSummary } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -63,7 +64,7 @@ export function LayoutsPage() {
   const query = useQuery({
     queryKey: ['seat-layouts', params],
     queryFn: () => api<Paginated<SeatLayoutSummary>>(`/seat-layouts${toQuery(params)}`),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
   const onSearch = useCallback((value: string) => {
     setQ(value);

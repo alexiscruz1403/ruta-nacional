@@ -26,7 +26,8 @@ import {
   segmentPrice,
   toCents,
 } from '@boleteria/shared';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { ArrowLeftRight, Banknote, CreditCard } from 'lucide-react';
 import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -105,7 +106,7 @@ export function BoxOfficePage() {
       api<Paginated<TripSummary>>(
         `/trips${toQuery({ from: day, to: day, status: 'SCHEDULED', limit: 100 })}`,
       ),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
     enabled: !bySegment,
   });
   // With both stops chosen: only the trips that go from one to the other, like the public search.
@@ -170,7 +171,7 @@ export function BoxOfficePage() {
       return api<TripSeats>(`/trips/${tripId}/seats${toQuery({ from: 1, to: last })}`);
     },
     enabled: Boolean(tripId),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
   useLiveSeats(tripId);
   // The seats held by this sale can be picked again.
@@ -559,6 +560,7 @@ export function BoxOfficePage() {
                   <Button
                     variant={sameAsHold ? 'line' : 'act'}
                     disabled={selected.size === 0 || !price || Boolean(sameAsHold)}
+                    needsConnection
                     loading={hold.isPending}
                     onClick={() => hold.mutate()}
                   >
@@ -805,6 +807,7 @@ export function BoxOfficePage() {
             size="lg"
             className="w-full"
             disabled={!held}
+            needsConnection
             loading={charge.isPending}
             onClick={submitCharge}
           >

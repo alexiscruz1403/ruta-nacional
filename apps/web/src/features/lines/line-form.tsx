@@ -67,7 +67,7 @@ export function LineForm({ open, onOpenChange, line }: Props) {
           <Button variant="line" onClick={() => onOpenChange(false)} disabled={save.isPending}>
             Cancelar
           </Button>
-          <Button type="submit" form="line-form" loading={save.isPending}>
+          <Button type="submit" form="line-form" needsConnection loading={save.isPending}>
             {save.isPending ? 'Guardando…' : line ? 'Guardar cambios' : 'Crear línea'}
           </Button>
         </>

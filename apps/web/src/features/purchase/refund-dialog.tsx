@@ -63,6 +63,7 @@ export function RefundDialog({
 
   return (
     <ConfirmDialog
+      needsConnection
       open={open}
       onOpenChange={(next) => {
         if (!next) refund.reset();

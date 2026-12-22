@@ -60,7 +60,7 @@ export function RegisterForm() {
       <Field label="Contraseña" error={errors.password?.message} hint="Al menos 8 caracteres.">
         {(p) => <PasswordInput autoComplete="new-password" {...p} {...form.register('password')} />}
       </Field>
-      <Button type="submit" size="lg" loading={isSubmitting}>
+      <Button type="submit" size="lg" needsConnection loading={isSubmitting}>
         {isSubmitting ? 'Creando la cuenta…' : 'Crear mi cuenta'}
       </Button>
       <p className="text-center text-[13px] text-ink-2">

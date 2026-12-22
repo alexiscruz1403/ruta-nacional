@@ -153,7 +153,7 @@ function EditableStopForm({ open, onOpenChange, stop }: Props) {
           <Button variant="line" onClick={() => onOpenChange(false)} disabled={save.isPending}>
             Cancelar
           </Button>
-          <Button type="submit" form="stop-form" loading={save.isPending}>
+          <Button type="submit" form="stop-form" needsConnection loading={save.isPending}>
             {save.isPending ? 'Guardando…' : stop ? 'Guardar cambios' : 'Crear parada'}
           </Button>
         </>

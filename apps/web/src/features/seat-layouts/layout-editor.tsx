@@ -215,7 +215,7 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
                 Borrar plano
               </Button>
             ) : null}
-            <Button onClick={onSave} loading={save.isPending}>
+            <Button onClick={onSave} needsConnection loading={save.isPending}>
               {save.isPending ? 'Guardando…' : layout ? 'Guardar cambios' : 'Crear plano'}
             </Button>
           </>
@@ -407,6 +407,7 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
 
       {layout ? (
         <ConfirmDialog
+          needsConnection
           open={confirmDelete}
           onOpenChange={setConfirmDelete}
           title={`Borrar ${layout.name}`}

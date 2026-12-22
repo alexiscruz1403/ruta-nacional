@@ -49,7 +49,7 @@ export function ForgotForm() {
       <Field label="Email" error={errors.email?.message}>
         {(p) => <Input type="email" autoComplete="email" {...p} {...form.register('email')} />}
       </Field>
-      <Button type="submit" size="lg" loading={isSubmitting}>
+      <Button type="submit" size="lg" needsConnection loading={isSubmitting}>
         {isSubmitting ? 'Enviando…' : 'Enviarme el enlace'}
       </Button>
       <Link

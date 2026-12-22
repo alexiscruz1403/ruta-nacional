@@ -95,7 +95,7 @@ export function TerminalForm({ open, onOpenChange, terminal }: Props) {
           <Button variant="line" onClick={() => onOpenChange(false)} disabled={save.isPending}>
             Cancelar
           </Button>
-          <Button type="submit" form="terminal-form" loading={save.isPending}>
+          <Button type="submit" form="terminal-form" needsConnection loading={save.isPending}>
             {save.isPending ? 'Guardando…' : terminal ? 'Guardar cambios' : 'Crear terminal'}
           </Button>
         </>

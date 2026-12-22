@@ -9,7 +9,7 @@ import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeletons';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
-import { ApiRequestError, api } from '@/lib/api-client';
+import { ApiRequestError, api, isNetworkError } from '@/lib/api-client';
 import { formatDateTime, formatTime } from '@/lib/format';
 import { useOnline } from '@/lib/offline/online';
 import { useSavedPurchase } from '@/lib/offline/saved-ticket';
@@ -32,11 +32,15 @@ export function BoardingPass({ code, ticketCode }: { code: string; ticketCode: s
   });
   const online = useOnline();
   const { saved, checked } = useSavedPurchase(code, query.data);
-  const unreachable = (e: unknown) => e instanceof ApiRequestError && e.status === 0;
   // Without signal, the copy saved the last time it opened (docs/DESIGN.md §5.6).
-  const offline = !online || unreachable(query.error) || unreachable(link.error);
+  const offline = !online || isNetworkError(query.error);
   const purchase = query.data ?? (offline ? saved?.purchase : undefined);
-  const savedAt = !query.data && purchase ? saved?.savedAt : null;
+  // It may also come from the saved queries of the account (query-cache).
+  const savedAt = !offline
+    ? null
+    : query.data
+      ? new Date(query.dataUpdatedAt).toISOString()
+      : purchase && saved?.savedAt;
   const back = purchase?.ownedByAccount && user ? `/cuenta/compras/${code}` : `/compra/${code}`;
 
   if (!purchase) {

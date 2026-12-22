@@ -81,7 +81,13 @@ export function LoginForm() {
           Olvidé mi contraseña
         </Link>
       </div>
-      <Button type="submit" size="lg" loading={isSubmitting} disabled={entering !== null}>
+      <Button
+        type="submit"
+        size="lg"
+        needsConnection
+        loading={isSubmitting}
+        disabled={entering !== null}
+      >
         {isSubmitting ? 'Ingresando…' : 'Ingresar'}
       </Button>
       <p className="text-center text-[13px] text-ink-2">
@@ -112,6 +118,7 @@ export function LoginForm() {
               key={demo.email}
               type="button"
               variant="line"
+              needsConnection
               loading={entering === demo.email}
               disabled={isSubmitting || entering !== null}
               aria-label={`Entrar como ${ROLE_LABELS[demo.role]}`}

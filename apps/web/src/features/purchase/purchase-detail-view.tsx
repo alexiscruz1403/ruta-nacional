@@ -80,7 +80,12 @@ export function PurchaseDetailView({
       {confirmed.length > 0 || purchase.cancellation || (canRefund && Number(refundable) > 0) ? (
         <div className="flex flex-wrap gap-2">
           {confirmed.length > 0 && purchase.buyerEmail ? (
-            <Button variant="line" loading={resend.isPending} onClick={() => resend.mutate()}>
+            <Button
+              variant="line"
+              needsConnection
+              loading={resend.isPending}
+              onClick={() => resend.mutate()}
+            >
               <Mail aria-hidden />
               {resend.isPending ? 'Reenviando…' : 'Reenviar boletos'}
             </Button>
@@ -119,6 +124,7 @@ export function PurchaseDetailView({
                     </Link>
                   </Button>
                   <Button
+                    needsConnection
                     variant="quiet"
                     size="sm"
                     onClick={() => void openTicketPdf(purchase.code, t.code)}

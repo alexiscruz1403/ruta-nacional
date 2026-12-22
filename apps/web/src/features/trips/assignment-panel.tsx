@@ -83,6 +83,7 @@ export function AssignmentPanel({ trip, open, onOpenChange }: Props) {
             Cancelar
           </Button>
           <Button
+            needsConnection
             loading={save.isPending}
             disabled={!options.isSuccess || issues.length > 0}
             onClick={() => {

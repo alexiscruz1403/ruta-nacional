@@ -1,7 +1,8 @@
 'use client';
 
 import { type Paginated, ROLES, ROLE_LABELS, type Role, type User } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { ActiveTag } from '@/components/admin/active-tag';
@@ -59,7 +60,7 @@ export function UsersPage() {
   const query = useQuery({
     queryKey: ['users', params],
     queryFn: () => api<Paginated<User>>(`/users${toQuery(params)}`),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
 
   const onSearch = useCallback((value: string) => {

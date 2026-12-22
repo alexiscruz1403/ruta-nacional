@@ -1,7 +1,8 @@
 'use client';
 
 import { type Branch, type Paginated } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { ActiveTag } from '@/components/admin/active-tag';
@@ -50,7 +51,7 @@ export function BranchesPage() {
   const query = useQuery({
     queryKey: ['branches', params],
     queryFn: () => api<Paginated<Branch>>(`/branches${toQuery(params)}`),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
 
   const onSearch = useCallback((value: string) => {

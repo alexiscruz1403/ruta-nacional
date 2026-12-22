@@ -80,6 +80,7 @@ export function CancelDialog({
 
   return (
     <ConfirmDialog
+      needsConnection
       open={open}
       onOpenChange={(next) => {
         if (!next) cancel.reset();
