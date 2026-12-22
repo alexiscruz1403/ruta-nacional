@@ -182,8 +182,21 @@ El sitio público y cada rol interno tienen su propia app, con nombre, ícono y 
 - Además queda un botón **Instalar la app** a mano: en el pie del sitio público, en el menú del backoffice y en el cabezal del conductor.
 - En iPhone, donde Safari no permite instalar desde la web, el banner explica el camino: Compartir → "Agregar a inicio".
 - El backoffice elige la app según el rol de la sesión. Instalarla no da permisos: los sigue controlando la API.
-- Solo la app del conductor y el boleto para embarcar funcionan sin señal. El resto avisa "Sin conexión" y ofrece reintentar.
+- Sin señal se puede consultar lo que ya se vio (ver [Uso sin conexión](#uso-sin-conexión)). La app del conductor, además, sigue trabajando.
 - El banner aparece cuando el navegador permite instalar (Chrome, Edge y otros basados en Chromium). Como las apps comparten dominio, con una ya instalada el navegador puede no ofrecer otra en el mismo dispositivo.
+
+## Uso sin conexión
+
+|                                | Sin señal                                                                                                      | Al volver la señal                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **Conductor**                  | Sigue trabajando: embarca, controla el viaje y reporta incidencias.                                            | La cola se envía sola, en orden.                                   |
+| **Sitio público y backoffice** | Solo consulta: las pantallas ya vistas abren con la última copia, y los botones que cambian datos se bloquean. | Se confirma la sesión y los datos en pantalla se actualizan solos. |
+
+- Una franja avisa "Sin conexión" y, al volver, "Conexión recuperada". También cuando hay red pero no internet: en ese caso la app consulta sola hasta que la API responde.
+- Ninguna venta, pago ni edición queda pendiente para después: un asiento no se puede vender dos veces por una cola. Lo escrito en un formulario abierto se conserva.
+- El pasajero tiene Mis compras, el detalle y sus boletos con QR con solo haber abierto la compra una vez.
+- La copia queda en el dispositivo (IndexedDB) hasta 24 horas para el personal y 7 días para el pasajero, y se borra al salir de la cuenta.
+- Buscar viajes, elegir asientos y pagar siempre necesitan conexión.
 
 ## App del conductor
 
