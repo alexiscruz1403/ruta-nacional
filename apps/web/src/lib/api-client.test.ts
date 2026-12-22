@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiRequestError, api, setAccessToken } from './api-client';
+import { ApiRequestError, OfflineError, api, refreshSession, setAccessToken } from './api-client';
+import { connection } from './offline/online';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -63,5 +64,34 @@ describe('api client', () => {
     const error = await api('/x').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiRequestError);
     expect((error as ApiRequestError).message).toBe('Tu sesión venció.');
+  });
+
+  it('confirms a session restored without signal before the next request', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(refreshSession()).rejects.toBeInstanceOf(OfflineError);
+    expect(connection().online).toBe(false);
+
+    fetchMock.mockImplementation(async (input) =>
+      json(200, String(input).endsWith('/auth/refresh') ? session('new') : { ok: true }),
+    );
+    await Promise.all([api('/a'), api('/b')]);
+    expect(connection().online).toBe(true);
+    const calls = fetchMock.mock.calls.slice(1);
+    expect(calls.map(([u]) => String(u).replace('/api/v1', ''))).toEqual([
+      '/auth/refresh',
+      '/a',
+      '/b',
+    ]);
+    expect((calls[1]?.[1]?.headers as Record<string, string>).Authorization).toBe('Bearer new');
+  });
+
+  it('does not take a cancelled request for a lost connection', async () => {
+    const controller = new AbortController();
+    fetchMock.mockImplementation(async () => {
+      controller.abort();
+      throw new DOMException('Aborted', 'AbortError');
+    });
+    await expect(api('/x', { signal: controller.signal })).rejects.toBeInstanceOf(ApiRequestError);
+    expect(connection().online).toBe(true);
   });
 });
