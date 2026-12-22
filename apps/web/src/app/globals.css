@@ -365,9 +365,13 @@
 .map-frame .leaflet-marker-icon:not(.leaflet-interactive) {
   pointer-events: none;
 }
-/* Route path editor: the chosen leg stands out and its waypoints are handles. */
+/* Route path editor: every leg is brand blue, readable over the tiles; the chosen one is thicker,
+   has a yellow halo and its waypoints are handles. */
+.map-route-halo {
+  stroke: var(--signal);
+}
 .map-route-muted {
-  stroke: var(--series-3);
+  stroke: var(--series-1);
   cursor: pointer;
 }
 .map-route-selected {
