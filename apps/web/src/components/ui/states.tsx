@@ -1,7 +1,7 @@
 'use client';
 
 import { CircleAlert, RotateCw } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode } from 'react';
 import { ApiRequestError } from '@/lib/api-client';
 import { Button } from './button';
 
@@ -59,34 +59,30 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry(): void
   );
 }
 
-/** Skeleton shown only if loading lasts more than 300 ms (docs/DESIGN.md §8). */
+/**
+ * Rows of a table (cards on mobile). Like every skeleton it paints only if loading lasts more
+ * than 300 ms (docs/DESIGN.md §8).
+ */
 export function TableSkeleton({ rows = 6, columns = 4 }: { rows?: number; columns?: number }) {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setVisible(true), 300);
-    return () => clearTimeout(t);
-  }, []);
   return (
-    <div aria-busy="true" aria-label="Cargando" className="p-4">
-      {visible
-        ? Array.from({ length: rows }, (_, r) => (
-            <div key={r} className="border-b border-rule py-3 last:border-0">
-              {/* Mobile: card shaped blocks, like the cards DataTable renders there. */}
-              <div className="flex items-start justify-between gap-4 md:hidden">
-                <div className="flex flex-1 flex-col gap-2">
-                  <div className="skeleton h-4 w-3/5" />
-                  <div className="skeleton h-3 w-2/5" />
-                </div>
-                <div className="skeleton h-5 w-16" />
-              </div>
-              <div className="hidden gap-4 md:flex">
-                {Array.from({ length: columns }, (_, c) => (
-                  <div key={c} className="skeleton h-4 flex-1" />
-                ))}
-              </div>
+    <div aria-busy="true" aria-label="Cargando" className="skeleton-delay p-4">
+      {Array.from({ length: rows }, (_, r) => (
+        <div key={r} className="border-b border-rule py-3 last:border-0">
+          {/* Mobile: card shaped blocks, like the cards DataTable renders there. */}
+          <div className="flex items-start justify-between gap-4 md:hidden">
+            <div className="flex flex-1 flex-col gap-2">
+              <div className="skeleton h-4 w-3/5" />
+              <div className="skeleton h-3 w-2/5" />
             </div>
-          ))
-        : null}
+            <div className="skeleton h-5 w-16" />
+          </div>
+          <div className="hidden gap-4 md:flex">
+            {Array.from({ length: columns }, (_, c) => (
+              <div key={c} className="skeleton h-4 flex-1" />
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

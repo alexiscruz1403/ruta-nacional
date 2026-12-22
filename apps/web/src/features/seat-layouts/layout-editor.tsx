@@ -24,7 +24,8 @@ import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet } from '@/components/ui/sheet';
-import { ErrorState, TableSkeleton } from '@/components/ui/states';
+import { DetailSkeleton } from '@/components/ui/skeletons';
+import { ErrorState } from '@/components/ui/states';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { plural } from '@/lib/format';
 import { saved as wasSaved, useUnsavedChanges } from '@/features/unsaved/unsaved-changes';
@@ -56,7 +57,8 @@ export function LayoutEditorPage({ id }: { id: string }) {
     enabled: !isNew,
   });
   if (isNew) return <LayoutEditor layout={null} />;
-  if (query.isPending) return <TableSkeleton rows={8} columns={1} />;
+  if (query.isPending)
+    return <DetailSkeleton label="Cargando el plano" sheets={['h-24', 'h-96']} />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return <LayoutEditor key={query.data.updatedAt} layout={query.data} />;
 }

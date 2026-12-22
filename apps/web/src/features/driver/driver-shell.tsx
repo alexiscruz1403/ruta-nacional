@@ -10,6 +10,7 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { homeFor } from '@/features/auth/redirect';
 import { cn } from '@/lib/utils';
 import { useDriverTrips } from './driver-api';
+import { DriverSkeleton } from './driver-skeleton';
 import { OfflineProvider } from './offline-provider';
 
 const TRIP_PATH = /^\/driver\/viajes\/([^/]+)/;
@@ -106,8 +107,10 @@ export function DriverShell({ children }: { children: ReactNode }) {
 
   if (status !== 'authenticated' || !user) {
     return (
-      <div aria-busy="true" className="grid min-h-dvh place-items-center text-ink-3">
-        <span className="sr-only">Cargando</span>
+      <div className="min-h-dvh bg-ground">
+        <div className="mx-auto w-full max-w-[480px]">
+          <DriverSkeleton />
+        </div>
       </div>
     );
   }

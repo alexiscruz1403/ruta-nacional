@@ -19,7 +19,8 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
-import { ErrorState, TableSkeleton } from '@/components/ui/states';
+import { DetailSkeleton, SheetsSkeleton } from '@/components/ui/skeletons';
+import { ErrorState } from '@/components/ui/states';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { usePanel } from '@/lib/use-panel';
 import {
@@ -54,7 +55,8 @@ export function LineDetailPage({ id }: { id: string }) {
   // The return editor offers the outbound reversed as a template.
   const outbound = useRoute(direction === 'RETURN' ? outboundId : undefined);
 
-  if (query.isPending) return <TableSkeleton rows={6} columns={1} />;
+  if (query.isPending)
+    return <DetailSkeleton label="Cargando la línea" sheets={['h-12', 'h-80', 'h-72']} />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 
   return (
@@ -92,7 +94,7 @@ export function LineDetailPage({ id }: { id: string }) {
       {!current ? (
         <NewRoute key={direction} line={line!} direction={direction} />
       ) : route.isPending ? (
-        <TableSkeleton rows={6} columns={1} />
+        <SheetsSkeleton label="Cargando el recorrido" sheets={['h-12', 'h-80', 'h-72']} />
       ) : route.isError ? (
         <ErrorState error={route.error} onRetry={() => void route.refetch()} />
       ) : (

@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
+import { Skeleton } from '@/components/ui/skeletons';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ApiRequestError, api } from '@/lib/api-client';
@@ -66,15 +67,7 @@ export function BoardingPass({ code, ticketCode }: { code: string; ticketCode: s
         <ErrorState error={error} onRetry={() => void query.refetch()} />
       );
     }
-    return (
-      <div
-        aria-busy="true"
-        aria-label="Cargando el boleto"
-        className="mx-auto w-full max-w-[420px] p-6"
-      >
-        <div className="skeleton mx-auto size-[240px]" />
-      </div>
-    );
+    return <BoardingPassSkeleton />;
   }
 
   const tickets = purchase.tickets
@@ -172,5 +165,20 @@ export function BoardingPass({ code, ticketCode }: { code: string; ticketCode: s
         </nav>
       ) : null}
     </div>
+  );
+}
+
+/** Trip, QR and passenger placeholders of the ticket. */
+export function BoardingPassSkeleton() {
+  return (
+    <Skeleton
+      label="Cargando el boleto"
+      className="mx-auto flex w-full max-w-[420px] flex-col items-center gap-5 p-6"
+    >
+      <div className="skeleton h-7 w-4/5" />
+      <div className="skeleton size-[240px]" />
+      <div className="skeleton h-5 w-3/5" />
+      <div className="skeleton h-24 w-full" />
+    </Skeleton>
   );
 }

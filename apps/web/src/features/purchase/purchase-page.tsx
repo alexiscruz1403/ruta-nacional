@@ -15,6 +15,7 @@ import { formatTime } from '@/lib/format';
 import { clearActiveHold } from '../checkout/active-hold';
 import { purchaseKey, searchUrl, seatsUrl } from '../checkout/use-purchase';
 import { PurchaseDetailView } from './purchase-detail-view';
+import { PurchaseSkeleton } from './purchase-skeleton';
 import { PurchaseStatusTag } from './status-tags';
 import { useLinkAccess } from './use-link-access';
 
@@ -117,7 +118,8 @@ export function PurchasePage({ code }: { code: string }) {
         </Shell>
       );
     }
-    return <Confirming title={link.opening ? 'Abriendo tu compra…' : 'Cargando tu compra…'} />;
+    // Back from Mercado Pago the first request already asks for the payment.
+    return returned ? <Confirming title="Confirmando tu pago…" /> : <PurchaseSkeleton />;
   }
 
   const pending = purchase.status === 'PENDING_PAYMENT';

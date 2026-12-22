@@ -13,7 +13,8 @@ import { FileDrop } from '@/components/ui/file-drop';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
-import { ErrorState, TableSkeleton } from '@/components/ui/states';
+import { FormSkeleton } from '@/components/ui/skeletons';
+import { ErrorState } from '@/components/ui/states';
 import { api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
 import { uploadFile } from '@/lib/upload';
@@ -223,8 +224,8 @@ export function CompanyPage() {
         description="Datos fiscales, logo y reglas de reserva y cancelación."
       />
       {query.isPending ? (
-        <Sheet>
-          <TableSkeleton rows={5} columns={2} />
+        <Sheet className="p-5">
+          <FormSkeleton label="Cargando la configuración" fields={8} />
         </Sheet>
       ) : query.isError ? (
         <Sheet>

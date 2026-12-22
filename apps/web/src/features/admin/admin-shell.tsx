@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Brand } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
+import { PageSkeleton } from '@/components/ui/skeletons';
 import { useAuth } from '@/features/auth/auth-provider';
 import { homeFor } from '@/features/auth/redirect';
 import { cn } from '@/lib/utils';
@@ -98,6 +99,18 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+/** The rail while the session is restored: the role that decides its items is not known yet. */
+function RailBars() {
+  return (
+    <div aria-hidden className="flex flex-col gap-5">
+      <div className="h-6 w-32 rounded-sm bg-on-shell/15" />
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="h-4 w-40 rounded-sm bg-on-shell/10" />
+      ))}
+    </div>
+  );
+}
+
 /** `/admin` shell: 240 px rail, drawer under 1024 px, role checks before rendering a page. */
 export function AdminShell({ children }: { children: ReactNode }) {
   const { status, user } = useAuth();
@@ -112,8 +125,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   if (status !== 'authenticated' || !user) {
     return (
-      <div aria-busy="true" className="grid min-h-dvh place-items-center text-ink-3">
-        <span className="sr-only">Cargando</span>
+      <div className="min-h-dvh lg:grid lg:grid-cols-[240px_1fr]">
+        <div className="hidden h-dvh bg-shell p-5 lg:block">
+          <RailBars />
+        </div>
+        <div className="h-[var(--shell-h)] bg-shell lg:hidden" />
+        <div className="mx-auto w-full max-w-[1360px] min-w-0 px-4 py-6 sm:px-6 sm:py-8">
+          <PageSkeleton />
+        </div>
       </div>
     );
   }

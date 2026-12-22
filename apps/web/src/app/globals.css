@@ -240,6 +240,11 @@
   animation: shimmer 1.4s linear infinite;
 }
 
+/* A quick load never flashes a skeleton. */
+@utility skeleton-delay {
+  animation: fade-in var(--dur-1) linear 300ms backwards;
+}
+
 @keyframes shimmer {
   from {
     background-position: 200% 0;
