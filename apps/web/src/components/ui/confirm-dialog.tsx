@@ -37,8 +37,8 @@ export function ConfirmDialog({
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] animate-[fade-in_var(--dur-2)_var(--ease)]" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-32px)] max-h-[calc(100dvh-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg bg-paper p-6 shadow-pop animate-[fade-in_var(--dur-2)_var(--ease)]">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] motion-fade" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-32px)] max-h-[calc(100dvh-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg bg-paper p-6 shadow-pop motion-fade">
           <Dialog.Title className="h2">{title}</Dialog.Title>
           <Dialog.Description asChild>
             <div className="mt-3 text-ink-2">{children}</div>

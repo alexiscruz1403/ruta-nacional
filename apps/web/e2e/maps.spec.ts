@@ -84,6 +84,9 @@ test('the route path follows the roads and is adjusted by hand', async ({ page, 
   // The middle of a straight leg is on its line. A locator click waits until nothing covers
   // it (the "trazados por rutas" toast sits over this corner for a few seconds).
   await map.locator('path.map-route-selected').click();
+  // Every leg is brand blue (--series-1); the chosen one adds a yellow halo.
+  await expect(map.locator('path.map-route-muted').first()).toHaveCSS('stroke', 'rgb(13, 58, 107)');
+  await expect(map.locator('path.map-route-halo')).toHaveCount(1);
   // The stops are labels: a click near one must reach the line under it.
   await expect(map.locator('.map-stop').first()).toHaveCSS('pointer-events', 'none');
   await expect(map.locator('.map-waypoint')).toHaveCount(1);

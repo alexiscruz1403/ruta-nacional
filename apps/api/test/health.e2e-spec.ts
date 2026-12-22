@@ -14,7 +14,7 @@ describe('Health and error format (e2e)', () => {
 
   it('GET /api/v1/health reports the API and the database as ok', async () => {
     const res = await ctx.http.get('/api/v1/health').expect(200);
-    expect(res.body).toMatchObject({ status: 'ok', db: 'ok' });
+    expect(res.body).toMatchObject({ status: 'ok', db: 'ok', cache: 'off' });
     expect(typeof res.body.uptime).toBe('number');
     expect(res.headers['x-request-id']).toBeTruthy();
   });

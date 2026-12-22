@@ -18,7 +18,8 @@ import { Meter } from '@/components/ui/meter';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
-import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
+import { FiguresSkeleton } from '@/components/ui/skeletons';
+import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
 import { TripStatusTag, UnassignedTag } from '@/features/trips/trip-tags';
 import { api } from '@/lib/api-client';
@@ -97,6 +98,7 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
+        refresh={[['reports', 'dashboard']]}
         title="Tablero"
         description={
           d?.branchName
@@ -105,9 +107,7 @@ export function DashboardPage() {
         }
       />
       {query.isPending ? (
-        <Sheet>
-          <TableSkeleton columns={5} rows={4} />
-        </Sheet>
+        <FiguresSkeleton figures={staff ? 5 : 4} />
       ) : query.isError ? (
         <Sheet>
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
@@ -199,7 +199,9 @@ function Dashboard({
         </Notice>
       ) : null}
 
-      <div className={staff ? 'grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}>
+      <div
+        className={staff ? 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}
+      >
         <Sheet>
           <h2 className="h2 border-b border-rule px-5 py-4">Ventas de la semana</h2>
           <div className="px-5 py-4">

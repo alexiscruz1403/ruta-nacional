@@ -132,6 +132,7 @@ export function DriversPage() {
   return (
     <>
       <PageHeader
+        refresh={[['drivers']]}
         title="Conductores"
         description="Cuentas de la app del conductor y sus licencias. No se asignan viajes con la licencia vencida."
         actions={

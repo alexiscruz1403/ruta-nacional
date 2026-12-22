@@ -8,6 +8,7 @@ import {
   diffOf,
   numberSeats,
 } from '@boleteria/shared';
+import { CacheService } from '../../common/cache/cache.service';
 import { pageArgs, paginated } from '../../common/dto/pagination';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -61,6 +62,7 @@ export class SeatLayoutsService {
   constructor(
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
   ) {}
 
   async list(q: ListSeatLayoutsQuery): Promise<Paginated<SeatLayoutSummary>> {
@@ -94,6 +96,7 @@ export class SeatLayoutsService {
       },
       include: detailInclude,
     });
+    await this.cache.invalidate('layouts');
     const layout = toSeatLayout(row);
     await this.audit.record({
       action: 'CREATED',
@@ -127,6 +130,7 @@ export class SeatLayoutsService {
         data: { capacity: numbered.length },
       }),
     ]);
+    await this.cache.invalidate('layouts');
     const after = await this.get(id);
     await this.audit.record({
       action: 'UPDATED',
@@ -152,6 +156,7 @@ export class SeatLayoutsService {
       );
     }
     await this.prisma.seatLayout.delete({ where: { id } });
+    await this.cache.invalidate('layouts');
     await this.audit.record({
       action: 'DELETED',
       entity: 'seat_layouts',

@@ -33,6 +33,7 @@ import { StopCombobox } from '@/features/stops/stop-combobox';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { formatDuration, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { saved as wasSaved, useUnsavedChanges } from '@/features/unsaved/unsaved-changes';
 import {
   type EditorRow,
   appendStop,
@@ -119,6 +120,11 @@ export function RouteEditor({ route, outbound }: RouteEditorProps) {
     },
     onError: (e) =>
       setError(e instanceof ApiRequestError ? e.message : 'Ocurrió un error inesperado.'),
+  });
+
+  useUnsavedChanges({
+    dirty,
+    save: async () => (issues.length > 0 ? false : wasSaved(save.mutateAsync())),
   });
 
   const listIssue = issues.find((i) => i.index < 0);

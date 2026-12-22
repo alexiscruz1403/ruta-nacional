@@ -14,8 +14,9 @@ import { Meter } from '@/components/ui/meter';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
 import { TripStatusTag } from '@/features/trips/trip-tags';
-import { api, toQuery } from '@/lib/api-client';
+import { toQuery } from '@/lib/api-client';
 import { formatCount, formatDateTime, plural } from '@/lib/format';
+import { fetchReport } from './report-query';
 import { type ReportFilters } from './report-filters';
 import { formatPercent } from './report-format';
 
@@ -96,17 +97,17 @@ export function OccupancyTab({ filters }: { filters: ReportFilters }) {
 
   const lines = useQuery({
     queryKey: ['reports', 'occupancy', 'lines', range],
-    queryFn: () =>
-      api<ReportRange & { rows: LineOccupancyRow[] }>(
-        `/reports/occupancy/lines${toQuery({ ...range })}`,
-      ),
+    queryFn: fetchReport<ReportRange & { rows: LineOccupancyRow[] }>(
+      `/reports/occupancy/lines${toQuery({ ...range })}`,
+    ),
     placeholderData: keepPreviousData,
   });
   const tripParams = { ...range, lineId: filters.lineId, page, limit: LIMIT };
   const trips = useQuery({
     queryKey: ['reports', 'occupancy', 'trips', tripParams],
-    queryFn: () =>
-      api<Paginated<TripOccupancyRow>>(`/reports/occupancy/trips${toQuery(tripParams)}`),
+    queryFn: fetchReport<Paginated<TripOccupancyRow>>(
+      `/reports/occupancy/trips${toQuery(tripParams)}`,
+    ),
     placeholderData: keepPreviousData,
   });
 

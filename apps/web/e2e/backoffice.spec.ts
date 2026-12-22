@@ -391,3 +391,46 @@ test('the seller sells a ticket at the box office in cash with change', async ({
   await dialog.getByRole('button', { name: 'Nueva venta' }).click();
   await expect(dialog).toBeHidden();
 });
+
+test('the box office finds the trips between two stops', async ({ page }) => {
+  await login(page, 'vendedor@demo.com', '/admin/ventanilla');
+  await page.getByRole('textbox', { name: 'Día' }).fill(tomorrow());
+  const pickStop = async (label: string, text: string) => {
+    await page.getByRole('combobox', { name: label }).fill(text);
+    await page
+      .getByRole('option', { name: new RegExp(text) })
+      .first()
+      .click();
+  };
+  await pickStop('Sube en', 'Rosario');
+  await expect(page.getByText(/^Elegí también dónde baja/)).toBeVisible();
+  await pickStop('Baja en', 'Córdoba');
+
+  const trips = page.getByRole('list', { name: 'Viajes del tramo' });
+  const trip = trips.locator('button:enabled').first();
+  await expect(trip).toContainText(/asientos? libres?/);
+  await trip.click();
+  // The segment is already set: Rosario is not the first stop of the route.
+  const cobro = page.getByRole('complementary').filter({ hasText: 'Cobro' });
+  await expect(cobro).toContainText(/Mariano Moreno a Terminal de Córdoba, sale/);
+
+  await page.getByRole('button', { name: 'Ver todos los viajes del día' }).click();
+  await expect(page.getByRole('list', { name: 'Viajes del día' })).toBeVisible();
+  await expect(cobro).not.toContainText('Mariano Moreno');
+});
+
+test('the login enters with one click as each demo role', async ({ page, context }) => {
+  const homes: [string, RegExp][] = [
+    ['Administrador', /\/admin$/],
+    ['Operaciones', /\/admin$/],
+    ['Vendedor', /\/admin$/],
+    ['Conductor', /\/driver$/],
+    ['Cliente', /\/$/],
+  ];
+  for (const [role, home] of homes) {
+    await context.clearCookies();
+    await page.goto('/login');
+    await page.getByRole('button', { name: `Entrar como ${role}` }).click();
+    await expect(page).toHaveURL(home);
+  }
+});

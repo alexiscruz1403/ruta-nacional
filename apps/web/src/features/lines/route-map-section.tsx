@@ -20,6 +20,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { saved as wasSaved, useUnsavedChanges } from '@/features/unsaved/unsaved-changes';
 
 /** The saved route on a map, with a text summary for those who do not see it. */
 export function RouteMapSection({ route }: { route: RouteDetail }) {
@@ -148,6 +149,10 @@ function RoutePathEditor({ route, onDone }: { route: RouteDetail; onDone(): void
     },
     onError: (e) => setError(errorText(e)),
   });
+
+  // Every edit replaces the map, so another identity means something changed.
+  const [initial] = useState(draft);
+  useUnsavedChanges({ dirty: draft !== initial, save: () => wasSaved(save.mutateAsync()) });
 
   const busy = trace.isPending || save.isPending;
   return (

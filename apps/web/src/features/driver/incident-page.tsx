@@ -38,6 +38,7 @@ import { applyApiErrors } from '@/lib/form';
 import { formatTime } from '@/lib/format';
 import { uploadFile } from '@/lib/upload';
 import { cn } from '@/lib/utils';
+import { useUnsavedChanges } from '@/features/unsaved/unsaved-changes';
 import { useTrip } from './driver-api';
 import { DriverHeader } from './driver-header';
 import { useDriverIncident } from './offline-provider';
@@ -122,6 +123,11 @@ function IncidentForm({
   });
   const errors = form.formState.errors;
   const uploading = photos.some((p) => !p.fileId && !p.error && !p.file);
+
+  // No save: that would send the report.
+  useUnsavedChanges({
+    dirty: (form.formState.isDirty || photos.length > 0) && !report.isSuccess,
+  });
 
   const update = (key: string, change: Partial<Photo>) =>
     setPhotos((list) => list.map((p) => (p.key === key ? { ...p, ...change } : p)));

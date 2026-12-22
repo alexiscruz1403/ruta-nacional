@@ -55,6 +55,15 @@ export function RoutePathMap({ stops, legs, selected, onSelect, onChange }: Prop
     >
       <OsmTiles />
       <FitOnce stops={stops} />
+      {chosen && legLine(chosen).length > 1 ? (
+        <Polyline
+          key={`${chosen.key}-halo`}
+          positions={legLine(chosen)}
+          className="map-route-halo"
+          pathOptions={{ weight: 13 }}
+          interactive={false}
+        />
+      ) : null}
       {legs.map((leg) => {
         const line = legLine(leg);
         if (line.length < 2) return null;
@@ -65,7 +74,7 @@ export function RoutePathMap({ stops, legs, selected, onSelect, onChange }: Prop
             key={`${leg.key}-${isChosen ? 'on' : 'off'}`}
             positions={line}
             className={isChosen ? 'map-route-selected' : 'map-route-muted'}
-            pathOptions={{ weight: isChosen ? 6 : 5 }}
+            pathOptions={{ weight: isChosen ? 7 : 5 }}
             eventHandlers={{
               click: (e: LeafletMouseEvent) => {
                 L.DomEvent.stopPropagation(e);

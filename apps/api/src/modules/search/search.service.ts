@@ -15,6 +15,7 @@ import {
   serviceOf,
   zonedToUtc,
 } from '@boleteria/shared';
+import { CacheService } from '../../common/cache/cache.service';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { fromDbDate, toDbDate } from '../trips/trip-rules';
@@ -44,7 +45,11 @@ interface SearchRow {
 
 @Injectable()
 export class SearchService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // Only names and layouts: prices and free seats always come from the database.
+    private readonly cache: CacheService,
+  ) {}
 
   /**
    * Trips of routes that go through the origin before the destination (SPEC §7). The day is the
@@ -189,14 +194,21 @@ export class SearchService {
       ORDER BY s.seg_departure, s.line_code`;
   }
 
-  private async stopRef(id: string): Promise<StopRef> {
-    const stop = await this.prisma.stop.findUnique({ where: { id } });
-    if (!stop) throw new NotFoundException('No encontramos la parada.');
-    return { stopId: stop.id, name: stop.name, city: stop.city };
+  private stopRef(id: string): Promise<StopRef> {
+    return this.cache.wrap('network', `stop:${id}`, async () => {
+      const stop = await this.prisma.stop.findUnique({ where: { id } });
+      if (!stop) throw new NotFoundException('No encontramos la parada.');
+      return { stopId: stop.id, name: stop.name, city: stop.city };
+    });
   }
 
   private async routeStops(routeIds: string[]): Promise<Map<string, TripOption['stops']>> {
     if (routeIds.length === 0) return new Map();
+    const key = `route-stops:${routeIds.sort().join(',')}`;
+    return new Map(await this.cache.wrap('network', key, () => this.loadRouteStops(routeIds)));
+  }
+
+  private async loadRouteStops(routeIds: string[]): Promise<[string, TripOption['stops']][]> {
     const rows = await this.prisma.routeStop.findMany({
       where: { routeId: { in: routeIds } },
       include: { stop: true },
@@ -208,11 +220,16 @@ export class SearchService {
       list.push({ name: rs.stop.name, city: rs.stop.city, stopOrder: rs.stopOrder });
       map.set(rs.routeId, list);
     }
-    return map;
+    return [...map];
   }
 
   private async services(layoutIds: string[]): Promise<Map<string, ServiceKind>> {
     if (layoutIds.length === 0) return new Map();
+    const key = `services:${layoutIds.sort().join(',')}`;
+    return new Map(await this.cache.wrap('layouts', key, () => this.loadServices(layoutIds)));
+  }
+
+  private async loadServices(layoutIds: string[]): Promise<[string, ServiceKind][]> {
     const seats = await this.prisma.layoutSeat.findMany({
       where: { layoutId: { in: layoutIds } },
       select: { layoutId: true, seatType: true },
@@ -220,7 +237,7 @@ export class SearchService {
     const byLayout = new Map<string, SeatType[]>();
     for (const s of seats)
       byLayout.set(s.layoutId, [...(byLayout.get(s.layoutId) ?? []), s.seatType]);
-    return new Map([...byLayout].map(([id, types]) => [id, serviceOf(types)]));
+    return [...byLayout].map(([id, types]) => [id, serviceOf(types)]);
   }
 }
 

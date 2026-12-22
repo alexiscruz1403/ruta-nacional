@@ -111,6 +111,7 @@ export function VehiclesPage() {
   return (
     <>
       <PageHeader
+        refresh={[['vehicles']]}
         title="Vehículos"
         description="La flota con su plano de asientos. Solo los activos se pueden asignar a viajes."
         actions={

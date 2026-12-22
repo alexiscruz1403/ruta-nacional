@@ -18,12 +18,12 @@ import { Notice } from '@/components/ui/notice';
 import { Sheet } from '@/components/ui/sheet';
 import { ErrorState } from '@/components/ui/states';
 import { TripStatusTag } from '@/features/trips/trip-tags';
-import { useLiveTrip, useTimeline } from '@/features/trip-control/trip-control-api';
+import { timelineKey, useLiveTrip, useTimeline } from '@/features/trip-control/trip-control-api';
 import { DelayTag, StopTimes } from '@/features/trip-control/timeline-list';
 import { ApiRequestError } from '@/lib/api-client';
 import { formatTime, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { useTrip, useTripPassengers } from './driver-api';
+import { passengersKey, useTrip, useTripPassengers } from './driver-api';
 import { DriverHeader } from './driver-header';
 import { useDriverControl } from './offline-provider';
 import { passengerName } from './passenger-filter';
@@ -58,7 +58,12 @@ export function DriverTripPage({ tripId }: { tripId: string }) {
 
   return (
     <>
-      <DriverHeader title={title} sub={sub} back="/driver" />
+      <DriverHeader
+        title={title}
+        sub={sub}
+        back="/driver"
+        refresh={[['trips', tripId], passengersKey(tripId), timelineKey(tripId)]}
+      />
       <main id="contenido" tabIndex={-1} className="flex flex-col gap-4 px-4 py-5">
         {failed ? (
           <Sheet>

@@ -5,11 +5,13 @@ import { House, type LucideIcon, ScanLine, TriangleAlert, Users } from 'lucide-r
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
+import { PageTransition } from '@/components/page-transition';
 import { Forbidden } from '@/features/admin/forbidden';
 import { useAuth } from '@/features/auth/auth-provider';
 import { homeFor } from '@/features/auth/redirect';
 import { cn } from '@/lib/utils';
 import { useDriverTrips } from './driver-api';
+import { DriverSkeleton } from './driver-skeleton';
 import { OfflineProvider } from './offline-provider';
 
 const TRIP_PATH = /^\/driver\/viajes\/([^/]+)/;
@@ -66,6 +68,7 @@ function BottomNav() {
   return (
     <nav
       aria-label="Conductor"
+      style={{ viewTransitionName: 'shell-nav' }}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)]"
     >
       <div className="mx-auto flex max-w-[480px] items-end">
@@ -106,8 +109,10 @@ export function DriverShell({ children }: { children: ReactNode }) {
 
   if (status !== 'authenticated' || !user) {
     return (
-      <div aria-busy="true" className="grid min-h-dvh place-items-center text-ink-3">
-        <span className="sr-only">Cargando</span>
+      <div className="min-h-dvh bg-ground">
+        <div className="mx-auto w-full max-w-[480px]">
+          <DriverSkeleton />
+        </div>
       </div>
     );
   }
@@ -129,7 +134,7 @@ export function DriverShell({ children }: { children: ReactNode }) {
           Saltar al contenido
         </a>
         <div className="mx-auto w-full max-w-[480px] pb-[calc(84px+env(safe-area-inset-bottom))]">
-          {children}
+          <PageTransition>{children}</PageTransition>
         </div>
         <BottomNav />
       </div>

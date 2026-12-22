@@ -25,6 +25,7 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
 import { plural } from '@/lib/format';
+import { useUnsavedForm } from '@/features/unsaved/unsaved-changes';
 
 type FormInput = z.input<typeof createStopSchema>;
 
@@ -138,6 +139,7 @@ function EditableStopForm({ open, onOpenChange, stop }: Props) {
     setError(null);
     save.mutate(values);
   });
+  useUnsavedForm(form, save, { open, alsoDirty: active !== (stop?.active ?? true) });
 
   return (
     <SidePanel

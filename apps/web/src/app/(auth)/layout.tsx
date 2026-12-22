@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react';
+import { PageTransition } from '@/components/page-transition';
 import { Brand } from '@/components/brand';
 
 /** Shell panel with the motto on the left, 400 px form on the right (docs/DESIGN.md §6.1). */
@@ -34,7 +35,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         tabIndex={-1}
         className="flex items-start justify-center px-4 py-10 sm:px-6 lg:items-center"
       >
-        <div className="w-full max-w-[400px]">{children}</div>
+        <PageTransition className="w-full max-w-[400px]">{children}</PageTransition>
       </main>
     </div>
   );

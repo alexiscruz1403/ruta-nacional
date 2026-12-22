@@ -4,6 +4,7 @@ import { type DeckSize, SEAT_TYPE_LABELS, type SeatState, type TripSeat } from '
 import { useMemo, useState } from 'react';
 import { Segmented } from '@/components/ui/segmented';
 import { useMediaQuery } from '@/lib/use-media-query';
+import { TabFade } from '@/components/ui/tab-fade';
 import { cn } from '@/lib/utils';
 import { seatClassName } from './seat';
 import { SeatGrid } from './seat-grid';
@@ -59,7 +60,7 @@ export function SeatMap({ decks, seats, selected, onToggle, conflict, className 
           }))}
         />
       ) : null}
-      <div className="max-w-full overflow-x-auto pb-2">
+      <TabFade value={String(deck)} className="max-w-full overflow-x-auto pb-2">
         <SeatGrid
           rows={size.rows}
           cols={size.cols}
@@ -78,7 +79,7 @@ export function SeatMap({ decks, seats, selected, onToggle, conflict, className 
             );
           }}
         />
-      </div>
+      </TabFade>
       <SeatLegend choosing={!!onToggle} />
     </div>
   );

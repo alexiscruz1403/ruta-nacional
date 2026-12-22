@@ -10,8 +10,9 @@ import { HBars } from '@/components/charts/hbars';
 import { DataCard, DataTable, columnHelper } from '@/components/ui/data-table';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
-import { api, toQuery } from '@/lib/api-client';
+import { toQuery } from '@/lib/api-client';
 import { formatCount, plural } from '@/lib/format';
+import { fetchReport } from './report-query';
 import { type ReportFilters } from './report-filters';
 import { formatMinutes, formatPercent } from './report-format';
 
@@ -56,8 +57,9 @@ export function PunctualityTab({ filters }: { filters: ReportFilters }) {
   const params = { from: filters.from, to: filters.to, lineId: filters.lineId };
   const query = useQuery({
     queryKey: ['reports', 'punctuality', params],
-    queryFn: () =>
-      api<ReportRange & { rows: PunctualityRow[] }>(`/reports/punctuality${toQuery(params)}`),
+    queryFn: fetchReport<ReportRange & { rows: PunctualityRow[] }>(
+      `/reports/punctuality${toQuery(params)}`,
+    ),
     placeholderData: keepPreviousData,
   });
   const rows = query.data?.rows ?? [];

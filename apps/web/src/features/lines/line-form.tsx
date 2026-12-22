@@ -15,6 +15,7 @@ import { SidePanel } from '@/components/ui/side-panel';
 import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
+import { useUnsavedForm } from '@/features/unsaved/unsaved-changes';
 
 interface Props {
   open: boolean;
@@ -52,6 +53,7 @@ export function LineForm({ open, onOpenChange, line }: Props) {
     setError(null);
     save.mutate(values);
   });
+  useUnsavedForm(form, save, { open, alsoDirty: active !== (line?.active ?? true) });
 
   return (
     <SidePanel

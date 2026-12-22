@@ -33,7 +33,6 @@ export function useLinkAccess(code: string) {
 
   return {
     /** Still exchanging the link. */
-    opening: Boolean(token) && !access.isError && !access.isSuccess,
     ready: !token || access.isSuccess,
     error: token && access.isError ? access.error : null,
     fromEmail,

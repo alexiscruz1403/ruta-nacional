@@ -11,6 +11,7 @@ import {
   type Terminal,
   type UpdateTerminalInput,
 } from '@boleteria/shared';
+import { CacheService } from '../../common/cache/cache.service';
 import { pageArgs, paginated } from '../../common/dto/pagination';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -61,6 +62,8 @@ export class TerminalsService {
   constructor(
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
+    // A terminal is also a stop: its writes change the public network.
+    private readonly cache: CacheService,
   ) {}
 
   /** `onlyActive` is forced for the public and for roles that do not manage terminals. */
@@ -107,6 +110,7 @@ export class TerminalsService {
       );
       return terminal;
     });
+    await this.cache.invalidate('network');
     return toTerminal(row);
   }
 
@@ -132,6 +136,7 @@ export class TerminalsService {
       );
       return terminal;
     });
+    await this.cache.invalidate('network');
     return toTerminal(row);
   }
 
@@ -151,6 +156,7 @@ export class TerminalsService {
         { db: tx },
       );
     });
+    await this.cache.invalidate('network');
   }
 
   private async syncStop(

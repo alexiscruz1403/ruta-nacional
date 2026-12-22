@@ -6,6 +6,7 @@ import { type ReactNode, useState } from 'react';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { ApiRequestError } from '@/lib/api-client';
+import { UnsavedChangesProvider } from '@/features/unsaved/unsaved-changes';
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -31,7 +32,9 @@ export function Providers({ children }: { children: ReactNode }) {
       disableTransitionOnChange
     >
       <QueryClientProvider client={client}>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <UnsavedChangesProvider>{children}</UnsavedChangesProvider>
+        </AuthProvider>
         <Toaster
           position="bottom-right"
           duration={4500}

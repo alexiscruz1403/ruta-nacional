@@ -63,7 +63,6 @@ export function TripOccupancySection({ tripId, status }: { tripId: string; statu
           <ol aria-label="Pasajeros a bordo por tramo" className="flex flex-col gap-1">
             {o!.segments.map((s, i) => {
               const ratio = s.onBoard / o!.capacity!;
-              const label = `${s.fromName} a ${s.toName}`;
               const body = (
                 <>
                   <span className="flex items-baseline justify-between gap-3 text-[14px]">
@@ -94,7 +93,6 @@ export function TripOccupancySection({ tripId, status }: { tripId: string; statu
                     <button
                       type="button"
                       aria-pressed={i === segment}
-                      aria-label={`${label}: ${s.onBoard} de ${o!.capacity} asientos. Ver el plano`}
                       onClick={() => setSegment(i)}
                       className={cn(
                         'block w-full rounded-md px-3 py-2 text-left transition-colors duration-[var(--dur-1)] hover:bg-act-tint focus-visible:bg-act-tint',
@@ -102,6 +100,7 @@ export function TripOccupancySection({ tripId, status }: { tripId: string; statu
                       )}
                     >
                       {body}
+                      <span className="sr-only">. Ver el plano</span>
                     </button>
                   ) : (
                     <div className="px-3 py-2">{body}</div>

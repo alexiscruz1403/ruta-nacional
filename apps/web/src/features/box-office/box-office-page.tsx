@@ -10,6 +10,7 @@ import {
   type Paginated,
   type PickState,
   type PurchaseDetail,
+  type SearchResult,
   type SeatConflictDetails,
   type TripSeat,
   type TripSeats,
@@ -26,7 +27,7 @@ import {
   toCents,
 } from '@boleteria/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banknote, CreditCard } from 'lucide-react';
+import { ArrowLeftRight, Banknote, CreditCard } from 'lucide-react';
 import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { RouteStrip } from '@/components/route-strip/route-strip';
@@ -39,10 +40,12 @@ import { Segmented } from '@/components/ui/segmented';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { HoldClock } from '@/features/checkout/hold-clock';
 import { purchaseKey } from '@/features/checkout/use-purchase';
+import { type PickedStop, StopCombobox } from '@/features/stops/stop-combobox';
 import { useLiveSeats } from '@/features/trip-control/trip-control-api';
 import { ApiRequestError, api, toQuery } from '@/lib/api-client';
-import { formatMoney, formatTime, plural } from '@/lib/format';
+import { formatArrivalText, formatMoney, formatTime, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { useUnsavedChanges } from '@/features/unsaved/unsaved-changes';
 import { SaleDialog } from './sale-dialog';
 
 interface PassengerDraft {
@@ -53,6 +56,15 @@ interface PassengerDraft {
 }
 
 const EMPTY: PassengerDraft = { firstName: '', lastName: '', docType: 'DNI', docNumber: '' };
+
+/** A trip of step 1: of the whole day, or found for a segment (then with its price and seats). */
+interface TripChoice {
+  id: string;
+  lineCode: string;
+  title: string;
+  departureAt: string;
+  segment?: { from: number; to: number; arrivalAt: string; price: string; freeSeats: number };
+}
 
 type Method = BoxOfficePaymentInput['method'];
 
@@ -69,6 +81,8 @@ function missingCash(total: string | null, payment: BoxOfficePaymentInput | unde
 export function BoxOfficePage() {
   const queryClient = useQueryClient();
   const [day, setDay] = useState(() => dateInBuenosAires());
+  const [origin, setOrigin] = useState<PickedStop | null>(null);
+  const [destination, setDestination] = useState<PickedStop | null>(null);
   const [tripId, setTripId] = useState<string | null>(null);
   const [pick, setPick] = useState<PickState | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -83,6 +97,8 @@ export function BoxOfficePage() {
   const [sold, setSold] = useState<PurchaseDetail | null>(null);
   const conflictRef = useRef<HTMLDivElement>(null);
 
+  const sameStop = Boolean(origin && destination && origin.id === destination.id);
+  const bySegment = Boolean(origin && destination) && !sameStop;
   const trips = useQuery({
     queryKey: ['trips', 'box-office', day],
     queryFn: () =>
@@ -90,6 +106,16 @@ export function BoxOfficePage() {
         `/trips${toQuery({ from: day, to: day, status: 'SCHEDULED', limit: 100 })}`,
       ),
     placeholderData: keepPreviousData,
+    enabled: !bySegment,
+  });
+  // With both stops chosen: only the trips that go from one to the other, like the public search.
+  const found = useQuery({
+    queryKey: ['search-trips', 'box-office', origin?.id, destination?.id, day],
+    queryFn: () =>
+      api<SearchResult>(
+        `/search/trips${toQuery({ origin: origin!.id, destination: destination!.id, date: day, passengers: 1 })}`,
+      ),
+    enabled: bySegment,
   });
   // Trips that already left are not for sale (the page is short lived: load time is enough).
   const [loadedAt] = useState(() => Date.now());
@@ -98,7 +124,28 @@ export function BoxOfficePage() {
   );
   // Without a vehicle there is no seat map: the trip is not on sale yet.
   const openTrips = upcoming.filter((t) => t.vehicle);
-  const withoutVehicle = upcoming.length - openTrips.length;
+  const withoutVehicle = bySegment ? 0 : upcoming.length - openTrips.length;
+  const list = bySegment ? found : trips;
+  const choices: TripChoice[] = bySegment
+    ? (found.data?.trips ?? []).map((t) => ({
+        id: t.tripId,
+        lineCode: t.lineCode,
+        title: t.routeName,
+        departureAt: t.departureAt,
+        segment: {
+          from: t.fromOrder,
+          to: t.toOrder,
+          arrivalAt: t.arrivalAt,
+          price: t.price,
+          freeSeats: t.freeSeats,
+        },
+      }))
+    : openTrips.map((t) => ({
+        id: t.id,
+        lineCode: t.lineCode,
+        title: t.origin && t.destination ? `${t.origin} a ${t.destination}` : t.routeName,
+        departureAt: t.departureAt,
+      }));
 
   const purchase = useQuery({
     queryKey: purchaseKey(code ?? ''),
@@ -173,6 +220,17 @@ export function BoxOfficePage() {
     }
   };
 
+  /** Changing what is searched starts the sale over, freeing the seats it held. */
+  const startOver = () => {
+    void release();
+    reset(false);
+  };
+  const pickStops = (nextOrigin: PickedStop | null, nextDestination: PickedStop | null) => {
+    startOver();
+    setOrigin(nextOrigin);
+    setDestination(nextDestination);
+  };
+
   const hold = useMutation({
     mutationFn: () => {
       const input = { fromStopId: fromStop!.stopId, toStopId: toStop!.stopId, seats: sorted };
@@ -191,6 +249,7 @@ export function BoxOfficePage() {
       setCode(result.code);
       await queryClient.invalidateQueries({ queryKey: purchaseKey(result.code) });
       void seats.refetch();
+      void queryClient.invalidateQueries({ queryKey: ['search-trips'] });
     },
     onError: (error) => {
       const details = error instanceof ApiRequestError ? error.body.details : undefined;
@@ -245,6 +304,7 @@ export function BoxOfficePage() {
       setSold(result);
       void queryClient.invalidateQueries({ queryKey: ['purchases'] });
       void queryClient.invalidateQueries({ queryKey: ['trip-seats', tripId] });
+      void queryClient.invalidateQueries({ queryKey: ['search-trips'] });
     },
   });
 
@@ -260,6 +320,13 @@ export function BoxOfficePage() {
     if (ok) charge.mutate();
     else toast.warning('Revisá los datos marcados antes de cobrar.');
   };
+
+  // No save: that would charge the sale.
+  useUnsavedChanges({
+    dirty:
+      sold === null &&
+      (selected.size > 0 || code !== null || Boolean(email || received || operation)),
+  });
 
   const onToggle = (seat: number) => {
     setConflict(null);
@@ -283,6 +350,7 @@ export function BoxOfficePage() {
   return (
     <>
       <PageHeader
+        refresh={[['trips', 'box-office'], ['search-trips', 'box-office'], ['trip-seats']]}
         title="Ventanilla"
         description="Vendé pasajes en la sucursal: elegí el viaje, el tramo y los asientos, cargá los pasajeros y cobrá."
       />
@@ -290,7 +358,35 @@ export function BoxOfficePage() {
         <div className="flex min-w-0 flex-col gap-6">
           {/* 1. Trip and segment */}
           <Step n={1} title="Viaje y tramo">
-            <div className="flex flex-wrap items-end gap-3">
+            <div className="grid items-end gap-3 md:grid-cols-[1fr_auto_1fr_auto]">
+              <StopCombobox
+                label="Sube en"
+                placeholder="Ciudad o terminal"
+                showLabel
+                selected={origin}
+                invalid={sameStop}
+                onPick={(s) => pickStops({ id: s.id, name: s.name, city: s.city }, destination)}
+                className="max-w-none"
+              />
+              <Button
+                variant="quiet"
+                size="icon"
+                aria-label="Invertir origen y destino"
+                disabled={!origin && !destination}
+                onClick={() => pickStops(destination, origin)}
+                className="max-md:-my-2 max-md:rotate-90 max-md:justify-self-end"
+              >
+                <ArrowLeftRight aria-hidden />
+              </Button>
+              <StopCombobox
+                label="Baja en"
+                placeholder="Ciudad o terminal"
+                showLabel
+                selected={destination}
+                invalid={sameStop}
+                onPick={(s) => pickStops(origin, { id: s.id, name: s.name, city: s.city })}
+                className="max-w-none"
+              />
               <Field label="Día">
                 {(props) => (
                   <Input
@@ -299,8 +395,7 @@ export function BoxOfficePage() {
                     value={day}
                     onChange={(e) => {
                       if (!e.target.value) return;
-                      void release();
-                      reset(false);
+                      startOver();
                       setDay(e.target.value);
                     }}
                     className="w-auto"
@@ -308,48 +403,91 @@ export function BoxOfficePage() {
                 )}
               </Field>
             </div>
-            {trips.isError ? (
-              <ErrorState error={trips.error} onRetry={() => void trips.refetch()} />
-            ) : !trips.data ? (
+            <div className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              {sameStop ? (
+                <p role="alert" className="text-[13px] font-semibold text-bad">
+                  El origen y el destino son la misma parada.
+                </p>
+              ) : (
+                <p className="text-[13px] text-ink-3" aria-live="polite">
+                  {bySegment
+                    ? `Viajes de ${origin!.name} a ${destination!.name}.`
+                    : origin
+                      ? 'Elegí también dónde baja para ver solo los viajes de ese tramo.'
+                      : destination
+                        ? 'Elegí también dónde sube para ver solo los viajes de ese tramo.'
+                        : 'Elegí origen y destino para ver solo los viajes de ese tramo, o elegí directo un viaje del día.'}
+                </p>
+              )}
+              {origin || destination ? (
+                <Button variant="quiet" size="sm" onClick={() => pickStops(null, null)}>
+                  Ver todos los viajes del día
+                </Button>
+              ) : null}
+            </div>
+            {list.isError ? (
+              <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+            ) : !list.data ? (
               <div className="skeleton h-24" />
-            ) : openTrips.length === 0 ? (
-              <EmptyState title="No hay viajes a la venta">
-                {withoutVehicle > 0
-                  ? `Hay ${plural(withoutVehicle, 'viaje')} sin vehículo asignado: se venden cuando operaciones les asigne uno.`
-                  : 'No quedan viajes programados para ese día. Probá con otra fecha.'}
+            ) : choices.length === 0 ? (
+              <EmptyState
+                title={bySegment ? 'No hay viajes para ese tramo' : 'No hay viajes a la venta'}
+              >
+                {bySegment
+                  ? `Ningún viaje a la venta va de ${origin!.name} a ${destination!.name} ese día. Probá con otra fecha u otra parada.`
+                  : withoutVehicle > 0
+                    ? `Hay ${plural(withoutVehicle, 'viaje')} sin vehículo asignado: se venden cuando operaciones les asigne uno.`
+                    : 'No quedan viajes programados para ese día. Probá con otra fecha.'}
               </EmptyState>
             ) : (
-              <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Viajes del día">
-                {openTrips.map((t) => {
+              <ul
+                className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
+                aria-label={bySegment ? 'Viajes del tramo' : 'Viajes del día'}
+              >
+                {choices.map((t) => {
                   const active = t.id === tripId;
+                  const soldOut = t.segment?.freeSeats === 0;
                   return (
                     <li key={t.id}>
                       <button
                         type="button"
                         aria-pressed={active}
+                        // The trip being sold stays enabled: its last seats may be held by this sale.
+                        disabled={soldOut && !active}
                         onClick={() => {
                           if (active) return;
-                          void release();
-                          reset(false);
+                          startOver();
                           setTripId(t.id);
+                          if (t.segment) {
+                            setPick({ from: t.segment.from, to: t.segment.to, next: 'from' });
+                          }
                         }}
                         className={cn(
-                          'flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left transition-colors duration-[var(--dur-1)]',
+                          'flex h-full w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left transition-colors duration-[var(--dur-1)] disabled:cursor-not-allowed disabled:bg-paper-2',
                           active
                             ? 'border-act bg-act-tint'
-                            : 'border-rule bg-paper hover:border-ink-3',
+                            : 'border-rule bg-paper enabled:hover:border-ink-3',
                         )}
                       >
                         <span className="font-display text-[22px] font-bold tabular">
                           {formatTime(t.departureAt)}
                         </span>
-                        <span className="min-w-0">
-                          <span className="block font-semibold">{t.lineCode}</span>
-                          <span className="block truncate text-[13px] text-ink-3">
-                            {t.origin && t.destination
-                              ? `${t.origin} a ${t.destination}`
-                              : t.routeName}
+                        <span className="min-w-0 flex-1">
+                          <span className="flex justify-between gap-2 font-semibold">
+                            {t.lineCode}
+                            {t.segment ? (
+                              <span className="tabular">{formatMoney(t.segment.price)}</span>
+                            ) : null}
                           </span>
+                          <span className="block truncate text-[13px] text-ink-3">{t.title}</span>
+                          {t.segment ? (
+                            <span className="block text-[13px] text-ink-3">
+                              Llega {formatArrivalText(t.departureAt, t.segment.arrivalAt)},{' '}
+                              {soldOut
+                                ? 'agotado'
+                                : plural(t.segment.freeSeats, 'asiento libre', 'asientos libres')}
+                            </span>
+                          ) : null}
                         </span>
                       </button>
                     </li>

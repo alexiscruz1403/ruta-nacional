@@ -23,10 +23,13 @@ import { Field, Input, Select } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { Segmented } from '@/components/ui/segmented';
+import { TabFade } from '@/components/ui/tab-fade';
 import { Sheet } from '@/components/ui/sheet';
-import { ErrorState, TableSkeleton } from '@/components/ui/states';
+import { DetailSkeleton } from '@/components/ui/skeletons';
+import { ErrorState } from '@/components/ui/states';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { plural } from '@/lib/format';
+import { saved as wasSaved, useUnsavedChanges } from '@/features/unsaved/unsaved-changes';
 import {
   type DeckDraft,
   cellKey,
@@ -55,7 +58,8 @@ export function LayoutEditorPage({ id }: { id: string }) {
     enabled: !isNew,
   });
   if (isNew) return <LayoutEditor layout={null} />;
-  if (query.isPending) return <TableSkeleton rows={8} columns={1} />;
+  if (query.isPending)
+    return <DetailSkeleton label="Cargando el plano" sheets={['h-24', 'h-96']} />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return <LayoutEditor key={query.data.updatedAt} layout={query.data} />;
 }
@@ -131,7 +135,11 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
     },
   });
 
-  const onSave = () => {
+  const snapshot = JSON.stringify([name, deckCount, drafts, [...cells].sort()]);
+  const [initialSnapshot] = useState(snapshot);
+
+  /** What to send, or null after showing what has to be fixed. */
+  const validated = () => {
     setError(null);
     setNameError(null);
     const badDeck = drafts
@@ -145,7 +153,7 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
       setError(
         `Revisá las filas y columnas${deckCount > 1 ? ` del piso ${badDeck + 1}` : ''}: tienen que ser números entre 1 y el máximo.`,
       );
-      return;
+      return null;
     }
     const parsed = seatLayoutInputSchema.safeParse({
       name,
@@ -156,10 +164,21 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
       const issue = parsed.error.issues[0]!;
       if (issue.path[0] === 'name') setNameError(issue.message);
       else setError(issue.message);
-      return;
+      return null;
     }
-    save.mutate(parsed.data);
+    return parsed.data;
   };
+  const onSave = () => {
+    const body = validated();
+    if (body) save.mutate(body);
+  };
+  useUnsavedChanges({
+    dirty: snapshot !== initialSnapshot,
+    save: async () => {
+      const body = validated();
+      return body ? wasSaved(save.mutateAsync(body)) : false;
+    },
+  });
 
   const startStroke = (row: number, col: number) => {
     const key = cellKey(visibleDeck, row, col);
@@ -322,7 +341,7 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
           </p>
 
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-            <div className="overflow-x-auto">
+            <TabFade value={String(visibleDeck)} className="overflow-x-auto">
               <SeatGrid
                 rows={visibleSize.rows}
                 cols={visibleSize.cols}
@@ -357,7 +376,7 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
                   );
                 }}
               />
-            </div>
+            </TabFade>
             <div className="flex flex-col gap-4">
               <div>
                 <p className="label-caps">Capacidad</p>

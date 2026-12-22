@@ -55,8 +55,11 @@ async function qrOf(request: APIRequestContext, p: TripPassenger): Promise<strin
 async function typeQr(page: Page, qr: string) {
   const button = page.getByRole('button', { name: 'Ingresar el código a mano' });
   const field = page.getByLabel('Código del boleto');
-  await expect(field.or(button)).toBeVisible();
-  if (await button.isVisible()) await button.click();
+  // Without a camera the field replaces the button, maybe in the middle of the click.
+  await expect(async () => {
+    if (await button.isVisible()) await button.click({ timeout: 1_000 });
+    await expect(field).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await field.fill(qr);
   await page.getByRole('button', { name: 'Validar' }).click();
 }

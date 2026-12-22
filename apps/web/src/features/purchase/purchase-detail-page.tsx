@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { CardsSkeleton } from '@/components/ui/skeletons';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ApiRequestError, api } from '@/lib/api-client';
@@ -52,6 +53,7 @@ export function PurchaseDetailPage({
       {purchase ? (
         <>
           <PageHeader
+            refresh={[purchaseKey(code)]}
             title={`Compra ${purchase.code}`}
             badge={<PurchaseStatusTag status={purchase.status} />}
             description={`Hecha el ${formatDateTime(purchase.createdAt)}.`}
@@ -81,12 +83,10 @@ export function PurchaseDetailPage({
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         )
       ) : (
-        <div aria-busy="true" aria-label="Cargando la compra" className="flex flex-col gap-4">
-          <div className="skeleton h-8 w-64" />
-          <div className="skeleton h-5 w-80" />
-          <div className="skeleton h-48 w-full" />
-          <div className="skeleton h-48 w-full" />
-        </div>
+        <CardsSkeleton
+          label="Cargando la compra"
+          cards={['h-8 max-w-64', 'h-5 max-w-80', 'h-48', 'h-48']}
+        />
       )}
     </div>
   );

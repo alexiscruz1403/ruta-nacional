@@ -3,6 +3,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { type ReactNode } from 'react';
+import { useLeaveGuard } from '@/features/unsaved/unsaved-changes';
 import { Button } from './button';
 
 interface SidePanelProps {
@@ -27,11 +28,20 @@ export function SidePanel({
   footer,
   busy,
 }: SidePanelProps) {
+  // X, Escape and a click outside ask before losing what was typed. "Cancelar" is explicit.
+  const guard = useLeaveGuard();
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (busy) return;
+        if (next) onOpenChange(true);
+        else guard(() => onOpenChange(false), { panel: true });
+      }}
+    >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] animate-[fade-in_var(--dur-2)_var(--ease)]" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col bg-paper shadow-pop animate-[slide-in-right_var(--dur-3)_var(--ease)]">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] motion-fade" />
+        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col bg-paper shadow-pop motion-panel-right">
           <header className="flex items-start justify-between gap-4 border-b border-rule px-6 py-5">
             <div>
               <Dialog.Title className="h2">{title}</Dialog.Title>

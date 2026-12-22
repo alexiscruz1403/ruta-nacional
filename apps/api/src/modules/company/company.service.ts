@@ -5,6 +5,7 @@ import {
   type PublicCompany,
   type UpdateCompanyInput,
 } from '@boleteria/shared';
+import { CacheService } from '../../common/cache/cache.service';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FilesService } from '../files/files.service';
@@ -20,6 +21,7 @@ export class CompanyService {
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly files: FilesService,
+    private readonly cache: CacheService,
   ) {}
 
   async get(): Promise<Company> {
@@ -32,7 +34,11 @@ export class CompanyService {
   }
 
   /** Contact, hold minutes and cancellation policy for the public site. */
-  async getPublic(): Promise<PublicCompany> {
+  getPublic(): Promise<PublicCompany> {
+    return this.cache.wrap('company', 'public', () => this.loadPublic());
+  }
+
+  private async loadPublic(): Promise<PublicCompany> {
     const c = await this.get();
     return {
       legalName: c.legalName,
@@ -78,6 +84,7 @@ export class CompanyService {
       update: data,
       include: { logo: true },
     });
+    await this.cache.invalidate('company');
 
     if (previous) {
       await this.audit.recordChange('company_settings', null, previous, data, null);

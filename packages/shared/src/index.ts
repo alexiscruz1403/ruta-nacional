@@ -6,6 +6,7 @@ export * from './booking';
 export * from './branches';
 export * from './common';
 export * from './company';
+export * from './demo';
 export * from './drivers';
 export * from './files';
 export * from './lines';

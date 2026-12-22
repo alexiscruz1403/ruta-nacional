@@ -8,6 +8,7 @@ import { useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
+import { RefreshButton } from '@/components/ui/refresh-button';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ApiRequestError, api } from '@/lib/api-client';
@@ -15,6 +16,7 @@ import { formatTime } from '@/lib/format';
 import { clearActiveHold } from '../checkout/active-hold';
 import { purchaseKey, searchUrl, seatsUrl } from '../checkout/use-purchase';
 import { PurchaseDetailView } from './purchase-detail-view';
+import { PurchaseSkeleton } from './purchase-skeleton';
 import { PurchaseStatusTag } from './status-tags';
 import { useLinkAccess } from './use-link-access';
 
@@ -117,7 +119,8 @@ export function PurchasePage({ code }: { code: string }) {
         </Shell>
       );
     }
-    return <Confirming title={link.opening ? 'Abriendo tu compra…' : 'Cargando tu compra…'} />;
+    // Back from Mercado Pago the first request already asks for the payment.
+    return returned ? <Confirming title="Confirmando tu pago…" /> : <PurchaseSkeleton />;
   }
 
   const pending = purchase.status === 'PENDING_PAYMENT';
@@ -203,6 +206,9 @@ export function PurchasePage({ code }: { code: string }) {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="h1">{justPaid ? '¡Listo, ya tenés tus boletos!' : 'Tu compra'}</h1>
           <PurchaseStatusTag status={purchase.status} />
+          <div className="ml-auto">
+            <RefreshButton keys={[purchaseKey(code)]} />
+          </div>
         </div>
         <p className="text-ink-2">
           Compra <span className="font-semibold tabular text-ink">{purchase.code}</span>

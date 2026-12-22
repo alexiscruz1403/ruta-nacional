@@ -136,6 +136,7 @@ export function AuditPage() {
   return (
     <>
       <PageHeader
+        refresh={[['audit-logs']]}
         title="Auditoría"
         description="Quién hizo cada cambio y cuándo. Los procesos automáticos también quedan registrados."
       />

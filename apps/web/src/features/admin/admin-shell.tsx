@@ -7,13 +7,16 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Brand } from '@/components/brand';
+import { PageTransition } from '@/components/page-transition';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
+import { PageSkeleton } from '@/components/ui/skeletons';
 import { useAuth } from '@/features/auth/auth-provider';
 import { homeFor } from '@/features/auth/redirect';
 import { cn } from '@/lib/utils';
 import { Forbidden } from './forbidden';
 import { useIncidents } from '@/features/trip-control/trip-control-api';
+import { useLeaveGuard } from '@/features/unsaved/unsaved-changes';
 import { canOpen, itemForPath, navFor } from './nav';
 
 /** Open incidents, the yellow counter of the rail (docs/DESIGN.md §4, /admin). */
@@ -33,6 +36,8 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const guard = useLeaveGuard();
+  const signOut = () => void logout().then(() => router.replace('/login'));
   if (!user) return null;
   const current = itemForPath(pathname);
 
@@ -82,10 +87,7 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
         <div className="mt-3 -mx-2 flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={async () => {
-              await logout();
-              router.replace('/login');
-            }}
+            onClick={() => guard(signOut)}
             className="inline-flex h-10 items-center gap-2 rounded-md px-2 text-[15px] text-on-shell-2 hover:bg-on-shell/8 hover:text-on-shell"
           >
             <LogOut aria-hidden className="size-[18px]" />
@@ -94,6 +96,18 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
           <ThemeToggle className="h-10 min-w-10" />
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The rail while the session is restored: the role that decides its items is not known yet. */
+function RailBars() {
+  return (
+    <div aria-hidden className="flex flex-col gap-5">
+      <div className="h-6 w-32 rounded-sm bg-on-shell/15" />
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="h-4 w-40 rounded-sm bg-on-shell/10" />
+      ))}
     </div>
   );
 }
@@ -112,8 +126,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   if (status !== 'authenticated' || !user) {
     return (
-      <div aria-busy="true" className="grid min-h-dvh place-items-center text-ink-3">
-        <span className="sr-only">Cargando</span>
+      <div className="min-h-dvh lg:grid lg:grid-cols-[240px_1fr]">
+        <div className="hidden h-dvh bg-shell p-5 lg:block">
+          <RailBars />
+        </div>
+        <div className="h-[var(--shell-h)] bg-shell lg:hidden" />
+        <div className="mx-auto w-full max-w-[1360px] min-w-0 px-4 py-6 sm:px-6 sm:py-8">
+          <PageSkeleton />
+        </div>
       </div>
     );
   }
@@ -134,7 +154,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <aside className="sticky top-0 hidden h-dvh lg:block">
             <Rail />
           </aside>
-          <header className="sticky top-0 z-30 flex h-[var(--shell-h)] items-center gap-3 bg-shell px-4 text-on-shell lg:hidden">
+          <header
+            style={{ viewTransitionName: 'shell-header' }}
+            className="sticky top-0 z-30 flex h-[var(--shell-h)] items-center gap-3 bg-shell px-4 text-on-shell lg:hidden"
+          >
             <Dialog.Root open={drawer} onOpenChange={setDrawer}>
               <Dialog.Trigger asChild>
                 <Button
@@ -147,8 +170,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 </Button>
               </Dialog.Trigger>
               <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)]" />
-                <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-[280px] shadow-pop">
+                <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] motion-fade" />
+                <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-[280px] shadow-pop motion-panel-left">
                   <Dialog.Title className="sr-only">Menú del backoffice</Dialog.Title>
                   <Dialog.Description className="sr-only">
                     Secciones disponibles para tu rol
@@ -176,7 +199,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         tabIndex={-1}
         className="mx-auto w-full max-w-[1360px] min-w-0 px-4 py-6 sm:px-6 sm:py-8"
       >
-        {allowed ? children : <Forbidden role={user.role} home={home} />}
+        <PageTransition>
+          {allowed ? children : <Forbidden role={user.role} home={home} />}
+        </PageTransition>
       </main>
     </div>
   );

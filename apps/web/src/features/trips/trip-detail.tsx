@@ -13,9 +13,14 @@ import { Field, Input, Textarea } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
-import { ErrorState, TableSkeleton } from '@/components/ui/states';
+import { DetailSkeleton } from '@/components/ui/skeletons';
+import { ErrorState } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
-import { useLiveTrip } from '@/features/trip-control/trip-control-api';
+import {
+  timelineKey,
+  tripIncidentsKey,
+  useLiveTrip,
+} from '@/features/trip-control/trip-control-api';
 import { ApiRequestError, api } from '@/lib/api-client';
 import {
   arrivalDayNote,
@@ -62,7 +67,8 @@ export function TripDetailPage({ id }: { id: string }) {
   // Captured on mount: the API rejects edits of trips that already left anyway.
   const [now] = useState(Date.now);
 
-  if (query.isPending) return <TableSkeleton rows={6} columns={1} />;
+  if (query.isPending)
+    return <DetailSkeleton label="Cargando el viaje" sheets={['h-24', 'h-40', 'h-40']} />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 
   const trip = query.data;
@@ -82,6 +88,13 @@ export function TripDetailPage({ id }: { id: string }) {
         Viajes
       </Link>
       <PageHeader
+        refresh={[
+          ['trips', id],
+          ['trip-sales', id],
+          ['trip-passengers', id],
+          timelineKey(id),
+          tripIncidentsKey(id),
+        ]}
         title={`${trip.lineCode} ${route}`}
         description={`${formatDayShort(trip.serviceDate)}, sale ${formatTime(trip.departureAt)} y llega ${formatArrivalText(trip.departureAt, trip.arrivalAt)}`}
         badge={<TripStatusTag status={trip.status} />}

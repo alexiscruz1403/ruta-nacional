@@ -25,7 +25,10 @@ export function PublicHeader() {
   const next = encodeURIComponent(pathname);
 
   return (
-    <header className="sticky top-0 z-40 bg-shell text-on-shell">
+    <header
+      style={{ viewTransitionName: 'shell-header' }}
+      className="sticky top-0 z-40 bg-shell text-on-shell"
+    >
       <div className="mx-auto flex h-[var(--shell-h)] max-w-[1280px] items-center gap-3 px-4 sm:gap-6 sm:px-6">
         <Brand compact />
         <nav aria-label="Principal" className="flex">

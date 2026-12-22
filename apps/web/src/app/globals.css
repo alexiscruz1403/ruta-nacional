@@ -240,6 +240,11 @@
   animation: shimmer 1.4s linear infinite;
 }
 
+/* A quick load never flashes a skeleton. */
+@utility skeleton-delay {
+  animation: fade-in var(--dur-1) linear 300ms backwards;
+}
+
 @keyframes shimmer {
   from {
     background-position: 200% 0;
@@ -253,8 +258,94 @@
   from {
     transform: translateX(100%);
   }
+}
+
+@keyframes slide-out-right {
   to {
-    transform: translateX(0);
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes slide-out-left {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(6px);
+  }
+}
+
+/* Content that just arrived: a tab, a list after its skeleton (docs/DESIGN.md §2.5). */
+@utility fade-in {
+  animation: fade-in var(--dur-1) var(--ease);
+}
+
+/* Dialogs and panels: Radix keeps them mounted until the closing animation ends. */
+@utility motion-fade {
+  animation: fade-in var(--dur-2) var(--ease);
+  &[data-state='closed'] {
+    animation: fade-out var(--dur-1) var(--ease) forwards;
+  }
+}
+@utility motion-panel-right {
+  animation: slide-in-right var(--dur-3) var(--ease);
+  &[data-state='closed'] {
+    animation: slide-out-right var(--dur-2) var(--ease) forwards;
+  }
+}
+@utility motion-panel-left {
+  animation: slide-in-left var(--dur-3) var(--ease);
+  &[data-state='closed'] {
+    animation: slide-out-left var(--dur-2) var(--ease) forwards;
+  }
+}
+
+/* Between pages (components/page-transition.tsx). Clicks go through to the live page. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.page-out) {
+  animation: fade-out var(--dur-1) var(--ease) both;
+}
+::view-transition-new(.page-in) {
+  animation:
+    fade-in var(--dur-2) var(--ease) both,
+    rise var(--dur-2) var(--ease) both;
+}
+/* The shell stays still, over the page. */
+::view-transition-group(shell-header),
+::view-transition-group(shell-nav) {
+  animation: none;
+  z-index: 10;
+}
+::view-transition-old(shell-header),
+::view-transition-old(shell-nav) {
+  display: none;
+}
+::view-transition-new(shell-header),
+::view-transition-new(shell-nav) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 
@@ -365,9 +456,13 @@
 .map-frame .leaflet-marker-icon:not(.leaflet-interactive) {
   pointer-events: none;
 }
-/* Route path editor: the chosen leg stands out and its waypoints are handles. */
+/* Route path editor: every leg is brand blue, readable over the tiles; the chosen one is thicker,
+   has a yellow halo and its waypoints are handles. */
+.map-route-halo {
+  stroke: var(--signal);
+}
 .map-route-muted {
-  stroke: var(--series-3);
+  stroke: var(--series-1);
   cursor: pointer;
 }
 .map-route-selected {

@@ -6,6 +6,7 @@ import {
   type Stop,
   type UpdateStopInput,
 } from '@boleteria/shared';
+import { CacheService } from '../../common/cache/cache.service';
 import { pageArgs, paginated } from '../../common/dto/pagination';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -40,10 +41,18 @@ export class StopsService {
   constructor(
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
   ) {}
 
   /** `onlyActive` is forced for the public and for roles that do not manage the network. */
-  async list(q: ListStopsQuery, onlyActive: boolean): Promise<Paginated<Stop>> {
+  list(q: ListStopsQuery, onlyActive: boolean): Promise<Paginated<Stop>> {
+    if (!onlyActive) return this.load(q, false);
+    return this.cache.wrap('network', `stops:${JSON.stringify([q.q, q.page, q.limit])}`, () =>
+      this.load(q, true),
+    );
+  }
+
+  private async load(q: ListStopsQuery, onlyActive: boolean): Promise<Paginated<Stop>> {
     const active = onlyActive ? true : q.active;
     const where: Prisma.StopWhereInput = {
       ...(active === undefined ? {} : { active }),
@@ -77,6 +86,7 @@ export class StopsService {
 
   async create(input: CreateStopInput): Promise<Stop> {
     const row = await this.prisma.stop.create({ data: input, include });
+    await this.cache.invalidate('network');
     await this.audit.record({
       action: 'CREATED',
       entity: 'stops',
@@ -91,6 +101,7 @@ export class StopsService {
     this.assertNotTerminal(current);
     if (input.active === false && current._count.routeStops > 0) throw this.inUse(current);
     const row = await this.prisma.stop.update({ where: { id }, data: input, include });
+    await this.cache.invalidate('network');
     await this.audit.recordChange('stops', id, current, input, { name: row.name, city: row.city });
     return toStop(row);
   }
@@ -101,6 +112,7 @@ export class StopsService {
     this.assertNotTerminal(stop);
     if (stop._count.routeStops > 0) throw this.inUse(stop);
     await this.prisma.stop.update({ where: { id }, data: { active: false } });
+    await this.cache.invalidate('network');
     await this.audit.recordChange(
       'stops',
       id,

@@ -32,8 +32,8 @@ export function SaleDialog({
   return (
     <Dialog.Root open={Boolean(purchase)} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] print:hidden" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-[520px] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg bg-paper p-6 shadow-pop print:static print:max-h-none print:translate-none print:shadow-none">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] fade-in print:hidden" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-[520px] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg bg-paper p-6 shadow-pop fade-in print:static print:max-h-none print:translate-none print:shadow-none">
           {purchase ? (
             <>
               <div className="flex items-center gap-3 print:hidden">

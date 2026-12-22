@@ -7,12 +7,13 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
+import { TabFade } from '@/components/ui/tab-fade';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { BoardingStatusTag } from '@/features/trips/trip-tags';
 import { ApiRequestError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
-import { useTripPassengers } from './driver-api';
+import { passengersKey, useTripPassengers } from './driver-api';
 import { useSetBoarding } from './offline-provider';
 import { DriverHeader } from './driver-header';
 import { type PassengerTab, filterPassengers, passengerName, tabCounts } from './passenger-filter';
@@ -38,7 +39,12 @@ export function PassengersPage({ tripId }: { tripId: string }) {
     : undefined;
   return (
     <>
-      <DriverHeader title="Pasajeros" sub={sub} back={`/driver/viajes/${tripId}`} />
+      <DriverHeader
+        title="Pasajeros"
+        sub={sub}
+        back={`/driver/viajes/${tripId}`}
+        refresh={[passengersKey(tripId)]}
+      />
       <main id="contenido" tabIndex={-1} className="flex flex-col gap-3 px-4 py-5">
         {query.isPending ? (
           <div aria-busy="true" aria-label="Cargando los pasajeros" className="flex flex-col gap-3">
@@ -160,37 +166,39 @@ function PassengerList({ tripId, data }: { tripId: string; data: TripPassengers 
       ) : null}
 
       <Sheet className="overflow-hidden">
-        {rows.length === 0 ? (
-          <EmptyState title={search ? 'Sin resultados' : 'Nadie en esta lista'}>
-            {search ? 'Probá con otro asiento, nombre o DNI.' : EMPTY[tab]}
-          </EmptyState>
-        ) : (
-          <div role="tabpanel" aria-label={TABS.find((t) => t.value === tab)!.label}>
-            <ul>
-              {rows.map((p) => (
-                <li
-                  key={p.code}
-                  className="flex min-h-[68px] items-center gap-3 border-t border-rule px-3 py-2 first:border-t-0"
-                >
-                  <span className="grid size-12 shrink-0 place-items-center rounded-md bg-paper-2 font-display text-[26px] font-bold tabular">
-                    {p.seatNumber}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <b className="block truncate">{passengerName(p)}</b>
-                    <span className="block truncate text-[13px] text-ink-3">
-                      {p.docNumber ? `${p.docType ?? 'Doc.'} ${p.docNumber}, ` : ''}
-                      {p.origin} → {p.destination}
+        <TabFade value={tab}>
+          {rows.length === 0 ? (
+            <EmptyState title={search ? 'Sin resultados' : 'Nadie en esta lista'}>
+              {search ? 'Probá con otro asiento, nombre o DNI.' : EMPTY[tab]}
+            </EmptyState>
+          ) : (
+            <div role="tabpanel" aria-label={TABS.find((t) => t.value === tab)!.label}>
+              <ul>
+                {rows.map((p) => (
+                  <li
+                    key={p.code}
+                    className="flex min-h-[68px] items-center gap-3 border-t border-rule px-3 py-2 first:border-t-0"
+                  >
+                    <span className="grid size-12 shrink-0 place-items-center rounded-md bg-paper-2 font-display text-[26px] font-bold tabular">
+                      {p.seatNumber}
                     </span>
-                    <BoardingStatusTag status={p.boardingStatus} />
-                  </span>
-                  {open ? (
-                    <RowAction p={p} tab={tab} busy={setBoarding.isPending} onChange={change} />
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+                    <span className="min-w-0 flex-1">
+                      <b className="block truncate">{passengerName(p)}</b>
+                      <span className="block truncate text-[13px] text-ink-3">
+                        {p.docNumber ? `${p.docType ?? 'Doc.'} ${p.docNumber}, ` : ''}
+                        {p.origin} → {p.destination}
+                      </span>
+                      <BoardingStatusTag status={p.boardingStatus} />
+                    </span>
+                    {open ? (
+                      <RowAction p={p} tab={tab} busy={setBoarding.isPending} onChange={change} />
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </TabFade>
       </Sheet>
     </>
   );

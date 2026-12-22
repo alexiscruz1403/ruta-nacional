@@ -1,4 +1,4 @@
-# Local development PostgreSQL. Same image version as the VPS.
+# Local development PostgreSQL and Redis (read cache). Same image versions as the VPS.
 # The init script is inline (configs) so it does not depend on Docker Desktop folder sharing.
 name: boleteria
 
@@ -19,6 +19,19 @@ services:
         target: /docker-entrypoint-initdb.d/01-create-dbs.sql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U boleteria -d boleteria_dev']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Read cache only: nothing is persisted, and losing it just means reading from PostgreSQL.
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru
+    ports:
+      - '127.0.0.1:${REDIS_HOST_PORT:-6381}:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       timeout: 5s
       retries: 10

@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react';
+import { PageTransition } from '@/components/page-transition';
 import { PublicFooter } from '@/features/public/public-footer';
 import { PublicHeader } from '@/features/public/public-header';
 
@@ -13,7 +14,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
       </a>
       <PublicHeader />
       <main id="contenido" tabIndex={-1} className="flex flex-1 flex-col">
-        {children}
+        <PageTransition className="flex flex-1 flex-col">{children}</PageTransition>
       </main>
       <PublicFooter />
     </div>

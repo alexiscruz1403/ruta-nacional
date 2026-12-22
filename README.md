@@ -2,7 +2,7 @@
 
 Plataforma de venta de pasajes para una empresa de colectivos de media y larga distancia: administración de la red, venta online con selección de asiento y pago con Mercado Pago, venta en ventanilla, embarque con QR desde una app para el conductor que funciona sin señal, seguimiento del viaje en tiempo real, reportes y auditoría.
 
-**Demo:** [boleteria.alexis-cruz.website](https://boleteria.alexis-cruz.website) (usuarios demo más abajo)
+**Demo:** [boleteria.alexis-cruz.website](https://boleteria.alexis-cruz.website) (en **Ingresar**, los botones "Entrar como..." abren cada rol con un clic)
 
 **Video:** _próximamente_
 
@@ -71,6 +71,7 @@ flowchart LR
     web[Next.js 16<br/>web]
     api[NestJS 11<br/>API REST + Socket.IO<br/>jobs con cron]
     db[(PostgreSQL 17)]
+    redis[(Redis 7<br/>caché de lectura)]
   end
 
   r2[(Cloudflare R2<br/>fotos, PDFs, backups)]
@@ -83,6 +84,7 @@ flowchart LR
   caddy -- "/api, /socket.io" --> api
   web -- "rewrites /api" --> api
   api -- Prisma 7 --> db
+  api -- "caché opcional" --> redis
   api -- URLs prefirmadas --> r2
   pasajero & backoffice & conductor -. "subida directa" .-> r2
   api -- "órdenes y reintegros" --> mp
@@ -94,6 +96,7 @@ flowchart LR
 
 - **Una sola fuente de verdad para la validación:** los schemas Zod de `packages/shared` validan los DTO de la API (nestjs-zod) y los formularios de la web (React Hook Form). Los tipos de las respuestas salen del mismo paquete.
 - **Venta sin doble reserva:** cada boleto ocupa un rango de paradas (`segment int4range`). Un `EXCLUDE USING gist` en PostgreSQL impide que dos boletos activos del mismo asiento se pisen en un tramo, así que dos ventas simultáneas nunca pueden quedarse con el mismo asiento, sea online o en ventanilla. Los asientos se reservan por unos minutos y un job libera los vencidos.
+- **Caché de lectura:** Redis guarda por poco tiempo lo público que cambia poco (paradas, líneas, datos de la empresa), los reportes y los caminos de OSRM. Cada escritura invalida su grupo después de confirmarse en la base. Los asientos libres, los precios de la búsqueda, las reservas y las compras nunca pasan por el caché. Es opcional: sin Redis, o si se cae, todo se lee de PostgreSQL.
 - **Tiempo real:** el seguimiento del viaje en el backoffice se actualiza por Socket.IO, en una sala por viaje: llegadas y salidas de cada parada, embarques e incidencias que reporta el conductor.
 - **Pagos:** checkout de Mercado Pago, con webhook y un job de conciliación por si el webhook no llega. Sin credenciales, la API usa un simulador local, y así la demo se puede pagar de punta a punta.
 - **Auditoría:** cada acción sensible deja un registro con quién, qué cambió (diff) y una foto del contexto, escrito en la misma transacción que el cambio.
@@ -213,7 +216,7 @@ Para probarla con el seed: el viaje de hoy de `conductor@demo.com` sale unos 45 
 | Capa      | Tecnología                                                                                      |
 | --------- | ----------------------------------------------------------------------------------------------- |
 | Web       | Next.js 16 (App Router, Turbopack), React 19, Tailwind CSS 4, TanStack Query, Leaflet, Recharts |
-| API       | NestJS 11, Prisma 7 (PostgreSQL 17), nestjs-zod, Socket.IO, pino, Swagger                       |
+| API       | NestJS 11, Prisma 7 (PostgreSQL 17), Redis 7 (ioredis), nestjs-zod, Socket.IO, pino, Swagger    |
 | Offline   | Service worker propio, IndexedDB (`idb-keyval`), persistencia de TanStack Query                 |
 | Servicios | Mercado Pago, Resend, Cloudflare R2 (API compatible con S3, URLs prefirmadas), OSRM             |
 | Tests     | Vitest, Supertest, Testing Library, Playwright, axe-core                                        |
@@ -244,7 +247,7 @@ pnpm install
 cp .env.example .env
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
-pnpm db:up          # PostgreSQL en 127.0.0.1:5433 (bases boleteria_dev y boleteria_test)
+pnpm db:up          # PostgreSQL en 127.0.0.1:5433 (boleteria_dev y boleteria_test) y Redis en 127.0.0.1:6381
 pnpm db:migrate
 pnpm db:seed        # red, flota, 30 días de viajes, ventas, historia para reportes y usuarios demo
 pnpm dev            # web en http://localhost:3001, API en http://localhost:4001
@@ -258,17 +261,18 @@ Sin credenciales externas todo funciona en local:
 - Sin `MP_ACCESS_TOKEN`, el pago pasa por un simulador de Mercado Pago.
 - Sin `RESEND_API_KEY`, los emails se escriben en el log de la API con su enlace.
 - Sin R2, las subidas de archivos responden 503, pero el resto funciona.
+- Sin `REDIS_URL`, la API lee siempre de PostgreSQL. `GET /health` dice en `cache` si está `ok`, `down` u `off`. Si corrés el seed con la API andando, lo público puede tardar hasta 5 minutos en verse.
 - `OSRM_URL` vacío usa el servidor público de demo de OSRM para "Trazar por rutas". Sin red, trazar avisa que no se pudo y el resto funciona; el trazado también se puede dibujar a mano.
 
 Los recorridos del seed vienen en línea recta. Para verlos por las rutas: **Líneas → la línea → Editar trazado → Trazar todo por rutas → Guardar trazado**. El script de capturas traza la L1 de ida así antes de sacarlas.
 
 El service worker solo se registra en el build de producción (`pnpm build` y después `pnpm --filter @boleteria/web start`). En `pnpm dev` la cola offline funciona igual, pero las páginas no quedan guardadas.
 
-Los puertos (5433, 3001, 4001) no chocan con los otros proyectos del portfolio, así que pueden correr a la vez.
+Los puertos (5433, 6381, 3001, 4001) no chocan con los otros proyectos del portfolio, así que pueden correr a la vez.
 
 ## Usuarios demo
 
-Todos con la contraseña `demo1234` (los crea `pnpm db:seed`):
+El login tiene un botón "Entrar como..." por rol. También se puede ingresar a mano: todos usan la contraseña `demo1234` (los crea `pnpm db:seed`):
 
 | Email                | Rol           | Entra a                                                       |
 | -------------------- | ------------- | ------------------------------------------------------------- |
@@ -288,7 +292,7 @@ Todos con la contraseña `demo1234` (los crea `pnpm db:seed`):
 | `pnpm test`                                          | Tests unitarios (Vitest)                                   |
 | `pnpm test:e2e`                                      | e2e de la API contra `boleteria_test`                      |
 | `pnpm test:e2e:web`                                  | e2e del navegador (Playwright, usa el Chrome instalado)    |
-| `pnpm db:up` / `pnpm db:migrate` / `pnpm db:seed`    | Base de datos local                                        |
+| `pnpm db:up` / `pnpm db:migrate` / `pnpm db:seed`    | Base de datos y Redis locales                              |
 | `pnpm --filter @boleteria/api explain`               | `EXPLAIN ANALYZE` de las consultas calientes sobre el seed |
 
 ## Calidad
@@ -296,6 +300,7 @@ Todos con la contraseña `demo1234` (los crea `pnpm db:seed`):
 - **Tests:**
   - Unitarios de las reglas de negocio (tramos, precios, veredictos de embarque, cola offline, catálogo de auditoría).
   - e2e de la API contra una base de test real, incluidas 20 reservas simultáneas del mismo asiento (se vende una sola).
+  - e2e del caché contra un Redis real: aciertos, invalidación por grupo, datos frescos y corte de la conexión (se saltean sin `REDIS_URL_TEST`).
   - Playwright de los flujos completos: compra con pago, ventanilla, conductor con y sin señal e instalación de la app, backoffice, mapas y el editor del trazado.
   - Los tests nunca llaman al OSRM público: la API y Playwright usan un OSRM falso local.
 - **Accesibilidad:** `e2e/a11y.spec.ts` recorre con axe las pantallas clave de cada superficie, en claro y oscuro, sin violaciones serias de WCAG 2.1 AA. También exige el salto al contenido, el foco en `main` y un `h1` por pantalla.
