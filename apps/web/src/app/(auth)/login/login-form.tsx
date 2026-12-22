@@ -1,7 +1,14 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type LoginInput, loginSchema } from '@boleteria/shared';
+import {
+  DEMO_PASSWORD,
+  DEMO_USERS,
+  type DemoUser,
+  type LoginInput,
+  ROLE_LABELS,
+  loginSchema,
+} from '@boleteria/shared';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -21,11 +28,14 @@ export function LoginForm() {
   const form = useForm<LoginInput>({ resolver: zodResolver(loginSchema) });
   const { errors, isSubmitting } = form.formState;
 
-  const onSubmit = form.handleSubmit(async (values) => {
+  const [entering, setEntering] = useState<string | null>(null);
+
+  const enter = async (values: LoginInput, target: string | null) => {
     setError(null);
     try {
       const user = await login(values);
-      router.replace(next ?? homeFor(user));
+      router.replace(target ?? homeFor(user));
+      return true;
     } catch (e) {
       setError(
         e instanceof ApiRequestError && e.status === 429
@@ -36,8 +46,20 @@ export function LoginForm() {
               ? e.message
               : 'No pudimos ingresar. Probá de nuevo.',
       );
+      return false;
     }
+  };
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    await enter(values, next);
   });
+
+  // `next` is ignored: it may belong to another role than the one chosen here.
+  const enterAs = async (demo: DemoUser) => {
+    setEntering(demo.email);
+    const ok = await enter({ email: demo.email, password: DEMO_PASSWORD }, null);
+    if (!ok) setEntering(null);
+  };
 
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
@@ -59,7 +81,7 @@ export function LoginForm() {
           Olvidé mi contraseña
         </Link>
       </div>
-      <Button type="submit" size="lg" loading={isSubmitting}>
+      <Button type="submit" size="lg" loading={isSubmitting} disabled={entering !== null}>
         {isSubmitting ? 'Ingresando…' : 'Ingresar'}
       </Button>
       <p className="text-center text-[13px] text-ink-2">
@@ -72,6 +94,35 @@ export function LoginForm() {
         </Link>
         . Para comprar pasajes no hace falta.
       </p>
+      <section
+        aria-labelledby="demo-title"
+        className="flex flex-col gap-3 border-t border-rule pt-5"
+      >
+        <div>
+          <h2 id="demo-title" className="font-semibold">
+            Entrar como...
+          </h2>
+          <p className="text-[13px] text-ink-3">
+            Cuentas de demostración, una por rol. Entrás con un clic, sin contraseña.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {DEMO_USERS.map((demo) => (
+            <Button
+              key={demo.email}
+              type="button"
+              variant="line"
+              loading={entering === demo.email}
+              disabled={isSubmitting || entering !== null}
+              aria-label={`Entrar como ${ROLE_LABELS[demo.role]}`}
+              onClick={() => void enterAs(demo)}
+              className="last:odd:col-span-2"
+            >
+              {ROLE_LABELS[demo.role]}
+            </Button>
+          ))}
+        </div>
+      </section>
     </form>
   );
 }

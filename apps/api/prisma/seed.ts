@@ -4,6 +4,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { hash } from 'argon2';
 import {
   ALL_DAYS_MASK,
+  DEMO_PASSWORD,
+  DEMO_USERS,
   type SeatCell,
   type SeatType,
   WORKDAYS_MASK,
@@ -16,20 +18,12 @@ import {
   segmentPrice,
   zonedToUtc,
 } from '@boleteria/shared';
-import {
-  PrismaClient,
-  type Prisma,
-  type UserRole,
-  type VehicleStatus,
-} from '../src/generated/prisma/client';
+import { PrismaClient, type Prisma, type VehicleStatus } from '../src/generated/prisma/client';
 
 /**
  * Demo data (SPEC §10). Idempotent: running it twice leaves the same result.
  * Rows are looked up by a natural key (name, email) and updated in place.
  */
-
-/** Shared password of the demo users (also in the README). */
-export const DEMO_PASSWORD = 'demo1234';
 
 const BRANCHES = [
   {
@@ -98,19 +92,6 @@ const TERMINALS = [
     branch: null,
   },
 ] as const;
-
-const USERS: { email: string; fullName: string; role: UserRole; branch?: string }[] = [
-  { email: 'admin@demo.com', fullName: 'Marta Sosa', role: 'ADMIN' },
-  { email: 'operador@demo.com', fullName: 'Gustavo Ríos', role: 'OPERATOR' },
-  {
-    email: 'vendedor@demo.com',
-    fullName: 'Lucía Ferreyra',
-    role: 'SELLER',
-    branch: 'Casa central Retiro',
-  },
-  { email: 'conductor@demo.com', fullName: 'Ramón Acosta', role: 'DRIVER' },
-  { email: 'cliente@demo.com', fullName: 'Sofía Benítez', role: 'CUSTOMER' },
-];
 
 // ─── Stage 2: fleet and network ───────────────────────────────────────────────
 
@@ -1945,7 +1926,7 @@ async function main(): Promise<void> {
 
     const passwordHash = await hash(DEMO_PASSWORD);
     const now = new Date();
-    for (const u of USERS) {
+    for (const u of DEMO_USERS) {
       const data = {
         fullName: u.fullName,
         role: u.role,
@@ -1973,7 +1954,7 @@ async function main(): Promise<void> {
     const audit = await seedAuditLog(prisma);
 
     console.log(
-      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}, ${cashPayments} cash payments, ${online} online purchases, ${boarding}, ${tracking}, ${history}, ${todaySales}, ${audit} audit entries.`,
+      `Seed: company, ${BRANCHES.length} branches, ${TERMINALS.length} terminals, ${DEMO_USERS.length} demo users, ${stage2}, ${stage3}, ${stage4}, ${cashPayments} cash payments, ${online} online purchases, ${boarding}, ${tracking}, ${history}, ${todaySales}, ${audit} audit entries.`,
     );
   } finally {
     await prisma.$disconnect();
