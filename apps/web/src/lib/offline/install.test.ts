@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EARLY_PROMPT_SCRIPT } from './install-apps';
 import {
   type BeforeInstallPromptEvent,
-  DISMISS_KEY,
   InstallStore,
+  dismissKey,
   isDismissed,
   isIos,
 } from './install';
@@ -14,6 +15,11 @@ function promptEvent(outcome: 'accepted' | 'dismissed') {
   const prompt = vi.fn(async () => undefined);
   Object.assign(event, { prompt, userChoice: Promise.resolve({ outcome }) });
   return { event, prompt };
+}
+
+/** Links the manifest of a surface, like its layout does. */
+function linkManifest(href: string) {
+  document.head.innerHTML = `<link rel="manifest" href="${href}">`;
 }
 
 describe('isIos', () => {
@@ -39,6 +45,7 @@ describe('InstallStore', () => {
   let now = 50 * DAY;
   beforeEach(() => {
     localStorage.clear();
+    linkManifest('/driver.webmanifest');
     now = 50 * DAY;
   });
   afterEach(() => vi.restoreAllMocks());
@@ -47,60 +54,101 @@ describe('InstallStore', () => {
 
   it('offers the install once the browser allows it, and hides the mini infobar', () => {
     const store = make();
-    expect(store.getSnapshot()).toEqual({ mode: 'unavailable', dismissed: false });
+    expect(store.getSnapshot('driver')).toEqual({ mode: 'unavailable', dismissed: false });
     const onChange = vi.fn();
     store.subscribe(onChange);
     const { event } = promptEvent('accepted');
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
-    expect(store.getSnapshot().mode).toBe('prompt');
+    expect(store.getSnapshot('driver').mode).toBe('prompt');
     expect(onChange).toHaveBeenCalled();
+  });
+
+  it('keeps an offer that came before the app loaded', () => {
+    window.eval(EARLY_PROMPT_SCRIPT);
+    const { event } = promptEvent('accepted');
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    linkManifest('/app.webmanifest');
+    const store = make();
+    delete (window as { __earlyInstall?: unknown }).__earlyInstall;
+    expect(store.getSnapshot('driver').mode).toBe('prompt');
+    expect(store.getSnapshot('public').mode).toBe('unavailable');
   });
 
   it('is installed after the dialog is accepted', async () => {
     const store = make();
     const { event, prompt } = promptEvent('accepted');
     window.dispatchEvent(event);
-    await expect(store.install()).resolves.toBe(true);
+    await expect(store.install('driver')).resolves.toBe(true);
     expect(prompt).toHaveBeenCalledOnce();
-    expect(store.getSnapshot().mode).toBe('installed');
+    expect(store.getSnapshot('driver').mode).toBe('installed');
   });
 
   it('does not offer it again after a refusal until the browser fires a new event', async () => {
     const store = make();
     window.dispatchEvent(promptEvent('dismissed').event);
-    await expect(store.install()).resolves.toBe(false);
-    expect(store.getSnapshot().mode).toBe('unavailable');
-    await expect(store.install()).resolves.toBe(false);
+    await expect(store.install('driver')).resolves.toBe(false);
+    expect(store.getSnapshot('driver').mode).toBe('unavailable');
+    await expect(store.install('driver')).resolves.toBe(false);
   });
 
   it('is installed when the browser says so', () => {
     const store = make();
     window.dispatchEvent(promptEvent('accepted').event);
     window.dispatchEvent(new Event('appinstalled'));
-    expect(store.getSnapshot().mode).toBe('installed');
+    expect(store.getSnapshot('driver').mode).toBe('installed');
   });
 
   it('starts installed in standalone display mode', () => {
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
-    expect(make().getSnapshot().mode).toBe('installed');
+    expect(make().getSnapshot('driver').mode).toBe('installed');
   });
 
   it('gives Safari on iPhone the manual steps', () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1',
     );
-    expect(make().getSnapshot().mode).toBe('ios');
+    expect(make().getSnapshot('driver').mode).toBe('ios');
   });
 
   it('remembers "Ahora no" for seven days', () => {
     const store = make();
-    store.dismiss();
-    expect(store.getSnapshot().dismissed).toBe(true);
-    expect(localStorage.getItem(DISMISS_KEY)).toBe(String(now));
+    store.dismiss('driver');
+    expect(store.getSnapshot('driver').dismissed).toBe(true);
+    expect(localStorage.getItem(dismissKey('driver'))).toBe(String(now));
     now += 6 * DAY;
-    expect(make().getSnapshot().dismissed).toBe(true);
+    expect(make().getSnapshot('driver').dismissed).toBe(true);
     now += DAY;
-    expect(make().getSnapshot().dismissed).toBe(false);
+    expect(make().getSnapshot('driver').dismissed).toBe(false);
+  });
+
+  it('offers only the app of the linked manifest', async () => {
+    linkManifest('/app.webmanifest');
+    const store = make();
+    const { event, prompt } = promptEvent('accepted');
+    window.dispatchEvent(event);
+    // On to /admin without a reload: the event still belongs to the public app.
+    linkManifest('/admin.webmanifest');
+    expect(store.getSnapshot('admin').mode).toBe('unavailable');
+    await expect(store.install('admin')).resolves.toBe(false);
+    expect(prompt).not.toHaveBeenCalled();
+    expect(store.getSnapshot('public').mode).toBe('prompt');
+  });
+
+  it('keeps the installed state and "Ahora no" of each app apart', () => {
+    const store = make();
+    window.dispatchEvent(new Event('appinstalled'));
+    store.dismiss('driver');
+    expect(store.getSnapshot('driver')).toEqual({ mode: 'installed', dismissed: true });
+    expect(store.getSnapshot('public')).toEqual({ mode: 'unavailable', dismissed: false });
+  });
+
+  it('returns the same snapshot until something changes', () => {
+    const store = make();
+    const before = store.getSnapshot('driver');
+    expect(store.getSnapshot('driver')).toBe(before);
+    window.dispatchEvent(promptEvent('accepted').event);
+    expect(store.getSnapshot('driver')).not.toBe(before);
   });
 });

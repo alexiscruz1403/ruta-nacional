@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Barlow, Barlow_Condensed } from 'next/font/google';
 import { type ReactNode } from 'react';
+import { EARLY_PROMPT_SCRIPT } from '@/lib/offline/install-apps';
 import { Providers } from './providers';
 import './globals.css';
 
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning
     >
       <body>
+        <script dangerouslySetInnerHTML={{ __html: EARLY_PROMPT_SCRIPT }} />
         <Providers>{children}</Providers>
       </body>
     </html>

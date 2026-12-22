@@ -7,12 +7,15 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Brand } from '@/components/brand';
+import { InstallBanner } from '@/components/install-banner';
+import { InstallButton } from '@/components/install-button';
 import { PageTransition } from '@/components/page-transition';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { PageSkeleton } from '@/components/ui/skeletons';
 import { useAuth } from '@/features/auth/auth-provider';
 import { homeFor } from '@/features/auth/redirect';
+import { INSTALL_APPS, installAppFor } from '@/lib/offline/install-apps';
 import { cn } from '@/lib/utils';
 import { Forbidden } from './forbidden';
 import { useIncidents } from '@/features/trip-control/trip-control-api';
@@ -84,6 +87,10 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
       <div className="border-t border-on-shell/15 p-4">
         <p className="truncate font-semibold">{user.fullName}</p>
         <p className="text-[13px] text-on-shell-2">{ROLE_LABELS[user.role]}</p>
+        <InstallButton
+          app={installAppFor(user.role)}
+          className="-mx-2 mt-3 h-10 px-2 text-[15px] text-on-shell-2 hover:bg-on-shell/8 hover:text-on-shell"
+        />
         <div className="mt-3 -mx-2 flex items-center justify-between gap-2">
           <button
             type="button"
@@ -140,6 +147,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const allowed = isBackofficeRole(user.role) && canOpen(user.role, pathname);
   const home = homeFor(user);
+  const app = installAppFor(user.role);
+  // Only where the role lands, not on every screen.
+  const offersInstall = allowed && (pathname === '/admin' || pathname === INSTALL_APPS[app].start);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[240px_1fr]">
@@ -199,6 +209,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         tabIndex={-1}
         className="mx-auto w-full max-w-[1360px] min-w-0 px-4 py-6 sm:px-6 sm:py-8"
       >
+        {offersInstall ? <InstallBanner app={app} className="mb-6" /> : null}
         <PageTransition>
           {allowed ? children : <Forbidden role={user.role} home={home} />}
         </PageTransition>

@@ -3,6 +3,7 @@
 import { type DriverTrip, dateInBuenosAires } from '@boleteria/shared';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
+import { InstallBanner } from '@/components/install-banner';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
@@ -10,7 +11,6 @@ import { TripStatusTag } from '@/features/trips/trip-tags';
 import { formatDayLong, formatDayShort, formatTime, plural } from '@/lib/format';
 import { DRIVER_TRIPS_KEY, useDriverTrips } from './driver-api';
 import { DriverHeader } from './driver-header';
-import { InstallBanner } from './install-banner';
 
 const route = (t: DriverTrip) =>
   t.origin && t.destination ? `${t.origin} → ${t.destination}` : t.routeName;
@@ -92,7 +92,7 @@ export function TodayPage() {
         refresh={[DRIVER_TRIPS_KEY]}
       />
       <main id="contenido" tabIndex={-1} className="flex flex-col gap-4 px-4 py-5">
-        <InstallBanner />
+        <InstallBanner app="driver" />
         {query.isPending ? (
           <div aria-busy="true" aria-label="Cargando tus viajes" className="flex flex-col gap-3">
             <div className="skeleton h-48 rounded-xl" />

@@ -1,10 +1,11 @@
 /*
- * Service worker of the driver app and the ticket to board (docs/SPEC.md, Etapa 9).
+ * Service worker of the installable apps (docs/SPEC.md, Etapa 9).
  * Written by hand: no build plugin, so it works with Next 16 and Turbopack.
  *
  * - /_next/static (hashed chunks, CSS and fonts) and /icons: cache first.
  * - Pages of /driver and /compra/:code/boletos/:ticket, and their RSC payloads: network first,
  *   the last copy when there is no signal.
+ * - Any other page always comes from the network; without signal, /offline.html says so.
  * - The API is never cached here: the app keeps its own data in IndexedDB.
  */
 const VERSION = 'v1';
@@ -12,7 +13,17 @@ const STATIC_CACHE = `boleteria-static-${VERSION}`;
 const PAGES_CACHE = `boleteria-pages-${VERSION}`;
 const OFFLINE_PAGES = [/^\/driver(\/|$)/, /^\/compra\/[^/]+\/boletos\/[^/]+\/?$/];
 
-self.addEventListener('install', () => self.skipWaiting());
+const OFFLINE_FALLBACK = '/offline.html';
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(STATIC_CACHE);
+      await cache.add(new Request(OFFLINE_FALLBACK, { cache: 'reload' }));
+      await self.skipWaiting();
+    })(),
+  );
+});
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -35,6 +46,13 @@ async function cacheFirst(request) {
   return res;
 }
 
+/** The "no signal" page for navigations; anything else keeps failing as usual. */
+async function offlineFallback(request, error) {
+  const page = request.mode === 'navigate' ? await caches.match(OFFLINE_FALLBACK) : undefined;
+  if (page) return page;
+  throw error;
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(PAGES_CACHE);
   try {
@@ -44,7 +62,7 @@ async function networkFirst(request) {
   } catch (error) {
     const hit = await cache.match(request, { ignoreVary: true });
     if (hit) return hit;
-    throw error;
+    return offlineFallback(request, error);
   }
 }
 
@@ -60,5 +78,9 @@ self.addEventListener('fetch', (event) => {
   }
   if (OFFLINE_PAGES.some((re) => re.test(url.pathname))) {
     event.respondWith(networkFirst(request));
+    return;
+  }
+  if (request.mode === 'navigate' && !url.pathname.startsWith('/api/')) {
+    event.respondWith(fetch(request).catch((error) => offlineFallback(request, error)));
   }
 });

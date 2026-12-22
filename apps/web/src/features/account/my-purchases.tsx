@@ -12,6 +12,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
 import { canOpen } from '@/features/admin/nav';
 import { useAuth } from '@/features/auth/auth-provider';
+import { PublicInstallBanner } from '@/features/public/public-install-banner';
 import { PurchasesTable } from '@/features/purchase/purchases-table';
 import { api, toQuery } from '@/lib/api-client';
 
@@ -54,6 +55,7 @@ export function MyPurchases() {
           ) : null
         }
       />
+      <PublicInstallBanner className="mb-6" />
       {status === 'loading' ? (
         <Sheet>
           <TableSkeleton rows={4} columns={5} />
