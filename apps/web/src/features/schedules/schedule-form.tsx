@@ -29,6 +29,7 @@ import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
 import { plural } from '@/lib/format';
+import { useUnsavedForm } from '@/features/unsaved/unsaved-changes';
 import { DaysPicker } from './days-picker';
 import {
   routeLabel,
@@ -106,6 +107,10 @@ export function ScheduleForm({ open, onOpenChange, schedule }: Props) {
   const onSubmit = form.handleSubmit((values) => {
     setError(null);
     save.mutate(values);
+  });
+  useUnsavedForm(form, save, {
+    open,
+    alsoDirty: applyToTrips || active !== (schedule?.active ?? true),
   });
 
   // Live count of departures per day for a frequency schedule.

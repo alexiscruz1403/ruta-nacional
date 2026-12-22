@@ -24,6 +24,7 @@ import { SidePanel } from '@/components/ui/side-panel';
 import { api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
 import { uploadFile } from '@/lib/upload';
+import { useUnsavedForm } from '@/features/unsaved/unsaved-changes';
 
 type FormInput = z.input<typeof createVehicleSchema>;
 
@@ -97,6 +98,7 @@ export function VehicleForm({ open, onOpenChange, vehicle }: Props) {
     setError(null);
     save.mutate(values);
   });
+  useUnsavedForm(form, save, { open });
 
   const noLayouts = layouts.isSuccess && layouts.data.length === 0;
 

@@ -23,6 +23,7 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { useBranchOptions } from '@/features/branches/use-branch-options';
 import { api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
+import { useUnsavedForm } from '@/features/unsaved/unsaved-changes';
 
 type FormInput = z.input<typeof createUserSchema>;
 
@@ -94,6 +95,7 @@ export function UserForm({ open, onOpenChange, user }: Props) {
     setError(null);
     save.mutate(values);
   });
+  useUnsavedForm(form, save, { open });
   const busy = save.isPending || setStatus.isPending;
 
   return (

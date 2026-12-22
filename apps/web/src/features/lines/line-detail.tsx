@@ -22,6 +22,11 @@ import { Switch } from '@/components/ui/switch';
 import { ErrorState, TableSkeleton } from '@/components/ui/states';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { usePanel } from '@/lib/use-panel';
+import {
+  saved as wasSaved,
+  useLeaveGuard,
+  useUnsavedChanges,
+} from '@/features/unsaved/unsaved-changes';
 import { LineForm } from './line-form';
 import { RouteEditor } from './route-editor';
 import { RouteMapSection } from './route-map-section';
@@ -39,6 +44,7 @@ export function LineDetailPage({ id }: { id: string }) {
   const query = useQuery({ queryKey: ['lines', id], queryFn: () => api<Line>(`/lines/${id}`) });
   const [direction, setDirection] = useState<RouteDirection>('OUTBOUND');
   const editPanel = usePanel<null>();
+  const guard = useLeaveGuard();
 
   const line = query.data;
   const routeOf = (d: RouteDirection) => line?.routes.find((r) => r.direction === d);
@@ -79,7 +85,7 @@ export function LineDetailPage({ id }: { id: string }) {
           value: d,
           label: ROUTE_DIRECTION_LABELS[d],
         }))}
-        onChange={setDirection}
+        onChange={(d) => guard(() => setDirection(d))}
         className="mb-5"
       />
 
@@ -124,6 +130,10 @@ function NewRoute({ line, direction }: { line: Line; direction: RouteDirection }
       await queryClient.invalidateQueries({ queryKey: ['lines'] });
       toast(`Recorrido de ${ROUTE_DIRECTION_LABELS[direction].toLowerCase()} creado`);
     },
+  });
+  useUnsavedChanges({
+    dirty: name !== suggested && !create.isSuccess,
+    save: async () => (name.trim() ? wasSaved(create.mutateAsync()) : false),
   });
   const error =
     create.error instanceof ApiRequestError
@@ -184,6 +194,10 @@ function RouteHeader({ route }: { route: RouteDetail }) {
       await queryClient.invalidateQueries({ queryKey: ['lines'] });
       toast('Recorrido guardado');
     },
+  });
+  useUnsavedChanges({
+    dirty: name !== route.name,
+    save: async () => (name.trim() ? wasSaved(save.mutateAsync({ name: name.trim() })) : false),
   });
 
   return (

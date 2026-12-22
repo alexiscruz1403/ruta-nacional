@@ -22,6 +22,7 @@ import { Switch } from '@/components/ui/switch';
 import { useBranchOptions } from '@/features/branches/use-branch-options';
 import { api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
+import { useUnsavedForm } from '@/features/unsaved/unsaved-changes';
 
 type FormInput = z.input<typeof createTerminalSchema>;
 
@@ -80,6 +81,7 @@ export function TerminalForm({ open, onOpenChange, terminal }: Props) {
     setError(null);
     save.mutate(values);
   });
+  useUnsavedForm(form, save, { open, alsoDirty: active !== (terminal?.active ?? true) });
 
   return (
     <SidePanel

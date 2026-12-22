@@ -14,6 +14,7 @@ import { SidePanel } from '@/components/ui/side-panel';
 import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
+import { useUnsavedForm } from '@/features/unsaved/unsaved-changes';
 
 type FormInput = z.input<typeof createBranchSchema>;
 
@@ -55,6 +56,7 @@ export function BranchForm({ open, onOpenChange, branch }: Props) {
     setError(null);
     save.mutate(values);
   });
+  useUnsavedForm(form, save, { open, alsoDirty: active !== (branch?.active ?? true) });
 
   return (
     <SidePanel

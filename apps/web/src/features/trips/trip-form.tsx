@@ -21,6 +21,7 @@ import { SidePanel } from '@/components/ui/side-panel';
 import { api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
 import { formatDayShort, formatTime } from '@/lib/format';
+import { useUnsavedForm } from '@/features/unsaved/unsaved-changes';
 import {
   routeLabel,
   routeOptions,
@@ -74,6 +75,7 @@ export function TripForm({
     setError(null);
     save.mutate(values);
   });
+  useUnsavedForm(form, save, { open });
 
   return (
     <SidePanel

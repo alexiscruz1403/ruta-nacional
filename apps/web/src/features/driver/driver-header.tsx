@@ -7,6 +7,7 @@ import { type ReactNode } from 'react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useInstall } from '@/lib/offline/install';
+import { useLeaveGuard } from '@/features/unsaved/unsaved-changes';
 import { OfflineStrip } from './offline-provider';
 
 /** Sticky shell header of the driver app: back, title and sign out (docs/DESIGN.md §6.1). */
@@ -23,6 +24,8 @@ export function DriverHeader({
 }) {
   const { logout } = useAuth();
   const router = useRouter();
+  const guard = useLeaveGuard();
+  const signOut = () => void logout().then(() => router.replace('/login'));
   const install = useInstall();
   return (
     <header className="sticky top-0 z-20 bg-shell px-2 text-on-shell">
@@ -60,10 +63,7 @@ export function DriverHeader({
         <button
           type="button"
           aria-label="Salir"
-          onClick={async () => {
-            await logout();
-            router.replace('/login');
-          }}
+          onClick={() => guard(signOut)}
           className="grid size-12 shrink-0 place-items-center rounded-md text-on-shell-2 hover:bg-on-shell/10 hover:text-on-shell"
         >
           <LogOut aria-hidden className="size-6" />

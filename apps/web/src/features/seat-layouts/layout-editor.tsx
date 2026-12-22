@@ -27,6 +27,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { ErrorState, TableSkeleton } from '@/components/ui/states';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { plural } from '@/lib/format';
+import { saved as wasSaved, useUnsavedChanges } from '@/features/unsaved/unsaved-changes';
 import {
   type DeckDraft,
   cellKey,
@@ -131,7 +132,11 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
     },
   });
 
-  const onSave = () => {
+  const snapshot = JSON.stringify([name, deckCount, drafts, [...cells].sort()]);
+  const [initialSnapshot] = useState(snapshot);
+
+  /** What to send, or null after showing what has to be fixed. */
+  const validated = () => {
     setError(null);
     setNameError(null);
     const badDeck = drafts
@@ -145,7 +150,7 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
       setError(
         `Revisá las filas y columnas${deckCount > 1 ? ` del piso ${badDeck + 1}` : ''}: tienen que ser números entre 1 y el máximo.`,
       );
-      return;
+      return null;
     }
     const parsed = seatLayoutInputSchema.safeParse({
       name,
@@ -156,10 +161,21 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
       const issue = parsed.error.issues[0]!;
       if (issue.path[0] === 'name') setNameError(issue.message);
       else setError(issue.message);
-      return;
+      return null;
     }
-    save.mutate(parsed.data);
+    return parsed.data;
   };
+  const onSave = () => {
+    const body = validated();
+    if (body) save.mutate(body);
+  };
+  useUnsavedChanges({
+    dirty: snapshot !== initialSnapshot,
+    save: async () => {
+      const body = validated();
+      return body ? wasSaved(save.mutateAsync(body)) : false;
+    },
+  });
 
   const startStroke = (row: number, col: number) => {
     const key = cellKey(visibleDeck, row, col);

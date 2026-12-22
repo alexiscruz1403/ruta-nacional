@@ -17,6 +17,7 @@ import { ErrorState, TableSkeleton } from '@/components/ui/states';
 import { api } from '@/lib/api-client';
 import { applyApiErrors } from '@/lib/form';
 import { uploadFile } from '@/lib/upload';
+import { useUnsavedForm } from '@/features/unsaved/unsaved-changes';
 
 type FormInput = z.input<typeof updateCompanySchema>;
 
@@ -76,6 +77,7 @@ function CompanyForm({ company }: { company: Company }) {
     setError(null);
     save.mutate(values);
   });
+  useUnsavedForm(form, save, { panel: false });
 
   return (
     <form autoComplete="off" noValidate onSubmit={onSubmit} className="flex flex-col gap-6">

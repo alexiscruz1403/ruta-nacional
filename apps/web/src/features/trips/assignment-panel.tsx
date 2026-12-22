@@ -9,6 +9,7 @@ import { Field, Select } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { SidePanel } from '@/components/ui/side-panel';
 import { ApiRequestError, api } from '@/lib/api-client';
+import { saved, useUnsavedChanges } from '@/features/unsaved/unsaved-changes';
 import { vehicleLabel } from '../schedules/options';
 
 interface Props {
@@ -56,6 +57,16 @@ export function AssignmentPanel({ trip, open, onOpenChange }: Props) {
       setError(e instanceof ApiRequestError ? e.message : 'Probá de nuevo.');
       // Someone else may have taken the vehicle or driver: refresh the reasons.
       await options.refetch();
+    },
+  });
+
+  useUnsavedChanges({
+    dirty: open && (vehicleId !== (trip.vehicle?.id ?? '') || driverId !== (trip.driver?.id ?? '')),
+    panel: true,
+    save: async () => {
+      if (!options.isSuccess || issues.length > 0) return false;
+      setError(null);
+      return saved(save.mutateAsync());
     },
   });
 

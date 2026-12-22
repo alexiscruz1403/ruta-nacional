@@ -45,6 +45,7 @@ import { useLiveSeats } from '@/features/trip-control/trip-control-api';
 import { ApiRequestError, api, toQuery } from '@/lib/api-client';
 import { formatArrivalText, formatMoney, formatTime, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { useUnsavedChanges } from '@/features/unsaved/unsaved-changes';
 import { SaleDialog } from './sale-dialog';
 
 interface PassengerDraft {
@@ -319,6 +320,13 @@ export function BoxOfficePage() {
     if (ok) charge.mutate();
     else toast.warning('Revisá los datos marcados antes de cobrar.');
   };
+
+  // No save: that would charge the sale.
+  useUnsavedChanges({
+    dirty:
+      sold === null &&
+      (selected.size > 0 || code !== null || Boolean(email || received || operation)),
+  });
 
   const onToggle = (seat: number) => {
     setConflict(null);

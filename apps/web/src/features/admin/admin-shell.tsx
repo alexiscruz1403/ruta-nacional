@@ -14,6 +14,7 @@ import { homeFor } from '@/features/auth/redirect';
 import { cn } from '@/lib/utils';
 import { Forbidden } from './forbidden';
 import { useIncidents } from '@/features/trip-control/trip-control-api';
+import { useLeaveGuard } from '@/features/unsaved/unsaved-changes';
 import { canOpen, itemForPath, navFor } from './nav';
 
 /** Open incidents, the yellow counter of the rail (docs/DESIGN.md §4, /admin). */
@@ -33,6 +34,8 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const guard = useLeaveGuard();
+  const signOut = () => void logout().then(() => router.replace('/login'));
   if (!user) return null;
   const current = itemForPath(pathname);
 
@@ -82,10 +85,7 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
         <div className="mt-3 -mx-2 flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={async () => {
-              await logout();
-              router.replace('/login');
-            }}
+            onClick={() => guard(signOut)}
             className="inline-flex h-10 items-center gap-2 rounded-md px-2 text-[15px] text-on-shell-2 hover:bg-on-shell/8 hover:text-on-shell"
           >
             <LogOut aria-hidden className="size-[18px]" />
