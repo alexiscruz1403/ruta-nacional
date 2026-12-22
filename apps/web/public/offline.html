@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Sin conexión | Boletería</title>
+    <!-- Served by sw.js without network: self-contained, with the token values of docs/DESIGN.md. -->
+    <style>
+      :root {
+        --ground: #f3f5f8;
+        --ink: #0f1b2b;
+        --ink-2: #445267;
+        --act: #0d3a6b;
+        --on-act: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ground: #0a121d;
+          --ink: #e6ecf4;
+          --ink-2: #a5b3c6;
+          --act: #f2c230;
+          --on-act: #1c1600;
+        }
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        background: var(--ground);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 400px;
+        padding: 24px;
+        text-align: center;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+        line-height: 1.2;
+      }
+      p {
+        margin: 0 0 24px;
+        color: var(--ink-2);
+      }
+      button {
+        min-height: 48px;
+        padding: 0 24px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--act);
+        color: var(--on-act);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 3px solid #f2c230;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sin conexión</h1>
+      <p>Esta pantalla necesita internet. Revisá tu conexión y probá de nuevo.</p>
+      <button type="button" onclick="location.reload()">Reintentar</button>
+    </main>
+    <script>
+      addEventListener('online', () => location.reload());
+    </script>
+  </body>
+</html>

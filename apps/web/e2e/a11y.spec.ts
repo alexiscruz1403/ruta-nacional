@@ -62,6 +62,17 @@ for (const theme of THEMES) {
       await page.addInitScript((t) => localStorage.setItem('boleteria:theme', t), theme);
     });
 
+    test('install banner of the public site and the back office', async ({ page }) => {
+      await page.goto('/');
+      await offerInstall(page);
+      await expect(page.getByTestId('install-banner')).toBeVisible();
+      await expectAccessible(page, '/ with the install banner');
+      await login(page, 'admin@demo.com', '/admin');
+      await offerInstall(page);
+      await expect(page.getByTestId('install-banner')).toBeVisible();
+      await expectAccessible(page, '/admin with the install banner');
+    });
+
     test('public site: search, seats and passengers', async ({ page }) => {
       await sweep(page, ['/', '/login', '/registro']);
 
@@ -97,6 +108,8 @@ for (const theme of THEMES) {
     });
 
     test('backoffice', async ({ page }) => {
+      // Thirteen screens: about 45 s on a free machine, over the default limit on a busy one.
+      test.setTimeout(120_000);
       await login(page, 'admin@demo.com', '/admin');
       await expectAccessible(page, '/admin');
       await sweep(page, [

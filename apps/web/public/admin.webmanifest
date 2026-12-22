@@ -1,0 +1,32 @@
+{
+  "name": "Boletería · Administración",
+  "short_name": "Administración",
+  "description": "La operación completa: red, flota, ventas, reportes y usuarios.",
+  "lang": "es-AR",
+  "id": "/admin?app=administracion",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#0a121d",
+  "theme_color": "#0b2240",
+  "icons": [
+    {
+      "src": "/icons/admin-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/admin-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/admin-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

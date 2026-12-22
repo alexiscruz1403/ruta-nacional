@@ -1,9 +1,10 @@
 'use client';
 
-import { ArrowLeft, Download, LogOut, RefreshCw } from 'lucide-react';
+import { ArrowLeft, LogOut, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode } from 'react';
+import { InstallButton } from '@/components/install-button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/features/auth/auth-provider';
 import { formatTime } from '@/lib/format';
@@ -11,7 +12,6 @@ import { useOnline } from '@/lib/offline/online';
 import { cn } from '@/lib/utils';
 import { useRefresh } from '@/components/ui/refresh-button';
 import { type QueryKey } from '@tanstack/react-query';
-import { useInstall } from '@/lib/offline/install';
 import { useLeaveGuard } from '@/features/unsaved/unsaved-changes';
 import { OfflineStrip } from './offline-provider';
 
@@ -57,7 +57,6 @@ export function DriverHeader({
   const router = useRouter();
   const guard = useLeaveGuard();
   const signOut = () => void logout().then(() => router.replace('/login'));
-  const install = useInstall();
   return (
     <header
       style={{ viewTransitionName: 'shell-header' }}
@@ -81,18 +80,11 @@ export function DriverHeader({
           </h1>
           {sub ? <p className="truncate text-[14px] text-on-shell-2">{sub}</p> : null}
         </div>
-        {install.mode === 'prompt' ? (
-          // Always at hand, also after the banner was closed with "Ahora no".
-          <button
-            type="button"
-            aria-label="Instalar la app"
-            title="Instalar la app"
-            onClick={() => void install.install()}
-            className="grid size-12 shrink-0 place-items-center rounded-md text-on-shell-2 hover:bg-on-shell/10 hover:text-on-shell"
-          >
-            <Download aria-hidden className="size-6" />
-          </button>
-        ) : null}
+        <InstallButton
+          app="driver"
+          iconOnly
+          className="size-12 text-on-shell-2 hover:bg-on-shell/10 hover:text-on-shell"
+        />
         <ThemeToggle className="size-12" />
         <button
           type="button"

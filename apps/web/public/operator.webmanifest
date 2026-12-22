@@ -1,0 +1,32 @@
+{
+  "name": "Boletería · Operaciones",
+  "short_name": "Operaciones",
+  "description": "Viajes, horarios, flota e incidencias.",
+  "lang": "es-AR",
+  "id": "/admin?app=operaciones",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#0a121d",
+  "theme_color": "#0b2240",
+  "icons": [
+    {
+      "src": "/icons/operator-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/operator-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/operator-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

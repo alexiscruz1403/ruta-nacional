@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { INSTALL_APPS, type InstallApp } from './install-apps';
 
 /** The event Chromium fires when the page can be installed; not in the DOM typings yet. */
 export interface BeforeInstallPromptEvent extends Event {
@@ -22,7 +23,7 @@ export interface InstallSnapshot {
   dismissed: boolean;
 }
 
-export const DISMISS_KEY = 'boleteria:install-dismissed';
+export const dismissKey = (app: InstallApp) => `boleteria:install-dismissed:${app}`;
 export const DISMISS_DAYS = 7;
 const DAY_MS = 86_400_000;
 
@@ -37,11 +38,24 @@ export function isDismissed(stored: string | null, now: number): boolean {
   return stored !== null && Number.isFinite(at) && now - at < DISMISS_DAYS * DAY_MS;
 }
 
-/** Install state of one window. One instance per page, built on first use. */
+interface DeferredPrompt {
+  event: BeforeInstallPromptEvent;
+  manifest: string | null;
+}
+
+/**
+ * Install state of one window. One instance per page, built on first use. The browser offers
+ * the app of the manifest linked at that moment, so everything is kept per app: moving from the
+ * public site to /admin without a reload must not install the wrong one.
+ */
 export class InstallStore {
-  private deferred: BeforeInstallPromptEvent | null = null;
-  private installed: boolean;
-  private snapshot: InstallSnapshot;
+  private deferred: DeferredPrompt | null = null;
+  /** Running as an installed app: nothing to offer on any screen. */
+  private readonly standalone: boolean;
+  /** Manifests of the apps installed during this visit. */
+  private readonly installed = new Set<string | null>();
+  private readonly dismissedNow = new Set<InstallApp>();
+  private readonly snapshots = new Map<InstallApp, InstallSnapshot>();
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -49,18 +63,19 @@ export class InstallStore {
     private readonly now: () => number = Date.now,
   ) {
     const nav = win.navigator as Navigator & { standalone?: boolean };
-    this.installed =
+    this.standalone =
       win.matchMedia?.('(display-mode: standalone)').matches === true || nav.standalone === true;
-    this.snapshot = this.compute();
+    // Offered before this module loaded (EARLY_PROMPT_SCRIPT).
+    this.deferred = (win as Window & { __earlyInstall?: DeferredPrompt }).__earlyInstall ?? null;
     win.addEventListener('beforeinstallprompt', (e) => {
       // Keep the browser's own mini infobar away: the banner offers it instead.
       e.preventDefault();
-      this.deferred = e as BeforeInstallPromptEvent;
+      this.deferred = { event: e as BeforeInstallPromptEvent, manifest: this.linkedManifest() };
       this.emit();
     });
     win.addEventListener('appinstalled', () => {
       this.deferred = null;
-      this.installed = true;
+      this.installed.add(this.linkedManifest());
       this.emit();
     });
   }
@@ -70,55 +85,68 @@ export class InstallStore {
     return () => this.listeners.delete(onChange);
   };
 
-  getSnapshot = () => this.snapshot;
+  /** Same object until something changes, as useSyncExternalStore needs. */
+  getSnapshot = (app: InstallApp): InstallSnapshot => {
+    const cached = this.snapshots.get(app);
+    if (cached) return cached;
+    const snapshot = this.compute(app);
+    this.snapshots.set(app, snapshot);
+    return snapshot;
+  };
 
-  /** Opens the browser's install dialog. Resolves true when the driver accepted it. */
-  install = async (): Promise<boolean> => {
-    const event = this.deferred;
-    if (!event) return false;
+  /** Opens the browser's install dialog. Resolves true when the person accepted it. */
+  install = async (app: InstallApp): Promise<boolean> => {
+    const { manifest } = INSTALL_APPS[app];
+    if (this.deferred?.manifest !== manifest) return false;
+    const { event } = this.deferred;
     // A prompt event can be used only once; the browser fires a new one if it is offered again.
     this.deferred = null;
     await event.prompt();
     const { outcome } = await event.userChoice;
-    if (outcome === 'accepted') this.installed = true;
+    if (outcome === 'accepted') this.installed.add(manifest);
     this.emit();
     return outcome === 'accepted';
   };
 
-  dismiss = () => {
+  dismiss = (app: InstallApp) => {
     try {
-      this.win.localStorage.setItem(DISMISS_KEY, String(this.now()));
+      this.win.localStorage.setItem(dismissKey(app), String(this.now()));
     } catch {
       // Private mode without storage: it stays closed until the next visit.
     }
-    this.snapshot = { ...this.snapshot, dismissed: true };
-    this.notify();
+    this.dismissedNow.add(app);
+    this.emit();
   };
 
-  private compute(): InstallSnapshot {
+  private linkedManifest(): string | null {
+    return this.win.document.querySelector('link[rel="manifest"]')?.getAttribute('href') ?? null;
+  }
+
+  private compute(app: InstallApp): InstallSnapshot {
+    const { manifest } = INSTALL_APPS[app];
     const nav = this.win.navigator;
     let stored: string | null = null;
     try {
-      stored = this.win.localStorage.getItem(DISMISS_KEY);
+      stored = this.win.localStorage.getItem(dismissKey(app));
     } catch {
       stored = null;
     }
-    const mode: InstallMode = this.installed
-      ? 'installed'
-      : this.deferred
-        ? 'prompt'
-        : isIos(nav.userAgent, nav.platform, nav.maxTouchPoints)
-          ? 'ios'
-          : 'unavailable';
-    return { mode, dismissed: isDismissed(stored, this.now()) };
+    const mode: InstallMode =
+      this.standalone || this.installed.has(manifest)
+        ? 'installed'
+        : this.deferred?.manifest === manifest
+          ? 'prompt'
+          : isIos(nav.userAgent, nav.platform, nav.maxTouchPoints)
+            ? 'ios'
+            : 'unavailable';
+    return {
+      mode,
+      dismissed: this.dismissedNow.has(app) || isDismissed(stored, this.now()),
+    };
   }
 
   private emit() {
-    this.snapshot = this.compute();
-    this.notify();
-  }
-
-  private notify() {
+    this.snapshots.clear();
     for (const l of this.listeners) l();
   }
 }
@@ -136,17 +164,17 @@ installStore();
 const SERVER: InstallSnapshot = { mode: 'unavailable', dismissed: true };
 const noop = () => () => undefined;
 
-/** Install state for the driver app, plus the actions of the banner. */
-export function useInstall() {
+/** Install state of an app, plus the actions of the banner. */
+export function useInstall(app: InstallApp) {
   const s = installStore();
   const snapshot = useSyncExternalStore(
     s?.subscribe ?? noop,
-    s?.getSnapshot ?? (() => SERVER),
+    () => s?.getSnapshot(app) ?? SERVER,
     () => SERVER,
   );
   return {
     ...snapshot,
-    install: s?.install ?? (async () => false),
-    dismiss: s?.dismiss ?? (() => undefined),
+    install: async () => (await s?.install(app)) ?? false,
+    dismiss: () => s?.dismiss(app),
   };
 }

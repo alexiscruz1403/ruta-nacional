@@ -1,3 +1,4 @@
+import { InstallButton } from '@/components/install-button';
 import { getPublicCompany } from './company';
 
 /** Company data at the bottom of every public page. */
@@ -10,6 +11,10 @@ export async function PublicFooter() {
           <span className="font-semibold text-ink-2">{company?.tradeName ?? 'Boletería'}</span>
           {company ? ` (${company.legalName}, CUIT ${company.taxId})` : null}
         </p>
+        <InstallButton
+          app="public"
+          className="h-11 self-start font-semibold text-act underline-offset-2 hover:underline sm:self-auto"
+        />
         {company && (company.email || company.phone) ? (
           <p className="flex flex-wrap gap-x-4">
             {company.phone ? <a href={`tel:${company.phone}`}>{company.phone}</a> : null}

@@ -1,5 +1,6 @@
 import { RouteStrip } from '@/components/route-strip/route-strip';
 import { getPublicCompany } from '@/features/public/company';
+import { PublicInstallBanner } from '@/features/public/public-install-banner';
 import { TripFinder } from '@/features/search/trip-finder';
 
 export default async function HomePage() {
@@ -25,6 +26,8 @@ export default async function HomePage() {
           <TripFinder />
         </div>
       </section>
+      {/* Under the search, so it never moves the form when it shows up. */}
+      <PublicInstallBanner className="mx-auto w-full max-w-[1280px] px-4 pt-6 sm:px-6" />
       <section
         aria-labelledby="how-title"
         className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-12 sm:px-6"

@@ -166,7 +166,26 @@ erDiagram
   }
 ```
 
-## App del conductor (PWA)
+## Apps instalables (PWA)
+
+El sitio público y cada rol interno tienen su propia app, con nombre, ícono y pantalla de inicio:
+
+| App            | Para quién     | Se abre en          | Manifiesto              |
+| -------------- | -------------- | ------------------- | ----------------------- |
+| Boletería      | Pasajeros      | `/`                 | `/app.webmanifest`      |
+| Administración | Administración | `/admin`            | `/admin.webmanifest`    |
+| Operaciones    | Operaciones    | `/admin`            | `/operator.webmanifest` |
+| Ventanilla     | Vendedor       | `/admin/ventanilla` | `/seller.webmanifest`   |
+| Conductor      | Conductor      | `/driver`           | `/driver.webmanifest`   |
+
+- Un banner ofrece instalarla en la pantalla de entrada de cada una (en el sitio público, el inicio y Mis compras). **Instalar** abre el diálogo del navegador y **Ahora no** lo oculta por 7 días en esa app.
+- Además queda un botón **Instalar la app** a mano: en el pie del sitio público, en el menú del backoffice y en el cabezal del conductor.
+- En iPhone, donde Safari no permite instalar desde la web, el banner explica el camino: Compartir → "Agregar a inicio".
+- El backoffice elige la app según el rol de la sesión. Instalarla no da permisos: los sigue controlando la API.
+- Solo la app del conductor y el boleto para embarcar funcionan sin señal. El resto avisa "Sin conexión" y ofrece reintentar.
+- El banner aparece cuando el navegador permite instalar (Chrome, Edge y otros basados en Chromium). Como las apps comparten dominio, con una ya instalada el navegador puede no ofrecer otra en el mismo dispositivo.
+
+## App del conductor
 
 <table>
   <tr>
@@ -197,9 +216,8 @@ erDiagram
 </picture>
 
 - **Instalable:**
-  - Manifiesto propio (`/driver.webmanifest`) e íconos; instalada, se abre a pantalla completa en `/driver`.
+  - Instalada, se abre a pantalla completa en `/driver`.
   - La pantalla Hoy ofrece instalarla con una tarjeta (**Instalar** abre el diálogo del navegador; **Ahora no** la oculta por 7 días) y el cabezal tiene un botón para hacerlo en cualquier momento.
-  - En iPhone, donde Safari no permite instalar desde la web, la tarjeta explica el camino: Compartir → "Agregar a inicio".
 - **Sin señal:**
   - Un service worker guarda la app, y los datos del viaje (pasajeros, recorrido e incidencias) quedan en IndexedDB.
   - El escaneo valida el QR contra la lista guardada y avisa "Verificado sin conexión".
@@ -230,8 +248,8 @@ apps/
               del viaje, reportes, auditoría, archivos (R2) y tiempo real
     scripts/  explain.ts: EXPLAIN ANALYZE de las consultas calientes
   web/        Next.js: sitio público, backoffice /admin y app del conductor /driver
-    public/   service worker y manifiesto de la PWA
-    e2e/      Playwright: compra, backoffice, conductor, offline, mapas, temas y accesibilidad
+    public/   service worker, manifiestos e íconos de las apps instalables
+    e2e/      Playwright: compra, backoffice, conductor, offline, instalación, mapas, temas y accesibilidad
 packages/
   shared/     schemas Zod, tipos y reglas compartidas (tramos, veredictos de embarque, offline)
   config/     tsconfig base y ESLint
