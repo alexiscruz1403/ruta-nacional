@@ -6,15 +6,20 @@ Boletería corre en Docker en la VPS compartida del portfolio (Ubuntu 24.04, usu
                     ┌──────────── red Docker "portfolio" ─────────────┐
 internet ─ 80/443 ─ │ portfolio-caddy ─┬─ boleteria-web:3000           │
                     │                  └─ boleteria-api:4000 ─┐        │
-                    │ portfolio-postgres:5432 ◄──────────────┘        │
+                    │ portfolio-postgres:5432 ◄──────────────┤        │
+                    └────────────────────────────────────────┼────────┘
+                    ┌── red interna "boleteria_cache" ───────┼────────┐
+                    │ boleteria-redis:6379 ◄─────────────────┘        │
                     └─────────────────────────────────────────────────┘
 ```
 
 **Infraestructura compartida.** Caddy y PostgreSQL (`portfolio-caddy`, `portfolio-postgres`, red `portfolio`) son del repo de gastronómico (`deploy/infra/`). Este repo no los levanta ni los redefine: `deploy.sh` solo verifica que estén corriendo.
 
+**Redis.** Es propio de este proyecto: lo levanta el mismo `docker-compose.yml`, en una red interna que solo comparte con la API, sin puertos publicados ni persistencia (64 MB, descarta lo menos usado). No necesita configuración ni backups: si se reinicia arranca vacío, y si se cae la API sigue leyendo de PostgreSQL.
+
 | Pieza    | Archivo                                    | Qué es                                                               |
 | -------- | ------------------------------------------ | -------------------------------------------------------------------- |
-| Proyecto | `deploy/docker-compose.yml` + `Dockerfile` | Imágenes `api`, `web` y `migrate`                                    |
+| Proyecto | `deploy/docker-compose.yml` + `Dockerfile` | Imágenes `api`, `web` y `migrate`, y el Redis del caché              |
 | Sitio    | `deploy/caddy/boleteria.caddy`             | Bloque de Caddy; el deploy lo copia a `~/portfolio/infra/sites/`     |
 | Base     | `deploy/bootstrap-project-db.sh`           | Crea `boleteria_db` y `boleteria_app` la primera vez y guarda la URL |
 | Backups  | `deploy/backup.sh`                         | `pg_dump` diario a R2                                                |
@@ -39,7 +44,9 @@ bash deploy/deploy.sh           # base del proyecto + build + migraciones + arra
 bash deploy/app.sh run --rm migrate pnpm exec prisma db seed   # datos de demo, una vez
 ```
 
-Comprobar: `curl https://boleteria.alexis-cruz.website/api/v1/health`.
+Comprobar: `curl https://boleteria.alexis-cruz.website/api/v1/health`. Tiene que decir `"cache":"ok"`.
+
+Los usuarios demo entran con un clic desde el login, también el administrador: cualquiera puede cambiar los datos publicados. El seed no pasa por la API, así que lo público puede tardar hasta 5 minutos en reflejarlo; `bash deploy/app.sh restart api` lo renueva al instante.
 
 ## Archivos (R2)
 
@@ -95,5 +102,6 @@ Restaurar: descargar el `.dump` y `docker exec -i portfolio-postgres pg_restore 
 ```bash
 bash deploy/app.sh logs -f api      # logs
 bash deploy/app.sh ps               # estado
+bash deploy/app.sh exec redis redis-cli info stats   # aciertos del caché (keyspace_hits)
 docker exec portfolio-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 ```
