@@ -199,7 +199,9 @@ function Dashboard({
         </Notice>
       ) : null}
 
-      <div className={staff ? 'grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}>
+      <div
+        className={staff ? 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}
+      >
         <Sheet>
           <h2 className="h2 border-b border-rule px-5 py-4">Ventas de la semana</h2>
           <div className="px-5 py-4">
