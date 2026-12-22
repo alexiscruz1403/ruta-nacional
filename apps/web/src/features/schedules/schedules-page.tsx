@@ -119,6 +119,7 @@ export function SchedulesPage() {
   return (
     <>
       <PageHeader
+        refresh={[['schedules']]}
         title="Horarios"
         description="Salidas fijas o por frecuencia de cada recorrido. De acá salen los viajes."
         actions={

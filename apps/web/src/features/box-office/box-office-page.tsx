@@ -350,6 +350,7 @@ export function BoxOfficePage() {
   return (
     <>
       <PageHeader
+        refresh={[['trips', 'box-office'], ['search-trips', 'box-office'], ['trip-seats']]}
         title="Ventanilla"
         description="Vendé pasajes en la sucursal: elegí el viaje, el tramo y los asientos, cargá los pasajeros y cobrá."
       />

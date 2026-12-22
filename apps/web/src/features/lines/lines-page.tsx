@@ -93,6 +93,7 @@ export function LinesPage() {
   return (
     <>
       <PageHeader
+        refresh={[['lines']]}
         title="Líneas"
         description="Cada línea tiene un recorrido de ida y uno de vuelta con sus paradas, tiempos y tarifas."
         actions={

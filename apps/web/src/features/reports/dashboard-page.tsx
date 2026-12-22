@@ -98,6 +98,7 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
+        refresh={[['reports', 'dashboard']]}
         title="Tablero"
         description={
           d?.branchName

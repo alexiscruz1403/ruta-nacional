@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/ui/states';
 import { DateBar } from '@/features/search/date-bar';
 import { DeparturesBoard } from '@/features/search/departures-board';
 import { PendingResults, SearchLink, SearchNavigation } from '@/features/search/search-navigation';
+import { RefreshResults } from '@/features/search/refresh-results';
 import { TripFinder } from '@/features/search/trip-finder';
 import { ApiRequestError, toQuery } from '@/lib/api-client';
 import { formatDayLong, plural } from '@/lib/format';
@@ -31,7 +32,7 @@ async function load(searchParams: Params) {
   const query = parsed.data;
   try {
     const result = await serverApi<SearchResult>(`/search/trips${toQuery({ ...query })}`);
-    return { query, result, error: null };
+    return { query, result, error: null, at: Date.now() };
   } catch (error) {
     return { query, result: null, error: error as ApiRequestError };
   }
@@ -51,7 +52,7 @@ export async function generateMetadata({
 }
 
 export default async function SearchPage({ searchParams }: { searchParams: Params }) {
-  const { query, result, error } = await load(searchParams);
+  const { query, result, error, at } = await load(searchParams);
   const hrefFor = (date: string) => `/buscar${toQuery({ ...query, date })}`;
 
   return (
@@ -106,14 +107,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
             </Notice>
           ) : result ? (
             <>
-              <header className="flex flex-col gap-1">
-                <h1 className="h1">
-                  {result.origin.name} <span aria-hidden>→</span>
-                  <span className="sr-only">a</span> {result.destination.name}
-                </h1>
-                <p className="text-ink-2">
-                  {formatDayLong(result.date)}, {plural(result.passengers, 'pasajero')}
-                </p>
+              <header className="flex flex-wrap items-end justify-between gap-4">
+                <div className="flex flex-col gap-1">
+                  <h1 className="h1">
+                    {result.origin.name} <span aria-hidden>→</span>
+                    <span className="sr-only">a</span> {result.destination.name}
+                  </h1>
+                  <p className="text-ink-2">
+                    {formatDayLong(result.date)}, {plural(result.passengers, 'pasajero')}
+                  </p>
+                </div>
+                <RefreshResults updatedAt={at} />
               </header>
               <DateBar
                 days={result.days}

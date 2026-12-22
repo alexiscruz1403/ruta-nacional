@@ -22,7 +22,7 @@ import {
   ResolveButton,
   incidentFacts,
 } from '@/features/trip-control/incident-parts';
-import { useIncidents } from '@/features/trip-control/trip-control-api';
+import { INCIDENTS_KEY, useIncidents } from '@/features/trip-control/trip-control-api';
 import { describeDeparture, formatDateTime } from '@/lib/format';
 
 const LIMIT = 20;
@@ -100,6 +100,7 @@ export function IncidentsPage() {
   return (
     <>
       <PageHeader
+        refresh={[INCIDENTS_KEY]}
         title="Incidencias"
         description={
           open === 0

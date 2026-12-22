@@ -172,6 +172,7 @@ export function TripsPage() {
   return (
     <>
       <PageHeader
+        refresh={[['trips']]}
         title="Viajes"
         description="Los viajes generados desde los horarios y los adicionales, con su asignación."
         actions={

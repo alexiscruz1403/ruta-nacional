@@ -8,7 +8,7 @@ import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
 import { TripStatusTag } from '@/features/trips/trip-tags';
 import { formatDayLong, formatDayShort, formatTime, plural } from '@/lib/format';
-import { useDriverTrips } from './driver-api';
+import { DRIVER_TRIPS_KEY, useDriverTrips } from './driver-api';
 import { DriverHeader } from './driver-header';
 import { InstallBanner } from './install-banner';
 
@@ -86,7 +86,11 @@ export function TodayPage() {
 
   return (
     <>
-      <DriverHeader title={`Hoy, ${formatDayLong(today)}`} sub={user?.fullName} />
+      <DriverHeader
+        title={`Hoy, ${formatDayLong(today)}`}
+        sub={user?.fullName}
+        refresh={[DRIVER_TRIPS_KEY]}
+      />
       <main id="contenido" tabIndex={-1} className="flex flex-col gap-4 px-4 py-5">
         <InstallBanner />
         {query.isPending ? (

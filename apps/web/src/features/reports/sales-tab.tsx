@@ -14,8 +14,9 @@ import { Figures } from '@/components/ui/figures';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
-import { api, toQuery } from '@/lib/api-client';
+import { toQuery } from '@/lib/api-client';
 import { formatCount, formatDate, formatDayMonth, formatDayShort, plural } from '@/lib/format';
+import { fetchReport } from './report-query';
 import { type ReportFilters } from './report-filters';
 import { formatMoney, formatMoneyAxis, moneyValue } from './report-format';
 
@@ -74,7 +75,7 @@ export function SalesTab({ filters }: { filters: ReportFilters }) {
   const params = { from: filters.from, to: filters.to, groupBy, lineId: filters.lineId };
   const query = useQuery({
     queryKey: ['reports', 'sales', params],
-    queryFn: () => api<SalesReport>(`/reports/sales${toQuery(params)}`),
+    queryFn: fetchReport<SalesReport>(`/reports/sales${toQuery(params)}`),
     placeholderData: keepPreviousData,
   });
   const report = query.data;

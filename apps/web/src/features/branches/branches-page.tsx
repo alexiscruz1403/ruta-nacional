@@ -65,6 +65,7 @@ export function BranchesPage() {
   return (
     <>
       <PageHeader
+        refresh={[['branches']]}
         title="Sucursales"
         description="Puntos de venta y oficinas. Los vendedores trabajan en una sucursal."
         actions={

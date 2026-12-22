@@ -74,6 +74,7 @@ export function LayoutsPage() {
   return (
     <>
       <PageHeader
+        refresh={[['seat-layouts']]}
         title="Planos"
         description="La distribución de asientos de cada tipo de colectivo. Define la capacidad de los vehículos."
         actions={

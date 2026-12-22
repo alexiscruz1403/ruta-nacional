@@ -73,6 +73,7 @@ export function TerminalsPage() {
   return (
     <>
       <PageHeader
+        refresh={[['terminals']]}
         title="Terminales"
         description="Lugares físicos de embarque. Las ves también en el buscador público."
         actions={

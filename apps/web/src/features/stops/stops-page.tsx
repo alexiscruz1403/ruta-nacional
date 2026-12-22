@@ -86,6 +86,7 @@ export function StopsPage() {
   return (
     <>
       <PageHeader
+        refresh={[['stops']]}
         title="Paradas"
         description="Los lugares donde los recorridos suben y bajan pasajeros. Las activas aparecen en el buscador."
         actions={

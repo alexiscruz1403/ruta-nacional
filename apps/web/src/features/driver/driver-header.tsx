@@ -1,25 +1,56 @@
 'use client';
 
-import { ArrowLeft, Download, LogOut } from 'lucide-react';
+import { ArrowLeft, Download, LogOut, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode } from 'react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useAuth } from '@/features/auth/auth-provider';
+import { formatTime } from '@/lib/format';
+import { useOnline } from '@/lib/offline/online';
+import { cn } from '@/lib/utils';
+import { useRefresh } from '@/components/ui/refresh-button';
+import { type QueryKey } from '@tanstack/react-query';
 import { useInstall } from '@/lib/offline/install';
 import { useLeaveGuard } from '@/features/unsaved/unsaved-changes';
 import { OfflineStrip } from './offline-provider';
+
+/** Under the title: the bar has no room for one more 48 px button on a phone. */
+function RefreshRow({ keys }: { keys: QueryKey[] }) {
+  const { refresh, refreshing, updatedAt } = useRefresh(keys);
+  const online = useOnline();
+  return (
+    <div className="-mt-1 flex items-center justify-between gap-3 pb-1 pl-3 text-[14px] text-on-shell-2">
+      <span className="tabular">
+        {updatedAt ? `Actualizado ${formatTime(new Date(updatedAt).toISOString())}` : null}
+      </span>
+      <button
+        type="button"
+        disabled={!online}
+        aria-busy={refreshing}
+        onClick={refresh}
+        className="inline-flex h-11 items-center gap-2 rounded-md px-3 font-semibold text-on-shell enabled:hover:bg-on-shell/10 disabled:opacity-50"
+      >
+        <RefreshCw aria-hidden className={cn('size-[18px]', refreshing && 'animate-spin')} />
+        Actualizar
+      </button>
+    </div>
+  );
+}
 
 /** Sticky shell header of the driver app: back, title and sign out (docs/DESIGN.md §6.1). */
 export function DriverHeader({
   title,
   sub,
   back,
+  refresh,
   children,
 }: {
   title: string;
   sub?: string;
   back?: string;
+  /** Queries of the screen, for "Actualizar". */
+  refresh?: QueryKey[];
   children?: ReactNode;
 }) {
   const { logout } = useAuth();
@@ -69,6 +100,7 @@ export function DriverHeader({
           <LogOut aria-hidden className="size-6" />
         </button>
       </div>
+      {refresh ? <RefreshRow keys={refresh} /> : null}
       {children}
       <OfflineStrip />
     </header>

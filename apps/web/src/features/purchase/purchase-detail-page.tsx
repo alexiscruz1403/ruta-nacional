@@ -53,6 +53,7 @@ export function PurchaseDetailPage({
       {purchase ? (
         <>
           <PageHeader
+            refresh={[purchaseKey(code)]}
             title={`Compra ${purchase.code}`}
             badge={<PurchaseStatusTag status={purchase.status} />}
             description={`Hecha el ${formatDateTime(purchase.createdAt)}.`}

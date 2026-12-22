@@ -74,6 +74,7 @@ export function UsersPage() {
   return (
     <>
       <PageHeader
+        refresh={[['users']]}
         title="Usuarios"
         description="Cuentas del personal y de los clientes. El rol define qué puede hacer cada uno."
         actions={

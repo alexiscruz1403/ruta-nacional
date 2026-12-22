@@ -24,6 +24,7 @@ import { StepsBar } from '@/components/purchase-steps';
 import { RouteStrip } from '@/components/route-strip/route-strip';
 import { SeatMap } from '@/components/seat-map/seat-map';
 import { Button } from '@/components/ui/button';
+import { RefreshButton } from '@/components/ui/refresh-button';
 import { Notice } from '@/components/ui/notice';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { clearActiveHold, readActiveHold, saveActiveHold } from '@/features/checkout/active-hold';
@@ -400,25 +401,28 @@ export function SeatSelection({
           </PurchaseAside>
         }
       >
-        <header className="flex flex-col gap-1">
-          <h1 className="h1">
-            {fromStop && toStop ? (
-              <>
-                {fromStop.name} <span aria-hidden>→</span>
-                <span className="sr-only">a</span> {toStop.name}
-              </>
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="h1">
+              {fromStop && toStop ? (
+                <>
+                  {fromStop.name} <span aria-hidden>→</span>
+                  <span className="sr-only">a</span> {toStop.name}
+                </>
+              ) : (
+                'Elegí tramo y asientos'
+              )}
+            </h1>
+            {data && fromStop ? (
+              <p className="text-ink-2">
+                {describeDeparture(data.lineCode, fromStop.departureAt)},{' '}
+                {SERVICE_LABELS[data.service]}
+              </p>
             ) : (
-              'Elegí tramo y asientos'
+              <div className="skeleton h-5 w-64" />
             )}
-          </h1>
-          {data && fromStop ? (
-            <p className="text-ink-2">
-              {describeDeparture(data.lineCode, fromStop.departureAt)},{' '}
-              {SERVICE_LABELS[data.service]}
-            </p>
-          ) : (
-            <div className="skeleton h-5 w-64" />
-          )}
+          </div>
+          <RefreshButton keys={[['trip-seats', tripId]]} />
         </header>
 
         <section aria-labelledby="segment-title" className="flex flex-col gap-3">

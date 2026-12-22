@@ -12,7 +12,7 @@ import { EmptyState, ErrorState } from '@/components/ui/states';
 import { BoardingStatusTag } from '@/features/trips/trip-tags';
 import { ApiRequestError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
-import { useTripPassengers } from './driver-api';
+import { passengersKey, useTripPassengers } from './driver-api';
 import { useSetBoarding } from './offline-provider';
 import { DriverHeader } from './driver-header';
 import { type PassengerTab, filterPassengers, passengerName, tabCounts } from './passenger-filter';
@@ -38,7 +38,12 @@ export function PassengersPage({ tripId }: { tripId: string }) {
     : undefined;
   return (
     <>
-      <DriverHeader title="Pasajeros" sub={sub} back={`/driver/viajes/${tripId}`} />
+      <DriverHeader
+        title="Pasajeros"
+        sub={sub}
+        back={`/driver/viajes/${tripId}`}
+        refresh={[passengersKey(tripId)]}
+      />
       <main id="contenido" tabIndex={-1} className="flex flex-col gap-3 px-4 py-5">
         {query.isPending ? (
           <div aria-busy="true" aria-label="Cargando los pasajeros" className="flex flex-col gap-3">

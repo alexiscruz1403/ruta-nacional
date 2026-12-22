@@ -84,6 +84,7 @@ export function PurchasesPage() {
   return (
     <>
       <PageHeader
+        refresh={[['purchases', 'list']]}
         title="Compras"
         description={
           seller

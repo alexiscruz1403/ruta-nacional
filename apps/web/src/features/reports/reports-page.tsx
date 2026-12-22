@@ -35,6 +35,7 @@ export function ReportsPage() {
   return (
     <>
       <PageHeader
+        refresh={[['reports']]}
         title="Reportes"
         description="Ocupación, ventas y puntualidad de la operación en el período que elijas."
         actions={filters.rangeError ? null : <ExportButton path={exportPath} />}

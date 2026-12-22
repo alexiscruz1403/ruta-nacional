@@ -16,7 +16,11 @@ import { Sheet } from '@/components/ui/sheet';
 import { DetailSkeleton } from '@/components/ui/skeletons';
 import { ErrorState } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
-import { useLiveTrip } from '@/features/trip-control/trip-control-api';
+import {
+  timelineKey,
+  tripIncidentsKey,
+  useLiveTrip,
+} from '@/features/trip-control/trip-control-api';
 import { ApiRequestError, api } from '@/lib/api-client';
 import {
   arrivalDayNote,
@@ -84,6 +88,13 @@ export function TripDetailPage({ id }: { id: string }) {
         Viajes
       </Link>
       <PageHeader
+        refresh={[
+          ['trips', id],
+          ['trip-sales', id],
+          ['trip-passengers', id],
+          timelineKey(id),
+          tripIncidentsKey(id),
+        ]}
         title={`${trip.lineCode} ${route}`}
         description={`${formatDayShort(trip.serviceDate)}, sale ${formatTime(trip.departureAt)} y llega ${formatArrivalText(trip.departureAt, trip.arrivalAt)}`}
         badge={<TripStatusTag status={trip.status} />}
