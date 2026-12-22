@@ -14,7 +14,7 @@ import {
   simulateControl,
   simulateNoShow,
 } from '@boleteria/shared';
-import { onlineManager, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CloudOff, RefreshCw, X } from 'lucide-react';
 import {
   type ReactNode,
@@ -35,7 +35,6 @@ import {
 } from '@/features/trip-control/trip-control-api';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { plural } from '@/lib/format';
-import { persistDriverQueries } from '@/lib/offline/driver-cache';
 import { useOnline } from '@/lib/offline/online';
 import { offlineStore } from '@/lib/offline/storage';
 import { uploadFile } from '@/lib/upload';
@@ -129,21 +128,11 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const online = useOnline();
   const [actions, setActions] = useState<QueuedAction[]>([]);
   const [syncing, setSyncing] = useState(false);
-  const [queue] = useState(() => {
-    // React Query only learns about the connection from events: opened without signal, its
-    // queries would fail instead of pausing on the saved copy.
-    onlineManager.setOnline(navigator.onLine);
-    return new OfflineQueue(queueStorage, setActions);
-  });
+  const [queue] = useState(() => new OfflineQueue(queueStorage, setActions));
 
   useEffect(() => {
     void queue.list().then(setActions);
   }, [queue]);
-
-  useEffect(() => {
-    if (!userId) return;
-    return persistDriverQueries(queryClient, userId);
-  }, [queryClient, userId]);
 
   const sync = useCallback(() => {
     if (!userId || !navigator.onLine) return;

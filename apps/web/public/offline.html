@@ -69,11 +69,21 @@
   <body>
     <main>
       <h1>Sin conexión</h1>
-      <p>Esta pantalla necesita internet. Revisá tu conexión y probá de nuevo.</p>
+      <p>
+        Esta pantalla no está guardada en este dispositivo. Revisá tu conexión y probá de nuevo.
+      </p>
       <button type="button" onclick="location.reload()">Reintentar</button>
     </main>
     <script>
       addEventListener('online', () => location.reload());
+      // The signal may be back before this page loads, or be there without internet: no event then.
+      setInterval(() => {
+        if (!navigator.onLine) return;
+        fetch('/api/v1/health', { cache: 'no-store' }).then(
+          () => location.reload(),
+          () => undefined,
+        );
+      }, 3000);
     </script>
   </body>
 </html>

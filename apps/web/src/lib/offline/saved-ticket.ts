@@ -2,6 +2,7 @@
 
 import { type PurchaseDetail } from '@boleteria/shared';
 import { useEffect, useState } from 'react';
+import { savePages } from './service-worker';
 import { offlineStore } from './storage';
 
 export interface SavedPurchase {
@@ -35,12 +36,27 @@ export function useSavedPurchase(code: string, live: PurchaseDetail | undefined)
   useEffect(() => {
     if (!live) return;
     const expired = +new Date(live.segmentArrivalAt) + KEEP_AFTER_ARRIVAL_MS < Date.now();
-    void (expired
-      ? tickets().del(code)
-      : tickets().set(code, { purchase: live, savedAt: new Date().toISOString() }));
+    if (expired) {
+      void tickets().del(code);
+      return;
+    }
+    void tickets().set(code, { purchase: live, savedAt: new Date().toISOString() });
+    // Its tickets open without signal even if nobody opened them before.
+    savePages(
+      live.tickets
+        .filter((t) => t.status === 'CONFIRMED')
+        .map((t) => `/compra/${live.code}/boletos/${t.code}`),
+    );
   }, [code, live]);
 
   const current = saved?.code === code ? saved : null;
   /** `checked` turns true once the device was looked up, found or not. */
   return { saved: current?.value ?? null, checked: current !== null };
+}
+
+/** Forgets the purchases of the account that signs out; those opened from an email stay. */
+export async function clearSavedPurchases(): Promise<void> {
+  for (const [code, saved] of await tickets().entries<SavedPurchase>()) {
+    if (saved.purchase.ownedByAccount) await tickets().del(code);
+  }
 }

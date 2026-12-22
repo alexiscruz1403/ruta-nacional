@@ -1,4 +1,5 @@
 import { type ApiError, type AuthSession } from '@boleteria/shared';
+import { connection } from './offline/online';
 
 /** Same origin: Caddy (production) or the Next rewrites (development) forward /api to NestJS. */
 export const API_BASE = '/api/v1';
@@ -13,10 +14,6 @@ export class ApiRequestError extends Error {
   }
 }
 
-/**
- * Access token kept in memory only (SPEC §12). The refresh token lives in an httpOnly cookie
- * the browser sends to /api/v1/auth by itself.
- */
 /** The refresh could not reach the API (no signal): the session may still be valid. */
 export class OfflineError extends Error {
   constructor() {
@@ -25,12 +22,39 @@ export class OfflineError extends Error {
   }
 }
 
+/** The request ended without an answer: no signal, or a network without internet. */
+export const isNetworkError = (error: unknown): boolean =>
+  error instanceof ApiRequestError && error.status === 0;
+
+/** fetch that tells the connection state whether the API answered. */
+async function reach(input: string, init: RequestInit): Promise<Response> {
+  try {
+    const res = await fetch(input, init);
+    connection().answered();
+    return res;
+  } catch (error) {
+    // Cancelled by the app: says nothing about the connection.
+    if (!init.signal?.aborted) connection().failed();
+    throw error;
+  }
+}
+
+/**
+ * Access token kept in memory only (SPEC §12). The refresh token lives in an httpOnly cookie
+ * the browser sends to /api/v1/auth by itself.
+ */
 let accessToken: string | null = null;
+/**
+ * The last refresh got no answer, so the session is not confirmed: the next request renews it
+ * first. Without its token the API would answer 401, or 404 for a purchase it would show.
+ */
+let unconfirmed = false;
 let refreshing: Promise<AuthSession | null> | null = null;
 const listeners = new Set<(session: AuthSession | null) => void>();
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
+  unconfirmed = false;
 }
 
 /** Current access token, for the Socket.IO handshake. */
@@ -52,17 +76,18 @@ export function onSessionChange(listener: (session: AuthSession | null) => void)
 export function refreshSession(): Promise<AuthSession | null> {
   refreshing ??= (async () => {
     try {
-      const res = await fetch(`${API_BASE}/auth/refresh`, {
+      const res = await reach(`${API_BASE}/auth/refresh`, {
         method: 'POST',
         credentials: 'include',
         headers: { Accept: 'application/json' },
       });
       const session = res.ok ? ((await res.json()) as AuthSession) : null;
-      accessToken = session?.accessToken ?? null;
+      setAccessToken(session?.accessToken ?? null);
       for (const listener of listeners) listener(session);
       return session;
     } catch {
       // No answer at all: unlike a 401, this says nothing about the session.
+      unconfirmed = true;
       throw new OfflineError();
     } finally {
       refreshing = null;
@@ -85,7 +110,7 @@ export interface ApiOptions extends Omit<RequestInit, 'body'> {
 export async function apiResponse(path: string, options: ApiOptions = {}): Promise<Response> {
   const { json, noRefresh, ...init } = options;
   const send = () =>
-    fetch(`${API_BASE}${path}`, {
+    reach(`${API_BASE}${path}`, {
       ...init,
       headers: {
         Accept: 'application/json',
@@ -99,6 +124,7 @@ export async function apiResponse(path: string, options: ApiOptions = {}): Promi
 
   let res: Response;
   try {
+    if (unconfirmed && !noRefresh) await refreshSession();
     res = await send();
     if (res.status === 401 && !noRefresh && accessToken) {
       const session = await refreshSession();
