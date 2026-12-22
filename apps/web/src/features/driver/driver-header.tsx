@@ -59,7 +59,10 @@ export function DriverHeader({
   const signOut = () => void logout().then(() => router.replace('/login'));
   const install = useInstall();
   return (
-    <header className="sticky top-0 z-20 bg-shell px-2 text-on-shell">
+    <header
+      style={{ viewTransitionName: 'shell-header' }}
+      className="sticky top-0 z-20 bg-shell px-2 text-on-shell"
+    >
       <div className="flex min-h-[var(--shell-h)] items-center gap-1">
         {back ? (
           <Link

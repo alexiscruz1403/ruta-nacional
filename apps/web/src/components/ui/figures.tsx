@@ -17,7 +17,7 @@ export function Figures({ items, className }: { items: Figure[]; className?: str
     <dl
       style={{ '--figures': items.length } as CSSProperties}
       className={cn(
-        'grid grid-cols-2 overflow-hidden rounded-lg border border-rule bg-paper lg:grid-cols-[repeat(var(--figures),minmax(min-content,1fr))]',
+        'fade-in grid grid-cols-2 overflow-hidden rounded-lg border border-rule bg-paper lg:grid-cols-[repeat(var(--figures),minmax(min-content,1fr))]',
         className,
       )}
     >

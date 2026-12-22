@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Brand } from '@/components/brand';
+import { PageTransition } from '@/components/page-transition';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { PageSkeleton } from '@/components/ui/skeletons';
@@ -153,7 +154,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <aside className="sticky top-0 hidden h-dvh lg:block">
             <Rail />
           </aside>
-          <header className="sticky top-0 z-30 flex h-[var(--shell-h)] items-center gap-3 bg-shell px-4 text-on-shell lg:hidden">
+          <header
+            style={{ viewTransitionName: 'shell-header' }}
+            className="sticky top-0 z-30 flex h-[var(--shell-h)] items-center gap-3 bg-shell px-4 text-on-shell lg:hidden"
+          >
             <Dialog.Root open={drawer} onOpenChange={setDrawer}>
               <Dialog.Trigger asChild>
                 <Button
@@ -166,8 +170,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 </Button>
               </Dialog.Trigger>
               <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)]" />
-                <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-[280px] shadow-pop">
+                <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] motion-fade" />
+                <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-[280px] shadow-pop motion-panel-left">
                   <Dialog.Title className="sr-only">Menú del backoffice</Dialog.Title>
                   <Dialog.Description className="sr-only">
                     Secciones disponibles para tu rol
@@ -195,7 +199,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         tabIndex={-1}
         className="mx-auto w-full max-w-[1360px] min-w-0 px-4 py-6 sm:px-6 sm:py-8"
       >
-        {allowed ? children : <Forbidden role={user.role} home={home} />}
+        <PageTransition>
+          {allowed ? children : <Forbidden role={user.role} home={home} />}
+        </PageTransition>
       </main>
     </div>
   );

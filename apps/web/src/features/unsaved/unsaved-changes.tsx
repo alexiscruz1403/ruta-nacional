@@ -62,7 +62,9 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const entries = useRef(new Map<string, Entry>());
   // Set while a confirmed exit runs, so it is not intercepted again.
   const leaving = useRef(false);
+  // `pending` outlives the question, so the dialog does not change while it fades out.
   const [pending, setPending] = useState<Pending | null>(null);
+  const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const register = useCallback((id: string, entry: Entry | null) => {
@@ -73,7 +75,10 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const guard = useCallback((proceed: () => void, options?: { panel?: boolean }) => {
     const affected = [...entries.current.values()].filter((e) => !options?.panel || e.panel);
     if (affected.length === 0) proceed();
-    else setPending({ proceed, entries: affected });
+    else {
+      setPending({ proceed, entries: affected });
+      setAsking(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -131,7 +136,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   }, [guard, router]);
 
   const discard = () => {
-    setPending(null);
+    setAsking(false);
     pending?.proceed();
   };
   const saveAndGo = async () => {
@@ -141,7 +146,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     for (const entry of pending.entries) ok = ok && Boolean(await entry.save?.());
     setSaving(false);
     // Not saved: the form stays, with its errors in sight.
-    setPending(null);
+    setAsking(false);
     if (ok) pending.proceed();
   };
 
@@ -150,13 +155,10 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   return (
     <UnsavedContext.Provider value={value}>
       {children}
-      <Dialog.Root
-        open={pending !== null}
-        onOpenChange={(open) => !open && !saving && setPending(null)}
-      >
+      <Dialog.Root open={asking} onOpenChange={(open) => !open && !saving && setAsking(false)}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-[var(--scrim)] animate-[fade-in_var(--dur-2)_var(--ease)]" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-paper p-6 shadow-pop animate-[fade-in_var(--dur-2)_var(--ease)]">
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-[var(--scrim)] motion-fade" />
+          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-paper p-6 shadow-pop motion-fade">
             <Dialog.Title className="h2">Tenés cambios sin guardar</Dialog.Title>
             <Dialog.Description className="mt-3 text-ink-2">
               {canSave
@@ -164,7 +166,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
                 : 'Si salís ahora, se pierde lo que cargaste.'}
             </Dialog.Description>
             <div className="mt-6 flex flex-wrap justify-end gap-2">
-              <Button variant="line" disabled={saving} onClick={() => setPending(null)}>
+              <Button variant="line" disabled={saving} onClick={() => setAsking(false)}>
                 Cancelar
               </Button>
               <Button variant="danger-line" disabled={saving} onClick={discard}>

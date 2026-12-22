@@ -25,6 +25,7 @@ import {
 import { Input, Select } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
 import { Segmented } from '@/components/ui/segmented';
+import { TabFade } from '@/components/ui/tab-fade';
 import { Sheet } from '@/components/ui/sheet';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
@@ -294,57 +295,59 @@ export function TripsPage() {
           </label>
         </div>
 
-        {query.isPending ? (
-          <TableSkeleton columns={5} />
-        ) : query.isError ? (
-          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-        ) : view === 'cal' ? (
-          <WeekGrid week={week} today={today} trips={query.data.data} onOpen={openTrip} />
-        ) : query.data.data.length === 0 ? (
-          <EmptyState
-            title={filtered ? 'Sin resultados' : 'No hay viajes en esas fechas'}
-            action={
-              canManage && !filtered ? (
-                <Button variant="line" asChild>
-                  <Link href="/admin/horarios/generar">Generar viajes</Link>
-                </Button>
-              ) : undefined
-            }
-          >
-            {filtered
-              ? 'No encontramos viajes con esos filtros.'
-              : 'Los viajes salen de los horarios: generalos para las fechas que necesites.'}
-          </EmptyState>
-        ) : (
-          <>
-            <DataTable<TripSummary>
-              caption="Viajes"
-              columns={columns}
-              data={query.data.data}
-              getRowId={(t) => t.id}
-              onRowClick={openTrip}
-              renderCard={(t) => (
-                <DataCard
-                  title={`${formatTime(t.departureAt)} ${t.lineCode} ${route(t)}`}
-                  subtitle={`${formatDayShort(t.serviceDate)} · ${t.vehicle ? vehicleLabel(t.vehicle) : 'Sin vehículo'}`}
-                  status={
-                    t.status === 'SCHEDULED' && isUnassigned(t) ? (
-                      <UnassignedTag />
-                    ) : (
-                      <TripStatusTag status={t.status} />
-                    )
-                  }
-                />
-              )}
-            />
-            <Paginator
-              page={page}
-              limit={LIMIT}
-              total={query.data.meta.total}
-              onPageChange={(p) => setParams({ pagina: String(p) }, true)}
-            />
-          </>
-        )}
+        <TabFade value={view}>
+          {query.isPending ? (
+            <TableSkeleton columns={5} />
+          ) : query.isError ? (
+            <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+          ) : view === 'cal' ? (
+            <WeekGrid week={week} today={today} trips={query.data.data} onOpen={openTrip} />
+          ) : query.data.data.length === 0 ? (
+            <EmptyState
+              title={filtered ? 'Sin resultados' : 'No hay viajes en esas fechas'}
+              action={
+                canManage && !filtered ? (
+                  <Button variant="line" asChild>
+                    <Link href="/admin/horarios/generar">Generar viajes</Link>
+                  </Button>
+                ) : undefined
+              }
+            >
+              {filtered
+                ? 'No encontramos viajes con esos filtros.'
+                : 'Los viajes salen de los horarios: generalos para las fechas que necesites.'}
+            </EmptyState>
+          ) : (
+            <>
+              <DataTable<TripSummary>
+                caption="Viajes"
+                columns={columns}
+                data={query.data.data}
+                getRowId={(t) => t.id}
+                onRowClick={openTrip}
+                renderCard={(t) => (
+                  <DataCard
+                    title={`${formatTime(t.departureAt)} ${t.lineCode} ${route(t)}`}
+                    subtitle={`${formatDayShort(t.serviceDate)} · ${t.vehicle ? vehicleLabel(t.vehicle) : 'Sin vehículo'}`}
+                    status={
+                      t.status === 'SCHEDULED' && isUnassigned(t) ? (
+                        <UnassignedTag />
+                      ) : (
+                        <TripStatusTag status={t.status} />
+                      )
+                    }
+                  />
+                )}
+              />
+              <Paginator
+                page={page}
+                limit={LIMIT}
+                total={query.data.meta.total}
+                onPageChange={(p) => setParams({ pagina: String(p) }, true)}
+              />
+            </>
+          )}
+        </TabFade>
       </Sheet>
 
       {canManage ? <TripForm key={panelKey} open={panelOpen} onOpenChange={setPanelOpen} /> : null}

@@ -58,7 +58,7 @@ export function DataTable<T extends RowData>({
 
   return (
     <>
-      <ul aria-label={caption} className="md:hidden">
+      <ul aria-label={caption} className="fade-in md:hidden">
         {data.map((row) => (
           <li key={getRowId(row)} className="border-t border-rule first:border-t-0">
             {onRowClick ? (
@@ -78,7 +78,7 @@ export function DataTable<T extends RowData>({
           </li>
         ))}
       </ul>
-      <div className="hidden overflow-x-auto md:block">
+      <div className="fade-in hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-left">
           <caption className="sr-only">{caption}</caption>
           <thead className="bg-paper-2">

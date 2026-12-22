@@ -40,8 +40,8 @@ export function SidePanel({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] animate-[fade-in_var(--dur-2)_var(--ease)]" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col bg-paper shadow-pop animate-[slide-in-right_var(--dur-3)_var(--ease)]">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)] motion-fade" />
+        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col bg-paper shadow-pop motion-panel-right">
           <header className="flex items-start justify-between gap-4 border-b border-rule px-6 py-5">
             <div>
               <Dialog.Title className="h2">{title}</Dialog.Title>

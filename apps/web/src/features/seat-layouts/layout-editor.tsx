@@ -23,6 +23,7 @@ import { Field, Input, Select } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { Segmented } from '@/components/ui/segmented';
+import { TabFade } from '@/components/ui/tab-fade';
 import { Sheet } from '@/components/ui/sheet';
 import { DetailSkeleton } from '@/components/ui/skeletons';
 import { ErrorState } from '@/components/ui/states';
@@ -340,7 +341,7 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
           </p>
 
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-            <div className="overflow-x-auto">
+            <TabFade value={String(visibleDeck)} className="overflow-x-auto">
               <SeatGrid
                 rows={visibleSize.rows}
                 cols={visibleSize.cols}
@@ -375,7 +376,7 @@ function LayoutEditor({ layout }: { layout: SeatLayout | null }) {
                   );
                 }}
               />
-            </div>
+            </TabFade>
             <div className="flex flex-col gap-4">
               <div>
                 <p className="label-caps">Capacidad</p>

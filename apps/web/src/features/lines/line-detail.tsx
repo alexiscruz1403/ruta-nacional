@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
+import { TabFade } from '@/components/ui/tab-fade';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
@@ -91,19 +92,21 @@ export function LineDetailPage({ id }: { id: string }) {
         className="mb-5"
       />
 
-      {!current ? (
-        <NewRoute key={direction} line={line!} direction={direction} />
-      ) : route.isPending ? (
-        <SheetsSkeleton label="Cargando el recorrido" sheets={['h-12', 'h-80', 'h-72']} />
-      ) : route.isError ? (
-        <ErrorState error={route.error} onRetry={() => void route.refetch()} />
-      ) : (
-        <div className="flex flex-col gap-5">
-          <RouteHeader key={`${route.data.id}-${route.data.name}`} route={route.data} />
-          <RouteMapSection route={route.data} />
-          <RouteEditor key={route.data.id} route={route.data} outbound={outbound.data ?? null} />
-        </div>
-      )}
+      <TabFade value={direction}>
+        {!current ? (
+          <NewRoute key={direction} line={line!} direction={direction} />
+        ) : route.isPending ? (
+          <SheetsSkeleton label="Cargando el recorrido" sheets={['h-12', 'h-80', 'h-72']} />
+        ) : route.isError ? (
+          <ErrorState error={route.error} onRetry={() => void route.refetch()} />
+        ) : (
+          <div className="flex flex-col gap-5">
+            <RouteHeader key={`${route.data.id}-${route.data.name}`} route={route.data} />
+            <RouteMapSection route={route.data} />
+            <RouteEditor key={route.data.id} route={route.data} outbound={outbound.data ?? null} />
+          </div>
+        )}
+      </TabFade>
 
       <LineForm
         key={`${line!.updatedAt}-${editPanel.formKey}`}

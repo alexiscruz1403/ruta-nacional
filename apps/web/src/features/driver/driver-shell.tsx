@@ -5,6 +5,7 @@ import { House, type LucideIcon, ScanLine, TriangleAlert, Users } from 'lucide-r
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
+import { PageTransition } from '@/components/page-transition';
 import { Forbidden } from '@/features/admin/forbidden';
 import { useAuth } from '@/features/auth/auth-provider';
 import { homeFor } from '@/features/auth/redirect';
@@ -67,6 +68,7 @@ function BottomNav() {
   return (
     <nav
       aria-label="Conductor"
+      style={{ viewTransitionName: 'shell-nav' }}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)]"
     >
       <div className="mx-auto flex max-w-[480px] items-end">
@@ -132,7 +134,7 @@ export function DriverShell({ children }: { children: ReactNode }) {
           Saltar al contenido
         </a>
         <div className="mx-auto w-full max-w-[480px] pb-[calc(84px+env(safe-area-inset-bottom))]">
-          {children}
+          <PageTransition>{children}</PageTransition>
         </div>
         <BottomNav />
       </div>

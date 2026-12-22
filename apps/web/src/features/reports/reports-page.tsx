@@ -5,6 +5,7 @@ import { Input, Select } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { Segmented } from '@/components/ui/segmented';
+import { TabFade } from '@/components/ui/tab-fade';
 import { useLineOptions } from '@/features/schedules/options';
 import { toQuery } from '@/lib/api-client';
 import { ExportButton } from './export-button';
@@ -91,12 +92,16 @@ export function ReportsPage() {
         <Notice tone="warn" title="Revisá las fechas">
           {filters.rangeError}
         </Notice>
-      ) : tab === 'ocupacion' ? (
-        <OccupancyTab filters={filters} />
-      ) : tab === 'ventas' ? (
-        <SalesTab filters={filters} />
       ) : (
-        <PunctualityTab filters={filters} />
+        <TabFade value={tab}>
+          {tab === 'ocupacion' ? (
+            <OccupancyTab filters={filters} />
+          ) : tab === 'ventas' ? (
+            <SalesTab filters={filters} />
+          ) : (
+            <PunctualityTab filters={filters} />
+          )}
+        </TabFade>
       )}
     </>
   );
