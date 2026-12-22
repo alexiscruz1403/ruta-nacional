@@ -6,7 +6,8 @@ import {
   type ReportRange,
   type TripOccupancyRow,
 } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { useRouter } from 'next/navigation';
 import { HBars } from '@/components/charts/hbars';
 import { DataCard, DataTable, Paginator, columnHelper } from '@/components/ui/data-table';
@@ -100,7 +101,7 @@ export function OccupancyTab({ filters }: { filters: ReportFilters }) {
     queryFn: fetchReport<ReportRange & { rows: LineOccupancyRow[] }>(
       `/reports/occupancy/lines${toQuery({ ...range })}`,
     ),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
   const tripParams = { ...range, lineId: filters.lineId, page, limit: LIMIT };
   const trips = useQuery({
@@ -108,7 +109,7 @@ export function OccupancyTab({ filters }: { filters: ReportFilters }) {
     queryFn: fetchReport<Paginated<TripOccupancyRow>>(
       `/reports/occupancy/trips${toQuery(tripParams)}`,
     ),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
 
   const lineRows = (lines.data?.rows ?? []).filter(

@@ -8,7 +8,8 @@ import {
   SALE_CHANNELS,
   SALE_CHANNEL_LABELS,
 } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { Banknote } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -76,7 +77,7 @@ export function PurchasesPage() {
   const query = useQuery({
     queryKey: ['purchases', 'list', params],
     queryFn: () => api<Paginated<PurchaseListItem>>(`/purchases${toQuery(params)}`),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
   const filtered = Boolean(q || status || channel || branchId || from || to);
   const canSell = user?.role === 'ADMIN' || seller;

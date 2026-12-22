@@ -207,7 +207,12 @@ function CompanyForm({ company }: { company: Company }) {
       </Sheet>
 
       <div className="flex justify-end">
-        <Button type="submit" loading={save.isPending} disabled={!isDirty || progress !== null}>
+        <Button
+          type="submit"
+          needsConnection
+          loading={save.isPending}
+          disabled={!isDirty || progress !== null}
+        >
           {save.isPending ? 'Guardando…' : 'Guardar la configuración'}
         </Button>
       </div>

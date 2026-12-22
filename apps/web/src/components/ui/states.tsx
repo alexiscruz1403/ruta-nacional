@@ -3,6 +3,7 @@
 import { CircleAlert, RotateCw } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { ApiRequestError } from '@/lib/api-client';
+import { useOnline } from '@/lib/offline/online';
 import { Button } from './button';
 
 /** Empty route strip: the system's signature, dimmed (docs/DESIGN.md §8). */
@@ -60,29 +61,46 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry(): void
 }
 
 /**
+ * Around every skeleton: without signal what it waits for never arrives, so it says there is no
+ * copy on the device. Delayed like the skeletons, while the saved data is being read.
+ */
+export function WhileOnline({ children }: { children: ReactNode }) {
+  if (useOnline()) return children;
+  return (
+    <div className="skeleton-delay">
+      <EmptyState title="Sin conexión">
+        Esto todavía no está guardado en este dispositivo. Cuando vuelva la señal, se carga solo.
+      </EmptyState>
+    </div>
+  );
+}
+
+/**
  * Rows of a table (cards on mobile). Like every skeleton it paints only if loading lasts more
  * than 300 ms (docs/DESIGN.md §8).
  */
 export function TableSkeleton({ rows = 6, columns = 4 }: { rows?: number; columns?: number }) {
   return (
-    <div aria-busy="true" aria-label="Cargando" className="skeleton-delay p-4">
-      {Array.from({ length: rows }, (_, r) => (
-        <div key={r} className="border-b border-rule py-3 last:border-0">
-          {/* Mobile: card shaped blocks, like the cards DataTable renders there. */}
-          <div className="flex items-start justify-between gap-4 md:hidden">
-            <div className="flex flex-1 flex-col gap-2">
-              <div className="skeleton h-4 w-3/5" />
-              <div className="skeleton h-3 w-2/5" />
+    <WhileOnline>
+      <div aria-busy="true" aria-label="Cargando" className="skeleton-delay p-4">
+        {Array.from({ length: rows }, (_, r) => (
+          <div key={r} className="border-b border-rule py-3 last:border-0">
+            {/* Mobile: card shaped blocks, like the cards DataTable renders there. */}
+            <div className="flex items-start justify-between gap-4 md:hidden">
+              <div className="flex flex-1 flex-col gap-2">
+                <div className="skeleton h-4 w-3/5" />
+                <div className="skeleton h-3 w-2/5" />
+              </div>
+              <div className="skeleton h-5 w-16" />
             </div>
-            <div className="skeleton h-5 w-16" />
+            <div className="hidden gap-4 md:flex">
+              {Array.from({ length: columns }, (_, c) => (
+                <div key={c} className="skeleton h-4 flex-1" />
+              ))}
+            </div>
           </div>
-          <div className="hidden gap-4 md:flex">
-            {Array.from({ length: columns }, (_, c) => (
-              <div key={c} className="skeleton h-4 flex-1" />
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    </WhileOnline>
   );
 }

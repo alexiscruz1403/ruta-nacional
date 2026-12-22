@@ -145,7 +145,7 @@ export function ScheduleForm({ open, onOpenChange, schedule }: Props) {
           <Button variant="line" onClick={() => onOpenChange(false)} disabled={save.isPending}>
             Cancelar
           </Button>
-          <Button type="submit" form="schedule-form" loading={save.isPending}>
+          <Button type="submit" form="schedule-form" needsConnection loading={save.isPending}>
             {save.isPending ? 'Guardando…' : schedule ? 'Guardar cambios' : 'Crear horario'}
           </Button>
         </>

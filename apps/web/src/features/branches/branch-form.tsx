@@ -70,7 +70,7 @@ export function BranchForm({ open, onOpenChange, branch }: Props) {
           <Button variant="line" onClick={() => onOpenChange(false)} disabled={save.isPending}>
             Cancelar
           </Button>
-          <Button type="submit" form="branch-form" loading={save.isPending}>
+          <Button type="submit" form="branch-form" needsConnection loading={save.isPending}>
             {save.isPending ? 'Guardando…' : branch ? 'Guardar cambios' : 'Crear sucursal'}
           </Button>
         </>

@@ -1,7 +1,8 @@
 'use client';
 
 import { type Driver, type DriversList, type LicenseStatus } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { CircleAlert, CircleCheck, CircleMinus, Clock, Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { ActiveTag } from '@/components/admin/active-tag';
@@ -112,7 +113,7 @@ export function DriversPage() {
   const query = useQuery({
     queryKey: ['drivers', params],
     queryFn: () => api<DriversList>(`/drivers${toQuery(params)}`),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
 
   const onSearch = useCallback((value: string) => {

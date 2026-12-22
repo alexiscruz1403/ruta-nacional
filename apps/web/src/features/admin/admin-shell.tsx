@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Brand } from '@/components/brand';
+import { ConnectionBanner } from '@/components/connection-banner';
 import { InstallBanner } from '@/components/install-banner';
 import { InstallButton } from '@/components/install-button';
 import { PageTransition } from '@/components/page-transition';
@@ -204,16 +205,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </header>
         </>
       ) : null}
-      <main
-        id="contenido"
-        tabIndex={-1}
-        className="mx-auto w-full max-w-[1360px] min-w-0 px-4 py-6 sm:px-6 sm:py-8"
-      >
-        {offersInstall ? <InstallBanner app={app} className="mb-6" /> : null}
-        <PageTransition>
-          {allowed ? children : <Forbidden role={user.role} home={home} />}
-        </PageTransition>
-      </main>
+      <div className="min-w-0">
+        <ConnectionBanner className="top-[var(--shell-h)] z-20 lg:top-0" />
+        <main
+          id="contenido"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1360px] min-w-0 px-4 py-6 sm:px-6 sm:py-8"
+        >
+          {offersInstall ? <InstallBanner app={app} className="mb-6" /> : null}
+          <PageTransition>
+            {allowed ? children : <Forbidden role={user.role} home={home} />}
+          </PageTransition>
+        </main>
+      </div>
     </div>
   );
 }

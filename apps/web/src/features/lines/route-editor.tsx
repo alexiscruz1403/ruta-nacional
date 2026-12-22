@@ -187,6 +187,7 @@ export function RouteEditor({ route, outbound }: RouteEditorProps) {
             ) : null}
             <Button
               onClick={() => save.mutate()}
+              needsConnection
               loading={save.isPending}
               disabled={!dirty || issues.length > 0}
             >

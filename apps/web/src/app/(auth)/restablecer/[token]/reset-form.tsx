@@ -70,7 +70,7 @@ export function ResetForm({ token }: { token: string }) {
       <Field label="Repetí la contraseña" error={errors.confirm?.message}>
         {(p) => <PasswordInput autoComplete="new-password" {...p} {...form.register('confirm')} />}
       </Field>
-      <Button type="submit" size="lg" loading={isSubmitting}>
+      <Button type="submit" size="lg" needsConnection loading={isSubmitting}>
         {isSubmitting ? 'Guardando…' : 'Guardar la contraseña nueva'}
       </Button>
     </form>

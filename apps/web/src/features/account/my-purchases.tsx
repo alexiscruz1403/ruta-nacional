@@ -1,7 +1,8 @@
 'use client';
 
 import { type Paginated, type PurchaseListItem, isBackofficeRole } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -32,7 +33,7 @@ export function MyPurchases() {
     queryFn: () =>
       api<Paginated<PurchaseListItem>>(`/me/purchases${toQuery({ page, limit: LIMIT })}`),
     enabled: Boolean(user),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
 
   return (

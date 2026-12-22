@@ -13,6 +13,8 @@ import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ApiRequestError, api } from '@/lib/api-client';
 import { formatTime } from '@/lib/format';
+import { useOnline } from '@/lib/offline/online';
+import { useSavedPurchase } from '@/lib/offline/saved-ticket';
 import { clearActiveHold } from '../checkout/active-hold';
 import { purchaseKey, searchUrl, seatsUrl } from '../checkout/use-purchase';
 import { PurchaseDetailView } from './purchase-detail-view';
@@ -65,7 +67,11 @@ export function PurchasePage({ code }: { code: string }) {
       return POLL_MS;
     },
   });
-  const purchase = query.data;
+  // Without signal, the copy of a paid purchase; one waiting for its payment says nothing.
+  const online = useOnline();
+  const settled = query.data && PAID_STATES.has(query.data.status) ? query.data : undefined;
+  const { saved } = useSavedPurchase(code, settled);
+  const purchase = query.data ?? (online ? undefined : saved?.purchase);
 
   if (purchase?.status === 'PENDING_PAYMENT' && !sawPending) setSawPending(true);
   useEffect(() => {
@@ -120,7 +126,7 @@ export function PurchasePage({ code }: { code: string }) {
       );
     }
     // Back from Mercado Pago the first request already asks for the payment.
-    return returned ? <Confirming title="Confirmando tu pago…" /> : <PurchaseSkeleton />;
+    return returned && online ? <Confirming title="Confirmando tu pago…" /> : <PurchaseSkeleton />;
   }
 
   const pending = purchase.status === 'PENDING_PAYMENT';
@@ -163,6 +169,7 @@ export function PurchasePage({ code }: { code: string }) {
         <div className="flex flex-wrap gap-2">
           <Button
             variant="line"
+            needsConnection
             loading={query.isFetching}
             onClick={() => {
               setPollingOver(false);

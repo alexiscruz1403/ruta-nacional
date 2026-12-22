@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { PageHeader } from './page-header';
 import { Sheet } from './sheet';
-import { TableSkeleton } from './states';
+import { TableSkeleton, WhileOnline } from './states';
 
 /**
  * Placeholders with the shape of what is loading (docs/DESIGN.md §8). They take their space at
@@ -18,12 +18,14 @@ export function Skeleton({
   children: ReactNode;
 }) {
   return (
-    <div aria-busy="true" className={cn('skeleton-delay', className)}>
-      <p role="status" className="sr-only">
-        {label}…
-      </p>
-      {children}
-    </div>
+    <WhileOnline>
+      <div aria-busy="true" className={cn('skeleton-delay', className)}>
+        <p role="status" className="sr-only">
+          {label}…
+        </p>
+        {children}
+      </div>
+    </WhileOnline>
   );
 }
 

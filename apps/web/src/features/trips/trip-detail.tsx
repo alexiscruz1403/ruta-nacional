@@ -273,6 +273,7 @@ function CancelTripDialog({
 
   return (
     <ConfirmDialog
+      needsConnection
       open={open}
       onOpenChange={onOpenChange}
       title={`Cancelar el viaje ${trip.lineCode} de las ${formatTime(trip.departureAt)}`}

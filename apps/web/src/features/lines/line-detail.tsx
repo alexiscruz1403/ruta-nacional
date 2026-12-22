@@ -179,7 +179,7 @@ function NewRoute({ line, direction }: { line: Line; direction: RouteDirection }
             />
           )}
         </Field>
-        <Button type="submit" loading={create.isPending} disabled={!name.trim()}>
+        <Button type="submit" needsConnection loading={create.isPending} disabled={!name.trim()}>
           {create.isPending ? 'Creando…' : 'Crear recorrido'}
         </Button>
       </form>
@@ -219,7 +219,7 @@ function RouteHeader({ route }: { route: RouteDetail }) {
           {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
         {name !== route.name ? (
-          <Button type="submit" variant="line" loading={save.isPending}>
+          <Button type="submit" variant="line" needsConnection loading={save.isPending}>
             Guardar nombre
           </Button>
         ) : null}

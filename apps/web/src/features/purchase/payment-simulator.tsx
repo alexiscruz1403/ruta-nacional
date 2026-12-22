@@ -81,6 +81,7 @@ export function PaymentSimulator({ orderId }: { orderId: string }) {
             <div className="flex flex-col gap-2">
               <Button
                 size="lg"
+                needsConnection
                 loading={settle.isPending && settle.variables === 'approve'}
                 disabled={settle.isPending}
                 onClick={() => settle.mutate('approve')}
@@ -89,6 +90,7 @@ export function PaymentSimulator({ orderId }: { orderId: string }) {
               </Button>
               <Button
                 variant="line"
+                needsConnection
                 loading={settle.isPending && settle.variables === 'reject'}
                 disabled={settle.isPending}
                 onClick={() => settle.mutate('reject')}

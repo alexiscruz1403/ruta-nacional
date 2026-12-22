@@ -39,6 +39,7 @@ export function ResolveButton({ incident }: { incident: Incident }) {
     <Button
       variant="line"
       size="sm"
+      needsConnection
       loading={resolve.isPending}
       onClick={(e) => {
         e.stopPropagation();

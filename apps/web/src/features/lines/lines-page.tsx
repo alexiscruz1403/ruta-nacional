@@ -6,7 +6,8 @@ import {
   ROUTE_DIRECTION_LABELS,
   type RouteSummary,
 } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
@@ -81,7 +82,7 @@ export function LinesPage() {
   const query = useQuery({
     queryKey: ['lines', params],
     queryFn: () => api<Paginated<Line>>(`/lines${toQuery(params)}`),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
   const onSearch = useCallback((value: string) => {
     setQ(value);

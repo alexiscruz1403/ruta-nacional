@@ -1,7 +1,8 @@
 'use client';
 
 import { type Paginated, type Schedule, describeDays } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { CalendarPlus, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -112,7 +113,7 @@ export function SchedulesPage() {
   const query = useQuery({
     queryKey: ['schedules', params],
     queryFn: () => api<Paginated<Schedule>>(`/schedules${toQuery(params)}`),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
   const filtered = Boolean(lineId) || active !== 'true';
 

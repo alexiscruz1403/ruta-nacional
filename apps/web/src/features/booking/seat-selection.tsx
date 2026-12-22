@@ -14,7 +14,8 @@ import {
   nextPick,
   segmentPrice,
 } from '@boleteria/shared';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { LoaderCircle, Minus, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -129,7 +130,7 @@ export function SeatSelection({
       const last = first.stops.at(-1)?.stopOrder ?? 2;
       return api<TripSeats>(`/trips/${tripId}/seats${toQuery({ from: 1, to: last })}`);
     },
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
   // Other buyers' holds and sales show up without reloading (Socket.IO, room trip:{id}).
   useLiveSeats(tripId);
@@ -386,6 +387,7 @@ export function SeatSelection({
               size="lg"
               className="w-full"
               disabled={missing > 0 || !price}
+              needsConnection
               loading={reserving}
               onClick={submit}
             >

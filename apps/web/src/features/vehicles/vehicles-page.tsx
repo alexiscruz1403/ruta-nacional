@@ -7,7 +7,8 @@ import {
   type Vehicle,
   type VehicleStatus,
 } from '@boleteria/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { CircleCheck, CircleMinus, Plus, Wrench } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { ListToolbar } from '@/components/admin/list-toolbar';
@@ -96,7 +97,7 @@ export function VehiclesPage() {
   const query = useQuery({
     queryKey: ['vehicles', params],
     queryFn: () => api<Paginated<Vehicle>>(`/vehicles${toQuery(params)}`),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousOnline,
   });
 
   const onSearch = useCallback((value: string) => {

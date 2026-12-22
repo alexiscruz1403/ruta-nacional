@@ -254,6 +254,7 @@ export function GeneratorPage() {
         <div className="flex justify-end">
           <Button
             size="lg"
+            needsConnection
             loading={generate.isPending}
             disabled={
               Boolean(invalid) || ids.length === 0 || !p || p.created === 0 || Boolean(done)

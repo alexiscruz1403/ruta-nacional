@@ -86,7 +86,7 @@ function NewDriverForm({ open, onOpenChange }: Props) {
           <Button variant="line" onClick={() => onOpenChange(false)} disabled={save.isPending}>
             Cancelar
           </Button>
-          <Button type="submit" form="driver-form" loading={save.isPending}>
+          <Button type="submit" form="driver-form" needsConnection loading={save.isPending}>
             {save.isPending ? 'Creando…' : 'Crear conductor'}
           </Button>
         </>
@@ -165,7 +165,7 @@ function LicenseForm({ open, onOpenChange, driver }: Props & { driver: Driver })
           <Button variant="line" onClick={() => onOpenChange(false)} disabled={save.isPending}>
             Cancelar
           </Button>
-          <Button type="submit" form="license-form" loading={save.isPending}>
+          <Button type="submit" form="license-form" needsConnection loading={save.isPending}>
             {save.isPending ? 'Guardando…' : 'Guardar licencia'}
           </Button>
         </>

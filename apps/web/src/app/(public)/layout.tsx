@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react';
+import { ConnectionBanner } from '@/components/connection-banner';
 import { InstallHead } from '@/components/install-head';
 import { PageTransition } from '@/components/page-transition';
 import { PublicFooter } from '@/features/public/public-footer';
@@ -17,6 +18,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
         Saltar al contenido
       </a>
       <PublicHeader />
+      <ConnectionBanner className="top-[var(--shell-h)] z-30" />
       <main id="contenido" tabIndex={-1} className="flex flex-1 flex-col">
         <PageTransition className="flex flex-1 flex-col">{children}</PageTransition>
       </main>

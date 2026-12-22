@@ -121,6 +121,7 @@ export function UserForm({ open, onOpenChange, user }: Props) {
               <Button
                 variant="line"
                 className="mr-auto"
+                needsConnection
                 loading={setStatus.isPending}
                 onClick={() => setStatus.mutate(true)}
                 disabled={busy}
@@ -132,7 +133,13 @@ export function UserForm({ open, onOpenChange, user }: Props) {
           <Button variant="line" onClick={() => onOpenChange(false)} disabled={busy}>
             Cancelar
           </Button>
-          <Button type="submit" form="user-form" loading={save.isPending} disabled={busy}>
+          <Button
+            type="submit"
+            form="user-form"
+            needsConnection
+            loading={save.isPending}
+            disabled={busy}
+          >
             {save.isPending ? 'Guardando…' : user ? 'Guardar cambios' : 'Crear usuario'}
           </Button>
         </>
@@ -217,6 +224,7 @@ export function UserForm({ open, onOpenChange, user }: Props) {
 
       {user ? (
         <ConfirmDialog
+          needsConnection
           open={confirmOff}
           onOpenChange={setConfirmOff}
           title={`Desactivar a ${user.fullName}`}

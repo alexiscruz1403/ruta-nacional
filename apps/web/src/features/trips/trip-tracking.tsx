@@ -66,6 +66,7 @@ export function TripTrackingSection({ tripId }: { tripId: string }) {
           <Button
             variant={step.action.kind === 'finish' ? 'signal' : 'line'}
             size="sm"
+            needsConnection
             loading={control.isPending}
             onClick={() =>
               control.mutate(step.action, {
