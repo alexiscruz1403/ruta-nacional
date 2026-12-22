@@ -10,11 +10,31 @@ services:
     build: { context: .., target: api }
     image: boleteria-api:latest
     <<: *api-env
+    environment:
+      REDIS_URL: redis://boleteria-redis:6379
+    # Only orders the start: if Redis goes down later, the API keeps reading from PostgreSQL.
+    depends_on: [redis]
     restart: unless-stopped
     mem_limit: 512m
     networks:
       portfolio:
         aliases: [boleteria-api]
+      cache: {}
+
+  # Read cache of this project only: no ports, no internet, nothing persisted.
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru
+    mem_limit: 128m
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      cache:
+        aliases: [boleteria-redis]
 
   web:
     build:
@@ -44,5 +64,7 @@ services:
     networks: [portfolio]
 
 networks:
+  cache:
+    internal: true
   portfolio:
     external: true

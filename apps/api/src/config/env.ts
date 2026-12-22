@@ -11,6 +11,8 @@ const envSchema = z.object({
   DATABASE_URL: z.url(),
   CORS_ORIGIN: z.string().default('http://localhost:3001'),
   PUBLIC_WEB_URL: z.url().default('http://localhost:3001'),
+  // Read cache (optional: without it, or if it is down, everything is read from Postgres)
+  REDIS_URL: optional(z.url({ protocol: /^rediss?$/ })),
   // Cloudflare R2 (optional in dev and CI: without them the storage service answers 503)
   R2_ACCOUNT_ID: optional(z.string()),
   R2_ACCESS_KEY_ID: optional(z.string()),

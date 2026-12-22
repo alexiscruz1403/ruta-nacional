@@ -43,8 +43,8 @@ app --profile tools build
 echo "→ Migrations"
 app run --rm migrate
 
-echo "→ API and web"
-app up -d --wait --remove-orphans api web
+echo "→ API, web and cache"
+app up -d --wait --remove-orphans redis api web
 
 echo "→ Caddy"
 install -m 644 deploy/caddy/boleteria.caddy "$PORTFOLIO_DIR/infra/sites/boleteria.caddy"

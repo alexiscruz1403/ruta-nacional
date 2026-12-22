@@ -1,6 +1,7 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { type LatLngTuple, TRACE_TOLERANCE_METERS, simplifyPath } from '@boleteria/shared';
+import { CacheService } from '../../common/cache/cache.service';
 import { type Env } from '../../config/env';
 
 const TIMEOUT_MS = 10_000;
@@ -20,12 +21,20 @@ export class OsrmService {
   private readonly logger = new Logger(OsrmService.name);
   private readonly baseUrl: string;
 
-  constructor(config: ConfigService<Env, true>) {
+  constructor(
+    config: ConfigService<Env, true>,
+    private readonly cache: CacheService,
+  ) {
     this.baseUrl = config.get('OSRM_URL', { infer: true }).replace(/\/+$/, '');
   }
 
   /** The road from `from` to `to`, ends included, as [lat, lng]. */
-  async road(from: LatLngTuple, to: LatLngTuple): Promise<LatLngTuple[]> {
+  road(from: LatLngTuple, to: LatLngTuple): Promise<LatLngTuple[]> {
+    const key = `${from.join(',')};${to.join(',')};${TRACE_TOLERANCE_METERS}`;
+    return this.cache.wrap('osrm', key, () => this.ask(from, to));
+  }
+
+  private async ask(from: LatLngTuple, to: LatLngTuple): Promise<LatLngTuple[]> {
     const coords = [from, to].map(([lat, lng]) => `${lng},${lat}`).join(';');
     const url = `${this.baseUrl}/route/v1/driving/${coords}?overview=full&geometries=geojson`;
     let body: OsrmRouteResponse;

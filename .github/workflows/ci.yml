@@ -25,9 +25,16 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U boleteria -d boleteria_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://boleteria:boleteria@localhost:5432/boleteria_test
       DATABASE_URL_TEST: postgresql://boleteria:boleteria@localhost:5432/boleteria_test
+      REDIS_URL_TEST: redis://localhost:6379/1
       TURBO_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v4

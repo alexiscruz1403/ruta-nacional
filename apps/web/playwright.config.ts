@@ -78,6 +78,8 @@ export default defineConfig({
         PUBLIC_WEB_URL: WEB_URL,
         SWAGGER_ENABLED: 'false',
         OSRM_URL,
+        // Read from the database: tests check changes right after making them.
+        REDIS_URL: '',
       },
     },
     {

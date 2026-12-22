@@ -24,6 +24,7 @@ import {
   type UpdateLineInput,
   type UpdateRouteInput,
 } from '@boleteria/shared';
+import { CacheService } from '../../common/cache/cache.service';
 import { pageArgs, paginated } from '../../common/dto/pagination';
 import { isUniqueViolation } from '../../common/prisma/errors';
 import { type Prisma } from '../../generated/prisma/client';
@@ -133,10 +134,18 @@ export class LinesService {
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly osrm: OsrmService,
+    private readonly cache: CacheService,
   ) {}
 
   /** The public and the roles that do not manage the network only see what is active. */
-  async list(q: ListLinesQuery, onlyActive: boolean): Promise<Paginated<Line>> {
+  list(q: ListLinesQuery, onlyActive: boolean): Promise<Paginated<Line>> {
+    if (!onlyActive) return this.load(q, false);
+    return this.cache.wrap('network', `lines:${JSON.stringify([q.q, q.page, q.limit])}`, () =>
+      this.load(q, true),
+    );
+  }
+
+  private async load(q: ListLinesQuery, onlyActive: boolean): Promise<Paginated<Line>> {
     const active = onlyActive ? true : q.active;
     const where: Prisma.LineWhereInput = {
       ...(active === undefined ? {} : { active }),
@@ -170,6 +179,7 @@ export class LinesService {
   async create(input: CreateLineInput): Promise<Line> {
     try {
       const row = await this.prisma.line.create({ data: input, include: lineInclude(false) });
+      await this.cache.invalidate('network');
       await this.audit.record({
         action: 'CREATED',
         entity: 'lines',
@@ -191,6 +201,7 @@ export class LinesService {
         data: input,
         include: lineInclude(false),
       });
+      await this.cache.invalidate('network');
       await this.audit.recordChange('lines', id, before, input, { code: row.code, name: row.name });
       return toLine(row);
     } catch (error) {
@@ -203,6 +214,7 @@ export class LinesService {
   async deactivate(id: string): Promise<void> {
     const before = await this.get(id);
     await this.prisma.line.update({ where: { id }, data: { active: false } });
+    await this.cache.invalidate('network');
     await this.audit.recordChange(
       'lines',
       id,
@@ -222,6 +234,7 @@ export class LinesService {
         data: { ...input, lineId },
         include: routeInclude,
       });
+      await this.cache.invalidate('network');
       await this.audit.record({
         action: 'CREATED',
         entity: 'routes',
@@ -250,6 +263,7 @@ export class LinesService {
       data: input,
       include: routeInclude,
     });
+    await this.cache.invalidate('network');
     await this.audit.recordChange('routes', id, before, input, {
       lineCode: row.line.code,
       direction: row.direction,
@@ -260,6 +274,7 @@ export class LinesService {
   async deactivateRoute(id: string): Promise<void> {
     const before = await this.findRoute(id);
     await this.prisma.route.update({ where: { id }, data: { active: false } });
+    await this.cache.invalidate('network');
     await this.audit.recordChange(
       'routes',
       id,
@@ -332,6 +347,7 @@ export class LinesService {
         tx,
       );
     });
+    await this.cache.invalidate('network');
     return this.getRoute(id);
   }
 

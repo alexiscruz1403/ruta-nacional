@@ -16,5 +16,7 @@ process.env.PUBLIC_WEB_URL = 'https://boleteria.example.test';
 // Mercado Pago: never the real API in tests. Without a token the simulator answers.
 process.env.MP_ACCESS_TOKEN = '';
 process.env.MP_WEBHOOK_SECRET = 'test-webhook-secret';
+// No cache: the suites write with Prisma directly. cache.e2e-spec turns it on (REDIS_URL_TEST).
+process.env.REDIS_URL = '';
 // OSRM: a fake server started by the suites that trace routes (test/fake-osrm.ts).
 process.env.OSRM_URL = 'http://127.0.0.1:4799';

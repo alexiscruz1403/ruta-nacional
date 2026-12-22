@@ -5,6 +5,8 @@
   "globalPassThroughEnv": [
     "DATABASE_URL",
     "DATABASE_URL_TEST",
+    "REDIS_URL",
+    "REDIS_URL_TEST",
     "CORS_ORIGIN",
     "PUBLIC_WEB_URL",
     "SWAGGER_ENABLED",
