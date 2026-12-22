@@ -767,9 +767,13 @@ async function seedBoardingDemo(prisma: PrismaClient): Promise<string> {
   if (near > 0) return 'boarding demo trip already there';
 
   const departureAt = new Date(Math.ceil((now + 45 * 60_000) / 300_000) * 300_000);
-  const routes = await prisma.route.findMany({
-    include: { line: true, stops: { orderBy: { stopOrder: 'asc' } } },
-  });
+  const routes = (
+    await prisma.route.findMany({
+      include: { line: true, stops: { orderBy: { stopOrder: 'asc' } } },
+    })
+  )
+    // The sales below change passengers halfway: it takes a stop in between.
+    .filter((r) => r.stops.length >= 3);
   routes.sort((a, b) => a.stops.at(-1)!.minutesFromStart - b.stops.at(-1)!.minutesFromStart);
   const vehicles = await prisma.vehicle.findMany({
     where: { status: 'ACTIVE' },
