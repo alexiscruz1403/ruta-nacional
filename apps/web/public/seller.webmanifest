@@ -1,0 +1,32 @@
+{
+  "name": "Boletería · Ventanilla",
+  "short_name": "Ventanilla",
+  "description": "Venta de pasajes en la sucursal.",
+  "lang": "es-AR",
+  "id": "/admin?app=vendedor",
+  "start_url": "/admin/ventanilla",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#0a121d",
+  "theme_color": "#0b2240",
+  "icons": [
+    {
+      "src": "/icons/seller-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/seller-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/seller-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
