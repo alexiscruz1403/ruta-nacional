@@ -35,7 +35,7 @@ const PAID_STATES = new Set(['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED', 'CANCELLE
 export function PurchasePage({ code }: { code: string }) {
   const params = useSearchParams();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, status: session } = useAuth();
   const link = useLinkAccess(code);
   const returned = params.get('pago');
   const fromEmail = link.fromEmail;
@@ -56,7 +56,8 @@ export function PurchasePage({ code }: { code: string }) {
           })
         : api<PurchaseDetail>(`/purchases/${encodeURIComponent(code)}`);
     },
-    enabled: link.ready,
+    // After the session is back: the owner's purchase is not public, and asking without it is a 404.
+    enabled: link.ready && session !== 'loading',
     staleTime: 0,
     refetchInterval: (q) => {
       const p = q.state.data;
