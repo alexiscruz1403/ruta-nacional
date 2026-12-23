@@ -805,3 +805,14 @@ model AuditLog {
   @@index([userId, createdAt(sort: Desc)])
   @@map("audit_logs")
 }
+
+/// Last daily reset of the public demo (one row, only with DEMO_MODE). The reset empties every
+/// other table. The CHECK of the single row is in the migration.
+model DemoState {
+  id       Int      @id @default(1)
+  /// Day in Argentina
+  resetDay DateTime @map("reset_day") @db.Date
+  resetAt  DateTime @map("reset_at") @db.Timestamptz(6)
+
+  @@map("demo_state")
+}
