@@ -115,6 +115,11 @@ export class CacheService implements OnModuleDestroy {
     }
   }
 
+  /** Drops everything read from the database (it was replaced). */
+  async invalidateAll(): Promise<void> {
+    for (const group of FROM_DATABASE) await this.invalidate(group);
+  }
+
   async status(): Promise<CacheStatus> {
     if (!this.redis) return 'off';
     try {

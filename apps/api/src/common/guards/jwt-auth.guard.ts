@@ -9,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import { roleSchema } from '@boleteria/shared';
 import { type Request } from 'express';
 import { type AccessTokenPayload, type RequestUser } from '../auth/auth-user';
+import { SessionActivityService } from '../../modules/auth/session-activity.service';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
 /**
@@ -20,6 +21,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
+    private readonly sessions: SessionActivityService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -38,6 +40,8 @@ export class JwtAuthGuard implements CanActivate {
 
     try {
       const payload = await this.jwt.verifyAsync<AccessTokenPayload>(token);
+      if (!this.sessions.accepts(payload.iat)) throw new UnauthorizedException();
+      this.sessions.seen(payload.sub);
       req.user = { id: payload.sub, role: roleSchema.parse(payload.role) };
     } catch {
       if (isPublic) return true;

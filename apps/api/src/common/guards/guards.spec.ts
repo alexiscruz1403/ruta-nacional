@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { SessionActivityService } from '../../modules/auth/session-activity.service';
+import { type PrismaService } from '../../prisma/prisma.service';
 import { RolesGuard } from './roles.guard';
 
 const SECRET = 'x'.repeat(40);
@@ -22,7 +24,8 @@ function context(req: Record<string, unknown>, metadata: Record<string, unknown>
 }
 
 describe('JwtAuthGuard', () => {
-  const guard = new JwtAuthGuard(new Reflector(), jwt);
+  const sessions = new SessionActivityService({} as PrismaService);
+  const guard = new JwtAuthGuard(new Reflector(), jwt, sessions);
 
   it('attaches the user from a valid token', async () => {
     const token = await jwt.signAsync({ sub: 'u1', role: 'SELLER' });
@@ -42,6 +45,16 @@ describe('JwtAuthGuard', () => {
     await expect(
       guard.canActivate(context({ headers: { authorization: `Bearer ${forged}` } })),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('rejects the tokens issued before the sessions were closed', async () => {
+    const closed = new SessionActivityService({} as PrismaService);
+    const strict = new JwtAuthGuard(new Reflector(), jwt, closed);
+    const token = await jwt.signAsync({ sub: 'u1', role: 'SELLER' });
+    const req = { headers: { authorization: `Bearer ${token}` } };
+    await expect(strict.canActivate(context(req))).resolves.toBe(true);
+    closed.closeAllBefore(new Date(Date.now() + 5_000));
+    await expect(strict.canActivate(context(req))).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('lets public routes through and ignores bad tokens there', async () => {
