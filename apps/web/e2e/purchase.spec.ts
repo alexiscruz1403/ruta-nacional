@@ -159,6 +159,25 @@ test('a customer sees their purchases in Mis compras and opens one', async ({ pa
   await expect(page.getByText('Total reintegrado')).toBeVisible();
 });
 
+test('a customer loads /compra of their purchase directly', async ({ page }) => {
+  await page.goto('/login?next=%2Fcuenta');
+  await page.getByLabel('Email').fill('cliente@demo.com');
+  await page.getByLabel('Contraseña', { exact: true }).fill('demo1234');
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await page.getByRole('row').filter({ hasText: 'Reintegro parcial' }).first().click();
+  await expect(page).toHaveURL(/\/cuenta\/compras\/BL-[2-9A-Z]{6}$/);
+  const code = /BL-[2-9A-Z]{6}/.exec(page.url())![0];
+
+  // The session comes back late: the purchase must be asked for with it, not before.
+  await page.route('**/api/v1/auth/refresh', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
+  await page.goto(`/compra/${code}`);
+  await expect(page.getByText('Total reintegrado')).toBeVisible();
+  await expect(page.getByText('No encontramos la compra')).toHaveCount(0);
+});
+
 test('an admin buys online on the public site and finds it in Mis compras', async ({ page }) => {
   await page.goto('/login?next=%2F');
   await page.getByLabel('Email').fill('admin@demo.com');
