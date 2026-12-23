@@ -1,8 +1,8 @@
-# Sistema de Boletería
+# Ruta Nacional
 
 Plataforma de venta de pasajes para una empresa de colectivos de media y larga distancia: administración de la red, venta online con selección de asiento y pago con Mercado Pago, venta en ventanilla, embarque con QR desde una app para el conductor que funciona sin señal, seguimiento del viaje en tiempo real, reportes y auditoría.
 
-**Demo:** [boleteria.alexis-cruz.website](https://boleteria.alexis-cruz.website) (en **Ingresar**, los botones "Entrar como..." abren cada rol con un clic)
+**Demo:** [rutanacional.alexis-cruz.website](https://rutanacional.alexis-cruz.website) (en **Ingresar**, los botones "Entrar como..." abren cada rol con un clic)
 
 **Video:** _próximamente_
 
@@ -172,7 +172,7 @@ El sitio público y cada rol interno tienen su propia app, con nombre, ícono y 
 
 | App            | Para quién     | Se abre en          | Manifiesto              |
 | -------------- | -------------- | ------------------- | ----------------------- |
-| Boletería      | Pasajeros      | `/`                 | `/app.webmanifest`      |
+| Ruta Nacional  | Pasajeros      | `/`                 | `/app.webmanifest`      |
 | Administración | Administración | `/admin`            | `/admin.webmanifest`    |
 | Operaciones    | Operaciones    | `/admin`            | `/operator.webmanifest` |
 | Ventanilla     | Vendedor       | `/admin/ventanilla` | `/seller.webmanifest`   |
@@ -340,4 +340,4 @@ El login tiene un botón "Entrar como..." por rol. También se puede ingresar a 
 
 ## Despliegue
 
-Docker en una VPS compartida con los otros proyectos, detrás de Caddy, en `boleteria.alexis-cruz.website`. Cada push a `main` con CI en verde se despliega por SSH: migraciones, imágenes nuevas y backups diarios de la base a R2. Detalle en [deploy/README.md](deploy/README.md).
+Docker en una VPS compartida con los otros proyectos, detrás de Caddy, en `rutanacional.alexis-cruz.website`. Cada push a `main` con CI en verde se despliega por SSH: migraciones, imágenes nuevas y backups diarios de la base a R2. Detalle en [deploy/README.md](deploy/README.md).

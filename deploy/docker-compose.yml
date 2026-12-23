@@ -1,4 +1,4 @@
-# Boletería on the VPS. Needs the shared infrastructure (Compose project "portfolio", network "portfolio").
+# Ruta Nacional on the VPS. Needs the shared infrastructure (Compose project "portfolio", network "portfolio").
 # API environment in ${PORTFOLIO_DIR}/boleteria/api.env (see deploy/README.md).
 name: boleteria
 

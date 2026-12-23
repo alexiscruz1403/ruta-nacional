@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# First time (idempotent) VPS setup for boletería. Runs as the deploy user, without sudo.
+# First time (idempotent) VPS setup for Ruta Nacional. Runs as the deploy user, without sudo.
 # It does not touch the shared infrastructure (Caddy + Postgres): gastronómico owns it.
 # Generates secrets without printing them.
 set -euo pipefail
@@ -7,7 +7,7 @@ umask 077
 
 PORTFOLIO_DIR="${PORTFOLIO_DIR:-$HOME/portfolio}"
 API_ENV="$PORTFOLIO_DIR/boleteria/api.env"
-PUBLIC_URL="${PUBLIC_URL:-https://boleteria.alexis-cruz.website}"
+PUBLIC_URL="${PUBLIC_URL:-https://rutanacional.alexis-cruz.website}"
 
 test -d "$PORTFOLIO_DIR/infra/sites" || {
   echo "Missing $PORTFOLIO_DIR/infra/sites: set up the shared infrastructure first (gastronómico repo)."
@@ -31,7 +31,7 @@ if [[ ! -f "$API_ENV" ]]; then
     echo "R2_PUBLIC_URL="
     echo "# Email (Resend). Without a key the API only logs the emails:"
     echo "RESEND_API_KEY="
-    echo "MAIL_FROM=Boletería <no-reply@alexis-cruz.website>"
+    echo "MAIL_FROM=Ruta Nacional <no-reply@alexis-cruz.website>"
     echo "# Mercado Pago (production credentials of a test seller user; see deploy/README.md)."
     echo "# Without a token online payment answers 503:"
     echo "MP_ACCESS_TOKEN="

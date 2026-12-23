@@ -1,6 +1,6 @@
 # Despliegue en la VPS
 
-Boletería corre en Docker en la VPS compartida del portfolio (Ubuntu 24.04, usuario `deploy` en el grupo `docker`, sin `sudo`). Sigue el mismo flujo que gastronómico.
+Ruta Nacional corre en Docker en la VPS compartida del portfolio (Ubuntu 24.04, usuario `deploy` en el grupo `docker`, sin `sudo`). Sigue el mismo flujo que gastronómico.
 
 ```
                     ┌──────────── red Docker "portfolio" ─────────────┐
@@ -34,7 +34,7 @@ internet ─ 80/443 ─ │ portfolio-caddy ─┬─ boleteria-web:3000        
 
 ## Primer despliegue
 
-Requisitos: la infraestructura compartida ya está corriendo y el registro DNS A de `boleteria.alexis-cruz.website` apunta a la VPS (sin proxy de Cloudflare, así Caddy saca el certificado por HTTP-01).
+Requisitos: la infraestructura compartida ya está corriendo y el registro DNS A de `rutanacional.alexis-cruz.website` apunta a la VPS (sin proxy de Cloudflare, así Caddy saca el certificado por HTTP-01).
 
 ```bash
 git clone https://github.com/alexiscruz1403/sistema-boleteria.git ~/apps/boleteria
@@ -44,7 +44,7 @@ bash deploy/deploy.sh           # base del proyecto + build + migraciones + arra
 bash deploy/app.sh run --rm migrate pnpm exec prisma db seed   # datos de demo, una vez
 ```
 
-Comprobar: `curl https://boleteria.alexis-cruz.website/api/v1/health`. Tiene que decir `"cache":"ok"`.
+Comprobar: `curl https://rutanacional.alexis-cruz.website/api/v1/health`. Tiene que decir `"cache":"ok"`.
 
 Los usuarios demo entran con un clic desde el login, también el administrador: cualquiera puede cambiar los datos publicados. El seed no pasa por la API, así que lo público puede tardar hasta 5 minutos en reflejarlo; `bash deploy/app.sh restart api` lo renueva al instante.
 
@@ -54,7 +54,7 @@ Para habilitar el almacenamiento, completar en `~/portfolio/boleteria/api.env`:
 
 ```bash
 R2_ACCOUNT_ID=...
-R2_ACCESS_KEY_ID=...        # token propio de boletería, con escritura solo sobre el bucket
+R2_ACCESS_KEY_ID=...        # token propio del proyecto, con escritura solo sobre el bucket
 R2_SECRET_ACCESS_KEY=...
 R2_BUCKET=...
 R2_PUBLIC_URL=https://files.ejemplo.com   # dominio público del bucket
@@ -72,7 +72,7 @@ MP_ACCESS_TOKEN=...      # Access Token de la aplicación
 MP_WEBHOOK_SECRET=...    # clave secreta de las notificaciones (Webhooks)
 ```
 
-En el panel de Mercado Pago, configurar las notificaciones Webhooks del evento Order hacia `https://boleteria.alexis-cruz.website/api/v1/payments/webhooks/mercadopago`. La API rechaza con 401 las notificaciones sin una firma válida, y cada 2 minutos concilia las compras pendientes por si se pierde alguna.
+En el panel de Mercado Pago, configurar las notificaciones Webhooks del evento Order hacia `https://rutanacional.alexis-cruz.website/api/v1/payments/webhooks/mercadopago`. La API rechaza con 401 las notificaciones sin una firma válida, y cada 2 minutos concilia las compras pendientes por si se pierde alguna.
 
 Sin `MP_ACCESS_TOKEN` en producción la API arranca igual, pero "Pagar con Mercado Pago" responde 503; la venta en ventanilla sigue funcionando. Fuera de producción, sin token se usa el simulador local (`/pago-de-prueba/:orderId`).
 
@@ -83,7 +83,7 @@ Sin `MP_ACCESS_TOKEN` en producción la API arranca igual, pero "Pagar con Merca
 El job `deploy` de `.github/workflows/ci.yml` corre en cada push a `main` con CI en verde: actualiza el checkout y ejecuta `deploy/deploy.sh`. En el repo de GitHub, environment `production`:
 
 - **Secret** `VPS_SSH_KEY`: clave privada dedicada a Actions (su pública en `~/.ssh/authorized_keys` de `deploy`).
-- **Variables**: `VPS_HOST`, `VPS_USER=deploy`, `VPS_SSH_FINGERPRINT`, `PUBLIC_URL=https://boleteria.alexis-cruz.website` y `DEPLOY_ENABLED=true` (recién después del primer deploy manual).
+- **Variables**: `VPS_HOST`, `VPS_USER=deploy`, `VPS_SSH_FINGERPRINT`, `PUBLIC_URL=https://rutanacional.alexis-cruz.website` y `DEPLOY_ENABLED=true` (recién después del primer deploy manual).
 
 Las imágenes se construyen en la VPS: evitá pushear a `main` de dos proyectos a la vez.
 
