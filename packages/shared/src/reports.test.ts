@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { isOnTime, occupancyOf, resolveRange, salesQuerySchema, toPercent } from './reports';
 
 describe('resolveRange', () => {
-  it('defaults to the last 30 days up to today', () => {
-    expect(resolveRange({}, '2026-12-18')).toEqual({ from: '2026-11-19', to: '2026-12-18' });
+  it('defaults to the last 7 days up to today', () => {
+    expect(resolveRange({}, '2026-12-18')).toEqual({ from: '2026-12-12', to: '2026-12-18' });
   });
 
   it('fills the missing end from the other one', () => {
     expect(resolveRange({ from: '2026-12-01' }, '2026-12-18')).toEqual({
       from: '2026-12-01',
-      to: '2026-12-30',
+      to: '2026-12-07',
     });
-    expect(resolveRange({ to: '2026-12-10' })).toEqual({ from: '2026-11-11', to: '2026-12-10' });
+    expect(resolveRange({ to: '2026-12-10' })).toEqual({ from: '2026-12-04', to: '2026-12-10' });
   });
 });
 
