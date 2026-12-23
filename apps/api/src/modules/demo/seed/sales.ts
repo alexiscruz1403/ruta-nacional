@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { multiplyPrice, percentOf, segmentPrice } from '@boleteria/shared';
 import { type Prisma } from '../../../generated/prisma/client';
 import { generateCode } from '../../booking/booking-rules';
+import { SIMULATED_PAYMENT } from '../../payments/simulated-payment';
 import { newQrNonce } from '../../tickets/qr';
 import { type Random, between, chance, pick } from '../random';
 import { BOX_OFFICE_HOURS, hourInBuenosAires, onlinePace, saleLeadMs } from '../sales-pace';
@@ -9,8 +10,6 @@ import { type TripPlan, planPassenger } from '../trip-plan';
 import { type Person, emailName, randomDni, randomPerson } from './people-data';
 
 const MINUTE = 60_000;
-/** Marks a payment no provider knows about: its refunds are settled here. */
-export const SIMULATED_PAYMENT = { simulated: true } as const;
 
 export interface SeedStop {
   id: string;
