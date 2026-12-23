@@ -1,3 +1,4 @@
+import { LOGO } from '@boleteria/shared';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 
@@ -31,6 +32,23 @@ export interface TicketPdfData {
 const INK = '#0f1b2b';
 const INK_2 = '#4a5566';
 const RULE = '#c9cfd8';
+const SHELL = '#0d3a6b';
+const ON_SHELL = '#f3f7fc';
+const SIGNAL = '#f2c230';
+
+const LOGO_SIDE = 36;
+
+/** The logo with the shield filled, so it reads on paper (like the favicon). */
+function drawLogo(doc: PDFKit.PDFDocument, x: number, y: number): void {
+  doc
+    .save()
+    .translate(x, y)
+    .scale(LOGO_SIDE / LOGO.size);
+  doc.path(LOGO.shield).fill(SHELL);
+  doc.path(LOGO.letters).fill(ON_SHELL, 'even-odd');
+  doc.path(LOGO.line).fill(SIGNAL);
+  doc.restore();
+}
 
 /**
  * One ticket per page, shaped like a cardboard ticket (docs/DESIGN.md §5.6): the body with the
@@ -62,17 +80,19 @@ export async function renderTicketPdf(tickets: readonly TicketPdfData[]): Promis
     // Body: everything below the header flows, so long stop or passenger names never overlap.
     const x = 36;
     const bodyWidth = 360;
+    drawLogo(doc, x - 3, 31); // The shield starts 3 pt inside its box.
+    const titleX = x + LOGO_SIDE + 6;
     doc
       .fillColor(INK_2)
       .font('Helvetica')
       .fontSize(9)
-      .text(t.company.toUpperCase(), x, 34, { characterSpacing: 1 });
+      .text(t.company.toUpperCase(), titleX, 34, { characterSpacing: 1 });
     doc
       .fillColor(INK)
       .font('Helvetica-Bold')
       .fontSize(13)
-      .text(`${t.lineCode}  ${t.lineName}`, x, 50, {
-        width: bodyWidth,
+      .text(`${t.lineCode}  ${t.lineName}`, titleX, 50, {
+        width: bodyWidth - (titleX - x),
         height: 16,
         lineBreak: false,
         ellipsis: true,
