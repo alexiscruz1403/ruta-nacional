@@ -1,4 +1,4 @@
-import { ROLES, type Role } from '@boleteria/shared';
+import { APP_NAME, ROLES, type Role } from '@boleteria/shared';
 
 /** The installable apps: the public site and one per internal role. */
 export type InstallApp = 'public' | 'admin' | 'operator' | 'seller' | 'driver';
@@ -19,10 +19,10 @@ export interface InstallAppInfo {
 export const INSTALL_APPS: Record<InstallApp, InstallAppInfo> = {
   public: {
     manifest: '/app.webmanifest',
-    title: 'Boletería',
+    title: APP_NAME,
     appleIcon: '/icons/apple-touch-icon.png',
     start: '/',
-    heading: 'Instalá la app de Boletería',
+    heading: `Instalá la app de ${APP_NAME}`,
     benefit: 'Buscá pasajes y encontrá tus compras y boletos desde el inicio de tu dispositivo.',
   },
   admin: {

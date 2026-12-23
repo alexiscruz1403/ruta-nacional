@@ -1,3 +1,4 @@
+import { APP_NAME } from '@boleteria/shared';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -15,8 +16,8 @@ async function bootstrap(): Promise<void> {
   const config = app.get<ConfigService<Env, true>>(ConfigService);
   if (config.get('SWAGGER_ENABLED', { infer: true })) {
     const doc = new DocumentBuilder()
-      .setTitle('Sistema de Boletería API')
-      .setDescription('API REST del sistema de boletería de colectivos.')
+      .setTitle(`${APP_NAME} API`)
+      .setDescription('API REST de la venta de pasajes de colectivo.')
       .setVersion('0.1.0')
       .addBearerAuth()
       .addCookieAuth('bl_refresh')

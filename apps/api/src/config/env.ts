@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { APP_NAME } from '@boleteria/shared';
 import { z } from 'zod';
 
 /** Optional variable: an empty value counts as unset (so a .env copied from the example boots). */
@@ -35,7 +36,7 @@ const envSchema = z.object({
   REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // Email (Resend). Without a key the mails are written to the log (development and tests).
   RESEND_API_KEY: optional(z.string()),
-  MAIL_FROM: z.string().default('Boletería <no-reply@boleteria.localhost>'),
+  MAIL_FROM: z.string().default(`${APP_NAME} <no-reply@rutanacional.localhost>`),
   // Days ahead that the nightly job generates from the active schedules (SPEC §9, stage 3).
   TRIP_GENERATION_DAYS: z.coerce.number().int().min(1).max(90).default(30),
   // Mercado Pago (SPEC §6.4). Without a token, development and tests pay in a local simulator;

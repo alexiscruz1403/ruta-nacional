@@ -18,7 +18,7 @@ async function login(page: Page, email: string, next: string) {
 }
 
 const APPS = [
-  { file: 'app', id: '/?app=publica', start: '/', name: 'Boletería', path: '/' },
+  { file: 'app', id: '/?app=publica', start: '/', name: 'Ruta Nacional', path: '/' },
   {
     file: 'admin',
     id: '/admin?app=administracion',

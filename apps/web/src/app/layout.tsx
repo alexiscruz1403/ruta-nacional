@@ -1,3 +1,4 @@
+import { APP_NAME } from '@boleteria/shared';
 import type { Metadata, Viewport } from 'next';
 import { Barlow, Barlow_Condensed } from 'next/font/google';
 import { type ReactNode } from 'react';
@@ -20,7 +21,7 @@ const barlowCondensed = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
-  title: { default: 'Boletería', template: '%s | Boletería' },
+  title: { default: APP_NAME, template: `%s | ${APP_NAME}` },
   description: 'Pasajes de colectivo de media y larga distancia.',
 };
 

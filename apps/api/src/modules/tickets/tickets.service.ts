@@ -2,6 +2,7 @@ import { ConflictException, Injectable, Logger, NotFoundException } from '@nestj
 import { ConfigService } from '@nestjs/config';
 import { OnEvent } from '@nestjs/event-emitter';
 import {
+  APP_NAME,
   DOC_TYPE_LABELS,
   type DocType,
   type TicketVerification,
@@ -151,7 +152,7 @@ export class TicketsService {
       select: { tradeName: true },
     });
     const data: TicketPdfData = {
-      company: company?.tradeName ?? 'Boletería',
+      company: company?.tradeName ?? APP_NAME,
       ticketCode: t.code,
       purchaseCode: ctx.purchase.code,
       lineCode: ctx.trip.route.line.code,
@@ -208,7 +209,7 @@ export class TicketsService {
     await this.mail.send(
       ticketsMessage({
         to,
-        company: company?.tradeName ?? 'Boletería',
+        company: company?.tradeName ?? APP_NAME,
         trip: ctx.summary,
         arrivalAt: ctx.arrivalAt,
         total: sumMoney(tickets.map((t) => t.price.toFixed(2))),

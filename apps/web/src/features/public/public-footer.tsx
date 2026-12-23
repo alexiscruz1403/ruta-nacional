@@ -1,3 +1,4 @@
+import { APP_NAME } from '@boleteria/shared';
 import { InstallButton } from '@/components/install-button';
 import { getPublicCompany } from './company';
 
@@ -8,7 +9,7 @@ export async function PublicFooter() {
     <footer className="mt-auto border-t border-rule bg-paper-2">
       <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-4 py-8 text-[13px] text-ink-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>
-          <span className="font-semibold text-ink-2">{company?.tradeName ?? 'Boletería'}</span>
+          <span className="font-semibold text-ink-2">{company?.tradeName ?? APP_NAME}</span>
           {company ? ` (${company.legalName}, CUIT ${company.taxId})` : null}
         </p>
         <InstallButton
