@@ -3,6 +3,7 @@ export * from './audit';
 export * from './auth';
 export * from './boarding';
 export * from './booking';
+export * from './brand';
 export * from './branches';
 export * from './common';
 export * from './company';

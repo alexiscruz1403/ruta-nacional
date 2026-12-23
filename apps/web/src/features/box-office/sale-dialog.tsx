@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  APP_NAME,
   DOC_TYPE_LABELS,
   PAYMENT_PROVIDER_LABELS,
   type PurchaseDetail,
@@ -56,7 +57,9 @@ export function SaleDialog({
                     className="flex break-inside-avoid gap-4 rounded-md border border-dashed border-rule-2 p-4 font-mono text-[13px] leading-snug"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold">BOLETERIA · {purchase.trip.lineCode}</p>
+                      <p className="font-bold">
+                        {APP_NAME.toUpperCase()} · {purchase.trip.lineCode}
+                      </p>
                       <p>
                         {purchase.origin.name} &gt; {purchase.destination.name}
                       </p>
