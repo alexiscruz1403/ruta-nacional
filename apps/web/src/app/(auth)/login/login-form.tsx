@@ -20,7 +20,7 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { homeFor, safeNext } from '@/features/auth/redirect';
 import { ApiRequestError } from '@/lib/api-client';
 
-export function LoginForm() {
+export function LoginForm({ resetsDaily }: { resetsDaily: boolean }) {
   const { login } = useAuth();
   const router = useRouter();
   const next = safeNext(useSearchParams().get('next'));
@@ -110,6 +110,7 @@ export function LoginForm() {
           </h2>
           <p className="text-[13px] text-ink-3">
             Cuentas de demostración, una por rol. Entrás con un clic, sin contraseña.
+            {resetsDaily ? ' Los datos se reinician todos los días a la medianoche.' : null}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2">

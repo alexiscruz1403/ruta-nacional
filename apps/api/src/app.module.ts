@@ -18,6 +18,8 @@ import { BoardingModule } from './modules/boarding/boarding.module';
 import { BookingModule } from './modules/booking/booking.module';
 import { BranchesModule } from './modules/branches/branches.module';
 import { CompanyModule } from './modules/company/company.module';
+import { DemoModule } from './modules/demo/demo.module';
+import { ResetGuard } from './modules/demo/reset/reset-gate';
 import { DriversModule } from './modules/drivers/drivers.module';
 import { FilesModule } from './modules/files/files.module';
 import { FleetModule } from './modules/fleet/fleet.module';
@@ -90,10 +92,12 @@ const isTest = process.env.NODE_ENV === 'test';
     TripControlModule,
     RealtimeModule,
     ReportsModule,
+    DemoModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
+    { provide: APP_GUARD, useClass: ResetGuard },
     // Order matters: rate limit, then authentication, then roles.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },

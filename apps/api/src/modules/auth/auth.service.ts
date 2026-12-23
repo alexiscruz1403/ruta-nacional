@@ -17,6 +17,7 @@ import { type User } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { resetPasswordMessage, verifyEmailMessage } from '../mail/templates';
+import { SessionActivityService } from './session-activity.service';
 import { RESET_PASSWORD_TTL_MS, VERIFY_EMAIL_TTL_MS, generateToken, hashToken } from './tokens';
 
 /** Emitted when an account confirms its email. Stage 5 links the purchases made with it. */
@@ -61,6 +62,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly mail: MailService,
     private readonly events: EventEmitter2,
+    private readonly sessions: SessionActivityService,
     config: ConfigService<Env, true>,
   ) {
     this.accessTtlSeconds = config.get('JWT_ACCESS_TTL_MINUTES', { infer: true }) * 60;
@@ -145,7 +147,9 @@ export class AuthService {
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash: hashToken(refreshToken) },
     });
-    if (stored) await this.revokeFamily(stored.familyId);
+    if (!stored) return;
+    await this.revokeFamily(stored.familyId);
+    this.sessions.left(stored.userId);
   }
 
   async me(userId: string): Promise<AuthUser> {

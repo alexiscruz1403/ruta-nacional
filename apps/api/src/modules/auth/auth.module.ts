@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { type Env } from '../../config/env';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { SessionActivityService } from './session-activity.service';
 
 /** Global so the JWT guard and the users module can use JwtService and AuthService. */
 @Global()
@@ -20,7 +21,7 @@ import { AuthService } from './auth.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService],
-  exports: [AuthService],
+  providers: [AuthService, SessionActivityService],
+  exports: [AuthService, SessionActivityService],
 })
 export class AuthModule {}

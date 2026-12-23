@@ -10,7 +10,7 @@ import { addDays, dateInBuenosAires, dateSchema, daysBetween } from './time';
 /** Longest range a report accepts, in days (both ends inclusive). */
 export const REPORT_MAX_DAYS = 366;
 /** Range used when the query leaves `from` or `to` out. */
-export const REPORT_DEFAULT_DAYS = 30;
+export const REPORT_DEFAULT_DAYS = 7;
 /** A trip arriving up to this many minutes late is on time (RF36). */
 export const ON_TIME_TOLERANCE_MINUTES = 5;
 /** Rows a CSV export may hold. */
@@ -21,7 +21,7 @@ export interface ReportRange {
   to: string;
 }
 
-/** Fills the missing ends: the last 30 days up to today (Buenos Aires). */
+/** Fills the missing ends: the last 7 days up to today (Buenos Aires). */
 export function resolveRange(
   q: { from?: string; to?: string },
   today: string = dateInBuenosAires(),

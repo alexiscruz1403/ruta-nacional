@@ -22,6 +22,7 @@ import {
   ResolveButton,
   incidentFacts,
 } from '@/features/trip-control/incident-parts';
+import { LIVE_REFRESH_MS } from '@/lib/live';
 import { INCIDENTS_KEY, useIncidents } from '@/features/trip-control/trip-control-api';
 import { describeDeparture, formatDateTime } from '@/lib/format';
 
@@ -89,11 +90,10 @@ export function IncidentsPage() {
   const [filter, setFilter] = useState<Filter>('open');
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
-  const query = useIncidents({
-    status: filter === 'all' ? undefined : filter,
-    page,
-    limit: LIMIT,
-  });
+  const query = useIncidents(
+    { status: filter === 'all' ? undefined : filter, page, limit: LIMIT },
+    { refetchInterval: LIVE_REFRESH_MS },
+  );
   const selected = query.data?.data.find((i) => i.id === openId) ?? null;
   const open = query.data?.openCount ?? 0;
 

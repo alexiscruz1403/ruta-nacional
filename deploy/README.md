@@ -41,12 +41,29 @@ git clone https://github.com/alexiscruz1403/sistema-boleteria.git ~/apps/boleter
 cd ~/apps/boleteria
 bash deploy/setup-vps.sh        # crea ~/portfolio/boleteria/api.env
 bash deploy/deploy.sh           # base del proyecto + build + migraciones + arranque + Caddy
-bash deploy/app.sh run --rm migrate pnpm exec prisma db seed   # datos de demo, una vez
+bash deploy/app.sh run --rm migrate pnpm exec prisma db seed   # datos de demo, solo si no se usa DEMO_MODE
 ```
 
 Comprobar: `curl https://rutanacional.alexis-cruz.website/api/v1/health`. Tiene que decir `"cache":"ok"`.
 
 Los usuarios demo entran con un clic desde el login, también el administrador: cualquiera puede cambiar los datos publicados. El seed no pasa por la API, así que lo público puede tardar hasta 5 minutos en reflejarlo; `bash deploy/app.sh restart api` lo renueva al instante.
+
+## Demo viva
+
+`DEMO_MODE=true` en `~/portfolio/boleteria/api.env` enciende la simulación de usuarios y el reinicio diario (ver "Demo viva" en el README principal). Activarlo **borra todos los datos y archivos del proyecto** en el primer arranque, y después cada medianoche de Argentina:
+
+```bash
+bash deploy/backup.sh           # respalda la base; los archivos de R2 no se respaldan
+echo "DEMO_MODE=true" >> ~/portfolio/boleteria/api.env
+bash deploy/app.sh up -d api    # recrea el contenedor con la variable nueva
+bash deploy/app.sh logs -f api  # "Demo reset in N s"
+```
+
+- El reinicio tarda unos segundos; mientras tanto la API responde 503, salvo `/health`.
+- La base se reemplaza en una sola transacción: si falla, quedan los datos anteriores y vuelve a probar en la hora siguiente.
+- En R2 solo borra lo que está bajo `R2_PREFIX`. Los backups (`backups/`) y los otros proyectos quedan afuera.
+- La fecha del último reinicio está en la tabla `demo_state`. Para forzar uno: `DELETE FROM demo_state` y reiniciar la API.
+- Para apagarlo, `DEMO_MODE=false` y recrear el contenedor: los datos quedan como están.
 
 ## Archivos (R2)
 

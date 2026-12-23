@@ -49,6 +49,8 @@ export interface Company {
 
 /** What the public site needs: contact, hold minutes and cancellation policy (GET /company/public). */
 export interface PublicCompany {
+  /** Public demo: every midnight in Argentina the data starts over. */
+  resetsDaily: boolean;
   legalName: string;
   tradeName: string;
   taxId: string;

@@ -240,7 +240,7 @@ El sitio público y cada rol interno tienen su propia app, con nombre, ícono y 
   - Los errores de red se reintentan con espera creciente. Si la API rechaza una acción (por ejemplo, porque otro dispositivo ya cambió el viaje), queda a la vista como conflicto.
 - **El pasajero también:** el boleto con QR se guarda en el teléfono cada vez que se abre y se puede mostrar sin conexión.
 
-Para probarla con el seed: el viaje de hoy de `conductor@demo.com` sale unos 45 minutos después de correr `pnpm db:seed` y tiene pasajeros vendidos. El embarque abre 2 horas antes de la salida y cierra 2 horas después de la llegada. Sin cámara, en **Escanear → Ingresar el código a mano** se escribe el código del boleto (por ejemplo `TK-4Q8Z2M`) o se pega el enlace de verificación del QR (`/verificar/…`). Para ver la cola, cortá la red desde las DevTools (Network → Offline).
+Para probarla con el seed: `conductor@demo.com` hace la línea L5 (Buenos Aires a La Plata) ida y vuelta las 24 horas, así que siempre tiene un viaje en curso o por salir, con pasajeros vendidos. El embarque abre 2 horas antes de la salida y cierra 2 horas después de la llegada. Sin cámara, en **Escanear → Ingresar el código a mano** se escribe el código del boleto (por ejemplo `TK-4Q8Z2M`) o se pega el enlace de verificación del QR (`/verificar/…`). Para ver la cola, cortá la red desde las DevTools (Network → Offline).
 
 ## Stack
 
@@ -259,7 +259,9 @@ Para probarla con el seed: el viaje de hoy de `conductor@demo.com` sale unos 45 
 apps/
   api/        NestJS: auth, red, flota, horarios y viajes, venta y pagos, embarque, control
               del viaje, reportes, auditoría, archivos (R2) y tiempo real
-    scripts/  explain.ts: EXPLAIN ANALYZE de las consultas calientes
+    scripts/  explain.ts: EXPLAIN ANALYZE de las consultas calientes; trace-demo-routes.ts:
+              calcula los trazados del seed
+    assets/   trazados y fotos de la demo
   web/        Next.js: sitio público, backoffice /admin y app del conductor /driver
     public/   service worker, manifiestos e íconos de las apps instalables
     e2e/      Playwright: compra, backoffice, conductor, offline, instalación, mapas, temas y accesibilidad
@@ -280,7 +282,7 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
 pnpm db:up          # PostgreSQL en 127.0.0.1:5433 (boleteria_dev y boleteria_test) y Redis en 127.0.0.1:6381
 pnpm db:migrate
-pnpm db:seed        # red, flota, 30 días de viajes, ventas, historia para reportes y usuarios demo
+pnpm db:seed        # red nacional, flota, 30 días de viajes, 7 días de historia y usuarios demo
 pnpm dev            # web en http://localhost:3001, API en http://localhost:4001
 ```
 
@@ -295,11 +297,21 @@ Sin credenciales externas todo funciona en local:
 - Sin `REDIS_URL`, la API lee siempre de PostgreSQL. `GET /health` dice en `cache` si está `ok`, `down` u `off`. Si corrés el seed con la API andando, lo público puede tardar hasta 5 minutos en verse.
 - `OSRM_URL` vacío usa el servidor público de demo de OSRM para "Trazar por rutas". Sin red, trazar avisa que no se pudo y el resto funciona; el trazado también se puede dibujar a mano.
 
-Los recorridos del seed vienen en línea recta. Para verlos por las rutas: **Líneas → la línea → Editar trazado → Trazar todo por rutas → Guardar trazado**. El script de capturas traza la L1 de ida así antes de sacarlas.
+El seed carga una empresa completa: una terminal y una sucursal por provincia, 20 líneas con sus recorridos trazados por las rutas, la flota y los conductores para cubrir todos los viajes, y una semana de ventas, embarques, demoras, incidencias y auditoría. Si la base ya tiene datos no hace nada; con `SEED_RESET=true` borra todo y lo carga de nuevo. Las fotos de los micros necesitan R2 y las carga solo el reinicio diario (sus autores están en [`CREDITS.md`](apps/api/assets/demo/vehicles/CREDITS.md)).
 
 El service worker solo se registra en el build de producción (`pnpm build` y después `pnpm --filter @boleteria/web start`). En `pnpm dev` la cola offline funciona igual, pero las páginas no quedan guardadas.
 
 Los puertos (5433, 6381, 3001, 4001) no chocan con los otros proyectos del portfolio, así que pueden correr a la vez.
+
+## Demo viva
+
+Con `DEMO_MODE=true` en la API (apagado por defecto), la demo funciona como una empresa en marcha:
+
+- **Simulación:** cada 15 segundos, compradores, vendedores, conductores y operadores hacen lo que toca. Hay ventas online y de ventanilla, embarques, llegadas y salidas de cada parada, demoras e incidencias, distintas cada día. Pasa por los mismos servicios que un usuario real, pero no llama a Mercado Pago ni manda emails.
+- **Pausa por usuario:** si alguien entra con una cuenta, la simulación deja de actuar por esa cuenta y sigue con las demás. Retoma cuando cierra la sesión o pasa 30 minutos sin usarla. Con un administrador conectado sigue todo igual.
+- **Reinicio diario:** a la medianoche de Argentina se borran **todos los datos y archivos** y se cargan de nuevo. Si a esa hora la API estaba apagada, lo hace al arrancar.
+
+> `DEMO_MODE=true` vacía la base a la que apunta la API la primera vez que arranca. No lo actives sobre datos que quieras conservar.
 
 ## Usuarios demo
 
@@ -312,6 +324,8 @@ El login tiene un botón "Entrar como..." por rol. También se puede ingresar a 
 | `vendedor@demo.com`  | Vendedor      | `/admin`: ventanilla y compras de su sucursal                 |
 | `conductor@demo.com` | Conductor     | `/driver`: sus viajes, pasajeros por parada y escáner         |
 | `cliente@demo.com`   | Cliente       | Mis compras                                                   |
+
+Cada sucursal tiene además su operador y su vendedor, con la misma contraseña: por ejemplo `operador.cordoba@demo.com` y `vendedor.cordoba@demo.com`.
 
 ## Scripts
 

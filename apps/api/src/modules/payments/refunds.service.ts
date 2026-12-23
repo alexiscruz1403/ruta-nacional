@@ -24,6 +24,7 @@ import { MailService } from '../mail/mail.service';
 import { cancellationMessage, lateRefundMessage, tripCancelledMessage } from '../mail/templates';
 import { purchaseLinkToken } from '../tickets/purchase-link';
 import { MERCADO_PAGO_CLIENT, type MercadoPagoClient } from './mercado-pago.client';
+import { isSimulatedPayment } from './simulated-payment';
 import { AuditService } from '../audit/audit.service';
 
 type Tx = Prisma.TransactionClient;
@@ -345,17 +346,24 @@ export class RefundsService {
     if (refund.status !== 'DONE' && refund.payment.provider === 'MERCADO_PAGO') {
       const orderId = orderIdOf(refund.payment.raw) ?? refund.purchase.mpOrderId;
       try {
-        if (!orderId) throw new Error('payment without order id');
-        const result = await this.mp.refund(
-          orderId,
-          refund.payment.providerRef,
-          refund.amount.toFixed(2),
-          refund.id,
-        );
-        await this.prisma.refund.update({
-          where: { id: refund.id },
-          data: { status: 'DONE', providerRef: result.refundId },
-        });
+        if (isSimulatedPayment(refund.payment.raw)) {
+          await this.prisma.refund.update({
+            where: { id: refund.id },
+            data: { status: 'DONE', providerRef: `SIM-R-${refund.id}` },
+          });
+        } else {
+          if (!orderId) throw new Error('payment without order id');
+          const result = await this.mp.refund(
+            orderId,
+            refund.payment.providerRef,
+            refund.amount.toFixed(2),
+            refund.id,
+          );
+          await this.prisma.refund.update({
+            where: { id: refund.id },
+            data: { status: 'DONE', providerRef: result.refundId },
+          });
+        }
       } catch (error) {
         this.logger.error(
           `Refund ${refund.id} of ${refund.purchase.code} failed: ${(error as Error).message}`,

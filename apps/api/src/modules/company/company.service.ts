@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   type CancellationPolicy,
   type Company,
@@ -6,6 +7,7 @@ import {
   type UpdateCompanyInput,
 } from '@boleteria/shared';
 import { CacheService } from '../../common/cache/cache.service';
+import { type Env } from '../../config/env';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FilesService } from '../files/files.service';
@@ -17,12 +19,17 @@ type CompanyRow = Prisma.CompanySettingsGetPayload<{ include: { logo: true } }>;
 export class CompanyService {
   private readonly logger = new Logger(CompanyService.name);
 
+  private readonly resetsDaily: boolean;
+
   constructor(
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly files: FilesService,
     private readonly cache: CacheService,
-  ) {}
+    config: ConfigService<Env, true>,
+  ) {
+    this.resetsDaily = config.get('DEMO_MODE', { infer: true });
+  }
 
   async get(): Promise<Company> {
     const row = await this.prisma.companySettings.findUnique({
@@ -41,6 +48,7 @@ export class CompanyService {
   private async loadPublic(): Promise<PublicCompany> {
     const c = await this.get();
     return {
+      resetsDaily: this.resetsDaily,
       legalName: c.legalName,
       tradeName: c.tradeName,
       taxId: c.taxId,

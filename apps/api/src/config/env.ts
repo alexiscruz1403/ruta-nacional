@@ -49,6 +49,12 @@ const envSchema = z.object({
     (v) => (v === '' ? undefined : v),
     z.url().default('https://router.project-osrm.org'),
   ),
+  // Public demo: simulated users work all day, and every midnight in Argentina EVERYTHING is
+  // deleted (database and files) and seeded again. Never turn it on with data worth keeping.
+  DEMO_MODE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   // Signs ticket QRs and the purchase links of the emails. Unset, it is derived from
   // JWT_ACCESS_SECRET (rotating that one then invalidates QRs and links).
   SIGNING_SECRET: optional(z.string().min(32, 'SIGNING_SECRET necesita al menos 32 caracteres')),

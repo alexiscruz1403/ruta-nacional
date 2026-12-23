@@ -140,8 +140,11 @@ test('a network without internet counts as offline and recovers by itself', asyn
   await login(page, 'admin@demo.com', '/admin/sucursales');
   const row = page.locator('tbody tr').first();
   await expect(row).toBeVisible();
+  const refresh = page.getByRole('button', { name: 'Actualizar' });
+  // A click while the list is still loading does nothing: that request is already on its way.
+  await expect(refresh).toHaveAttribute('aria-busy', 'false');
   await page.route('**/api/v1/**', (route) => route.abort());
-  await page.getByRole('button', { name: 'Actualizar' }).click();
+  await refresh.click();
   await expect(banner(page)).toContainText('Sin conexión.');
   await expect(row).toBeVisible();
   await page.unroute('**/api/v1/**');

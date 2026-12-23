@@ -2,6 +2,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -132,6 +133,27 @@ export class StorageService {
     const r2 = this.requireR2();
     this.assertOwnKey(key);
     await r2.client.send(new DeleteObjectCommand({ Bucket: r2.bucket, Key: key }));
+  }
+
+  /** Every key under the project prefix. The bucket is shared: nothing outside it is listed. */
+  async listKeys(): Promise<string[]> {
+    const r2 = this.requireR2();
+    const keys: string[] = [];
+    let token: string | undefined;
+    do {
+      const page = await r2.client.send(
+        new ListObjectsV2Command({
+          Bucket: r2.bucket,
+          Prefix: this.prefix,
+          ContinuationToken: token,
+        }),
+      );
+      for (const { Key } of page.Contents ?? []) {
+        if (Key && isOwnKey(this.prefix, Key)) keys.push(Key);
+      }
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+    return keys;
   }
 
   /** CDN URL of an object under `public/`. */

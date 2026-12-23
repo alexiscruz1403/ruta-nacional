@@ -9,4 +9,6 @@ export interface RequestUser {
 export interface AccessTokenPayload {
   sub: string;
   role: Role;
+  /** Date of issue in seconds, added when signing. */
+  iat?: number;
 }
