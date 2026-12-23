@@ -10,6 +10,7 @@ import {
   weekdayOf,
 } from '@boleteria/shared';
 import { useQuery } from '@tanstack/react-query';
+import { LIVE_REFRESH_MS } from '@/lib/live';
 import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { CalendarPlus, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
@@ -166,6 +167,7 @@ export function TripsPage() {
     queryKey: ['trips', params],
     queryFn: () => api<Paginated<TripSummary>>(`/trips${toQuery(params)}`),
     placeholderData: keepPreviousOnline,
+    refetchInterval: LIVE_REFRESH_MS,
   });
   const filtered = Boolean(lineId || status || unassigned);
 

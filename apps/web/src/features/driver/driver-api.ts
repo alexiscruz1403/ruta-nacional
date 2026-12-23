@@ -3,6 +3,7 @@
 import { type DriverTrip, type TripDetail, type TripPassengers } from '@boleteria/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
+import { LIVE_REFRESH_MS } from '@/lib/live';
 
 export const DRIVER_TRIPS_KEY = ['driver-trips'] as const;
 export const passengersKey = (tripId: string) => ['trip-passengers', tripId] as const;
@@ -12,6 +13,7 @@ export function useDriverTrips(enabled = true) {
   return useQuery({
     queryKey: DRIVER_TRIPS_KEY,
     queryFn: () => api<DriverTrip[]>('/drivers/me/trips'),
+    refetchInterval: LIVE_REFRESH_MS,
     enabled,
   });
 }

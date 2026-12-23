@@ -27,6 +27,7 @@ import {
   toCents,
 } from '@boleteria/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { LIVE_REFRESH_MS } from '@/lib/live';
 import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { ArrowLeftRight, Banknote, CreditCard } from 'lucide-react';
 import { type ReactNode, useMemo, useRef, useState } from 'react';
@@ -107,6 +108,7 @@ export function BoxOfficePage() {
         `/trips${toQuery({ from: day, to: day, status: 'SCHEDULED', limit: 100 })}`,
       ),
     placeholderData: keepPreviousOnline,
+    refetchInterval: LIVE_REFRESH_MS,
     enabled: !bySegment,
   });
   // With both stops chosen: only the trips that go from one to the other, like the public search.
@@ -116,6 +118,7 @@ export function BoxOfficePage() {
       api<SearchResult>(
         `/search/trips${toQuery({ origin: origin!.id, destination: destination!.id, date: day, passengers: 1 })}`,
       ),
+    refetchInterval: LIVE_REFRESH_MS,
     enabled: bySegment,
   });
   // Trips that already left are not for sale (the page is short lived: load time is enough).

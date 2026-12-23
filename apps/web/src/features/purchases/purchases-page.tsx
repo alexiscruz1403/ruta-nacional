@@ -9,6 +9,7 @@ import {
   SALE_CHANNEL_LABELS,
 } from '@boleteria/shared';
 import { useQuery } from '@tanstack/react-query';
+import { LIVE_REFRESH_MS } from '@/lib/live';
 import { keepPreviousOnline } from '@/lib/offline/keep-previous';
 import { Banknote } from 'lucide-react';
 import Link from 'next/link';
@@ -78,6 +79,7 @@ export function PurchasesPage() {
     queryKey: ['purchases', 'list', params],
     queryFn: () => api<Paginated<PurchaseListItem>>(`/purchases${toQuery(params)}`),
     placeholderData: keepPreviousOnline,
+    refetchInterval: LIVE_REFRESH_MS,
   });
   const filtered = Boolean(q || status || channel || branchId || from || to);
   const canSell = user?.role === 'ADMIN' || seller;
