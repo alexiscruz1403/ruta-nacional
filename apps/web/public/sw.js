@@ -86,8 +86,8 @@ async function networkFirst(request) {
 /** Saves a page, and drops the oldest ones past the limit (never a ticket to board). */
 async function putDocument(pathname, res) {
   const cache = await caches.open(DOCUMENTS_CACHE);
-  // Deleted first so it goes last: keys() keeps the order they were added in.
-  await cache.delete(pathname);
+  // put() swaps the copy in one step and moves it last in keys(). Deleting it first would leave a
+  // moment without any, and losing the signal right then would open /offline.html instead.
   await cache.put(pathname, res);
   const old = (await cache.keys()).filter((r) => !TICKET.test(new URL(r.url).pathname));
   await Promise.all(old.slice(0, -MAX_DOCUMENTS).map((r) => cache.delete(r)));

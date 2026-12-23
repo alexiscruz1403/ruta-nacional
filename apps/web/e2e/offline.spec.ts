@@ -1,6 +1,7 @@
 import { type APIRequestContext, type Page, expect, test } from '@playwright/test';
 import { type Paginated, type PurchaseDetail, type PurchaseListItem } from '@boleteria/shared';
 import { offerInstall } from './install-prompt';
+import { pageSaved } from './page-saved';
 
 /** Demo users from the seed (apps/api/prisma/seed.ts). */
 const PASSWORD = 'demo1234';
@@ -52,6 +53,7 @@ test('the ticket to board opens without signal once it was seen', async ({
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await page.reload();
   await expect(qr).toBeVisible();
+  await pageSaved(page, `/compra/${code}/boletos/${ticket}`);
 
   await context.setOffline(true);
   await page.reload();
@@ -59,6 +61,29 @@ test('the ticket to board opens without signal once it was seen', async ({
   await expect(page.getByText(/Este es el boleto guardado el/)).toBeVisible();
   await expect(qr).toBeVisible();
   await context.setOffline(false);
+});
+
+test('saving a page again never leaves it without a copy', async ({ page, request }) => {
+  const { code, ticket } = await customerTicket(request);
+  const path = `/compra/${code}/boletos/${ticket}`;
+  await login(page, 'cliente@demo.com', /\/cuenta$/, '/cuenta');
+  await page.goto(path);
+  await pageSaved(page, path);
+
+  // The signal may go at any moment, also while the service worker replaces the copy.
+  const missing = await page.evaluate(async (p) => {
+    const cache = await caches.open('boleteria-documents-v1');
+    const worker = (await navigator.serviceWorker.ready).active!;
+    const until = performance.now() + 3_000;
+    const saving = setInterval(() => worker.postMessage({ type: 'save-pages', paths: [p] }), 50);
+    let misses = 0;
+    while (performance.now() < until) {
+      if (!(await cache.match(p, { ignoreVary: true }))) misses++;
+    }
+    clearInterval(saving);
+    return misses;
+  }, path);
+  expect(missing).toBe(0);
 });
 
 test('the driver app is installable', async ({ page, request }) => {

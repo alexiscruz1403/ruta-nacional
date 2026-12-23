@@ -1,6 +1,7 @@
 import { DEMO_PASSWORD, type Paginated, type PurchaseListItem } from '@boleteria/shared';
 import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, type Page, expect, test } from '@playwright/test';
+import { pageSaved } from './page-saved';
 
 /**
  * The public site and the back office without signal: read only, with what was already seen.
@@ -30,18 +31,6 @@ async function branches(request: APIRequestContext, token: string, name: string)
     headers: { Authorization: `Bearer ${token}` },
   });
   return ((await res.json()) as Paginated<{ name: string }>).data.filter((b) => b.name === name);
-}
-
-/** The service worker keeps the page in the background: waits until it is there. */
-async function pageSaved(page: Page, path: string) {
-  await expect
-    .poll(() =>
-      page.evaluate(async (p) => {
-        const cache = await caches.open('boleteria-documents-v1');
-        return Boolean(await cache.match(p, { ignoreVary: true }));
-      }, path),
-    )
-    .toBe(true);
 }
 
 /** React Query writes its copy at most once a second. */
