@@ -9,6 +9,7 @@ import {
   formatArs,
   sumMoney,
 } from '@boleteria/shared';
+import { isSimulated } from '../../common/simulation';
 import { type Env } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
 import { type Actor } from '../booking/booking-rules';
@@ -76,6 +77,8 @@ export class TicketsService {
     for (const t of pending) {
       await this.prisma.ticket.update({ where: { id: t.id }, data: { qrNonce: newQrNonce() } });
     }
+    // The PDFs of a simulated sale are made if somebody opens them.
+    if (isSimulated()) return;
     const ctx = await loadPurchaseContext(this.prisma, { id: purchaseId });
     if (!ctx) return;
     const tickets = ctx.purchase.tickets.filter((t) => t.status === 'CONFIRMED');

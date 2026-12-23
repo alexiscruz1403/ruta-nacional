@@ -8,5 +8,6 @@ import { TripControlService } from './trip-control.service';
   imports: [FilesModule],
   controllers: [TripControlController, IncidentsController],
   providers: [TripControlService, IncidentsService],
+  exports: [TripControlService, IncidentsService],
 })
 export class TripControlModule {}

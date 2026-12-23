@@ -37,6 +37,7 @@ import {
   paymentStatusOf,
 } from './mercado-pago.client';
 import { RefundsService, lockPurchase } from './refunds.service';
+import { SIMULATED_PAYMENT } from './simulated-payment';
 import { isValidWebhookSignature } from './webhook-signature';
 import { AuditService } from '../audit/audit.service';
 
@@ -323,6 +324,35 @@ export class PaymentsService {
     });
     if (outcome !== 'confirmed') throw new ConflictException(HOLD_EXPIRED);
     return this.booking.get(code, actor);
+  }
+
+  /** Online payment of a simulated buyer of the demo: approved here, without Mercado Pago. */
+  async confirmSimulated(purchaseId: string): Promise<ConfirmOutcome> {
+    return this.confirm(purchaseId, async (tx) => {
+      const { code, total } = await tx.purchase.findUniqueOrThrow({
+        where: { id: purchaseId },
+        select: { code: true, total: true },
+      });
+      await tx.payment.create({
+        data: {
+          purchaseId,
+          provider: 'MERCADO_PAGO',
+          providerRef: `SIM-${purchaseId}`,
+          status: 'APPROVED',
+          amount: total,
+          raw: SIMULATED_PAYMENT,
+        },
+      });
+      await this.audit.record(
+        {
+          action: 'PAID',
+          entity: 'purchases',
+          entityId: purchaseId,
+          meta: { code, total: total.toFixed(2), late: false },
+        },
+        tx,
+      );
+    });
   }
 
   // ─── Simulator ────────────────────────────────────────────────────────────

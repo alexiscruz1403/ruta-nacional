@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { isSimulated } from '../../common/simulation';
 import { type Env } from '../../config/env';
 
 export interface MailAttachment {
@@ -14,6 +15,9 @@ export interface MailMessage {
   html: string;
   attachments?: MailAttachment[];
 }
+
+/** Accounts of the demo: nobody reads those mailboxes, and demo.com belongs to someone else. */
+const FICTITIOUS = /(@demo\.com|\.example)$/i;
 
 /**
  * Transactional email. With RESEND_API_KEY it sends through Resend; without it the message
@@ -35,6 +39,7 @@ export class MailService {
   }
 
   async send(message: MailMessage): Promise<void> {
+    if (isSimulated()) return;
     if (this.isTest) {
       this.outbox.push(message);
       return;
@@ -46,6 +51,7 @@ export class MailService {
       );
       return;
     }
+    if (FICTITIOUS.test(message.to)) return;
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },

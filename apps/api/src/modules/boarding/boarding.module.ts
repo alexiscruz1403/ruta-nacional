@@ -5,5 +5,6 @@ import { BoardingService } from './boarding.service';
 @Module({
   controllers: [BoardingController],
   providers: [BoardingService],
+  exports: [BoardingService],
 })
 export class BoardingModule {}
