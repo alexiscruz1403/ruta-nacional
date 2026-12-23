@@ -1,10 +1,12 @@
 import {
+  APP_NAME,
   DOC_TYPE_LABELS,
   type PurchaseDetail,
   type PurchaseTicket,
   SERVICE_LABELS,
 } from '@boleteria/shared';
 import { type ReactNode } from 'react';
+import { Logo } from '@/components/logo';
 import { RouteStrip } from '@/components/route-strip/route-strip';
 import { StatusTag } from '@/components/ui/status-tag';
 import { formatDateTime, formatTime } from '@/lib/format';
@@ -48,13 +50,8 @@ export function TicketCard({
       <div className={cn('flex min-w-0 flex-1 flex-col', cancelled && 'opacity-55')}>
         <header className="flex items-center justify-between gap-3 bg-shell px-4 py-2.5 text-on-shell">
           <span className="inline-flex items-center gap-2">
-            <span
-              aria-hidden
-              className="grid size-6 place-items-center rounded-[5px_5px_10px_10px] border-2 border-on-shell font-display text-[11px] font-bold leading-none"
-            >
-              RN
-            </span>
-            <span className="font-display text-[17px] font-bold uppercase">Boletería</span>
+            <Logo className="size-7 shrink-0" />
+            <span className="font-display text-[17px] font-bold uppercase">{APP_NAME}</span>
           </span>
           <span className="font-display text-[17px] font-bold">{purchase.trip.lineCode}</span>
         </header>

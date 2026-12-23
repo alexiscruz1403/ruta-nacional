@@ -1,20 +1,17 @@
+import { APP_NAME } from '@boleteria/shared';
 import Link from 'next/link';
+import { Logo } from './logo';
 
-/** Route shield "RN" + name (docs/DESIGN.md §3.2). */
+/** Route shield + name (docs/DESIGN.md §10). */
 export function Brand({ href = '/', compact = false }: { href?: string; compact?: boolean }) {
   return (
     <Link href={href} className="inline-flex items-center gap-2.5 text-on-shell">
-      <span
-        aria-hidden
-        className="grid size-8 place-items-center rounded-[6px_6px_12px_12px] border-2 border-on-shell font-display text-[15px] font-bold leading-none"
-      >
-        RN
-      </span>
+      <Logo className="size-9 shrink-0" />
       {/* Compact: only the shield on narrow screens, the name stays for screen readers. */}
       <span
-        className={`font-display text-[22px] font-bold uppercase tracking-[0.02em]${compact ? ' max-sm:sr-only' : ''}`}
+        className={`font-display text-[22px] font-bold uppercase tracking-[0.02em] whitespace-nowrap${compact ? ' max-sm:sr-only' : ''}`}
       >
-        Boletería
+        {APP_NAME}
       </span>
     </Link>
   );
