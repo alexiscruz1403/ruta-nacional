@@ -118,7 +118,7 @@ export function useOffline(): OfflineContextValue {
 }
 
 /**
- * The driver app without signal (SPEC §7, Etapa 9): keeps its data in IndexedDB, queues the
+ * The driver app without signal (SPEC §7): keeps its data in IndexedDB, queues the
  * actions and sends them in order when the connection is back.
  */
 export function OfflineProvider({ children }: { children: ReactNode }) {

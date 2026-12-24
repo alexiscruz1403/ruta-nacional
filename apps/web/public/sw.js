@@ -1,5 +1,5 @@
 /*
- * Service worker of the installable apps (docs/SPEC.md, Etapa 9).
+ * Service worker of the installable apps (docs/SPEC.md).
  * Written by hand: no build plugin, so it works with Next 16 and Turbopack.
  *
  * - /_next/static (hashed chunks, CSS and fonts) and /icons: cache first.

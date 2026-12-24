@@ -17,7 +17,7 @@ export type QueuedPayload =
       photos: QueuedPhoto[];
     };
 
-/** An action done without signal (SPEC §7, Etapa 9), waiting to reach the API. */
+/** An action done without signal (SPEC §7), waiting to reach the API. */
 export interface QueuedAction {
   id: string;
   /** Driver who did it: another one signing in on the device never sends it. */

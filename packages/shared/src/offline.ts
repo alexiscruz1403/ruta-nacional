@@ -12,7 +12,7 @@ import { type TripStatus } from './trips';
 import { type TripTimeline, buildTimeline } from './trip-control';
 
 /**
- * What the driver's app does while it has no signal (SPEC §7, Etapa 9): the same rules as the
+ * What the driver's app does while it has no signal (SPEC §7): the same rules as the
  * API, applied to the cached data, so the screens move on. The queue sends the real actions
  * once the signal is back, and the API answer replaces these guesses.
  */
