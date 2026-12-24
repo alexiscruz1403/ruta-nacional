@@ -362,7 +362,11 @@ test('the seller sells a ticket at the box office in cash with change', async ({
   await login(page, 'vendedor@demo.com', '/admin/ventanilla');
   await expect(page.getByRole('heading', { level: 1, name: 'Ventanilla' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Día' }).fill(tomorrow());
-  await page.getByRole('list', { name: 'Viajes del día' }).getByRole('button').first().click();
+  // Not the first trip of the list: near midnight it leaves in minutes and may be sold out.
+  await page
+    .getByRole('list', { name: 'Viajes del día' })
+    .getByRole('button', { name: /22:30.*L1.*Buenos Aires a Córdoba/ })
+    .click();
 
   await page
     .getByRole('button', { name: /^Asiento \d+, .*, libre$/ })
