@@ -1,134 +1,210 @@
 # Ruta Nacional
 
-Plataforma de venta de pasajes para una empresa de colectivos de media y larga distancia: administración de la red, venta online con selección de asiento y pago con Mercado Pago, venta en ventanilla, embarque con QR desde una app para el conductor que funciona sin señal, seguimiento del viaje en tiempo real, reportes y auditoría.
+Ticketing platform for a medium and long distance bus company: online sales with seat selection, a box office, a back office for the network and the fleet, a driver app that boards passengers by QR without a signal, live trip tracking, reports and an audit log. The interface is in Spanish, for passengers in Argentina.
 
-**Demo:** [rutanacional.alexis-cruz.website](https://rutanacional.alexis-cruz.website) (en **Ingresar**, los botones "Entrar como..." abren cada rol con un clic)
+**Demo:** [rutanacional.alexis-cruz.website](https://rutanacional.alexis-cruz.website) (in **Ingresar**, the "Entrar como..." buttons open each role with one click)
 
-**Video:** _próximamente_
+![Demo of a ticket: the passenger searches, picks a seat, pays and gets a QR; the driver checks it and the back office sees the passenger on board](.github/media/demo.gif)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/seats-dark.png">
-  <img alt="Elección de tramo y asiento: el recorrido con sus paradas y horarios, el plano del colectivo y el resumen de la compra" src=".github/readme/seats-light.png">
-</picture>
+One ticket across three screens: the passenger searches for a trip, picks a seat, pays and gets a QR; the driver checks the ticket and marks the passenger on board; and the back office sees it happen without reloading the page.
 
-## Qué hace
+## Stack
 
-| Rol                | Qué puede hacer                                                                                                                                                                                                                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Pasajero**       | Buscar viajes entre dos paradas cualesquiera del recorrido, elegir tramo y asiento en el plano, cargar los pasajeros y pagar con Mercado Pago. Recibe el boleto con QR por email y lo ve en el teléfono, también sin conexión. Puede cancelar dentro de la política de reintegros.                        |
-| **Vendedor**       | Vender en ventanilla (efectivo o posnet) y consultar las compras de su sucursal.                                                                                                                                                                                                                          |
-| **Operaciones**    | Administrar la red (paradas en un mapa, líneas, recorridos con su trazado real por las rutas y tarifas por tramo), la flota (planos de asientos y vehículos), los horarios y la generación de viajes; asignar vehículo y conductor, cancelar viajes con reintegro automático y seguir cada viaje en vivo. |
-| **Conductor**      | App instalable (PWA), que ofrece instalarse desde la misma web, con sus viajes del día, pasajeros por parada, escáner de QR, "Llegué a" y "Salir de" cada parada e incidencias con fotos. Sin señal, todo se guarda en una cola y se envía en orden al volver la conexión.                                |
-| **Administración** | Todo lo anterior, más el tablero, los reportes (ventas, ocupación por tramo y puntualidad, con exportación a CSV), los usuarios, la configuración de la empresa y la auditoría de cada acción sensible.                                                                                                   |
+| Layer     | Technology                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------------- |
+| Web       | Next.js 16 (App Router), React 19, Tailwind CSS 4, TanStack Query, React Hook Form, Leaflet, Recharts |
+| API       | NestJS 11, Prisma 7 (PostgreSQL 17), Redis 7 (ioredis), nestjs-zod, Swagger, pino                     |
+| Real time | Socket.IO                                                                                             |
+| Offline   | Custom service worker, IndexedDB (`idb-keyval`), TanStack Query persistence                           |
+| Storage   | Cloudflare R2 (S3-compatible API, presigned URLs)                                                     |
+| Services  | Mercado Pago (payments), Resend (email), OSRM on OpenStreetMap (routes along the roads)               |
+| Tests     | Vitest, Supertest, Testing Library, Playwright, axe-core                                              |
+| Tooling   | Strict TypeScript, pnpm workspaces, Turborepo, ESLint, Prettier                                       |
+| Infra     | Docker, Caddy, GitHub Actions, shared VPS                                                             |
+
+## Features
+
+- **Search and purchase:** trips between any two stops of a route, with a seat map per segment. Seats are held for a few minutes while the buyer enters the passengers and pays with Mercado Pago.
+- **Tickets** with a QR, sent by email and kept on the phone, so they also open without a connection. Purchases can be cancelled within the refund policy.
+- **Box office:** sellers sell at the counter, in cash or by card terminal, and look up the purchases of their branch.
+- **Network:** stops on a map, lines, routes drawn along the real roads and fares per segment.
+- **Fleet and schedules:** seat layouts, vehicles, schedules that generate the trips, and vehicle and driver assignment that rejects overlaps.
+- **Trip operations:** live tracking of each trip, incidents, and cancellation with automatic refunds.
+- **Driver app:** trips of the day, passengers per stop, QR scanner, arrival and departure at each stop, and incidents with photos. It keeps working without a signal.
+- **Administration:** dashboard, reports (sales, occupancy per segment and punctuality, with CSV export), users, company settings and an audit log of every sensitive action.
+- **Light and dark mode**, following the system by default.
+
+### Gallery
 
 <table>
   <tr>
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset=".github/readme/results-dark.png">
-        <img alt="Resultados de búsqueda con los viajes del día, el horario del tramo, los asientos libres y el precio" src=".github/readme/results-light.png">
+        <img alt="Search results with the trips of the day, their times, free seats and price" src=".github/readme/results-light.png">
       </picture>
+      <p align="center">Search results</p>
     </td>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/dashboard-dark.png">
-        <img alt="Tablero del backoffice con las ventas, la ocupación y las salidas del día, y el gráfico de ventas de la semana" src=".github/readme/dashboard-light.png">
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/seats-dark.png">
+        <img alt="Segment and seat selection: the route with its stops, the seat map and the purchase summary" src=".github/readme/seats-light.png">
       </picture>
+      <p align="center">Segment and seat</p>
     </td>
   </tr>
   <tr>
-    <td colspan="2">
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/dashboard-dark.png">
+        <img alt="Dashboard with the sales, occupancy and departures of the day, and the sales of the week" src=".github/readme/dashboard-light.png">
+      </picture>
+      <p align="center">Dashboard</p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/trip-live-dark.png">
+        <img alt="Live tracking of a trip: scheduled and actual times at each stop, and its passengers" src=".github/readme/trip-live-light.png">
+      </picture>
+      <p align="center">Live trip tracking</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset=".github/readme/line-map-dark.png">
-        <img alt="Detalle de una línea con el mapa del recorrido: la línea sigue las rutas entre las paradas numeradas en orden" src=".github/readme/line-map-light.png">
+        <img alt="Line detail with the route on the map, following the roads between numbered stops" src=".github/readme/line-map-light.png">
       </picture>
+      <p align="center">Line and route</p>
     </td>
-  </tr>
-  <tr>
-    <td colspan="2">
+    <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset=".github/readme/route-path-editor-dark.png">
-        <img alt="Editor del trazado con un tramo elegido: sus puntos de paso se pueden arrastrar, borrar o sumar sobre la línea" src=".github/readme/route-path-editor-light.png">
+        <img alt="Route path editor with a leg selected and its waypoints ready to drag" src=".github/readme/route-path-editor-light.png">
       </picture>
+      <p align="center">Route path editor</p>
     </td>
   </tr>
 </table>
 
-Las capturas siguen el tema de tu GitHub: la interfaz tiene modo claro y oscuro (con el del sistema por defecto). Están todas en [.github/readme](.github/readme) y se regeneran con `node apps/web/scripts/readme-screenshots.mjs`.
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/ticket-dark.png">
+        <img width="250" alt="Ticket on a phone with its QR, code, seat and passenger" src=".github/readme/ticket-light.png">
+      </picture>
+      <p align="center">Ticket</p>
+    </td>
+    <td align="center" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/driver-today-dark.png">
+        <img width="250" alt="Driver app: the trips of the day, with the next one highlighted" src=".github/readme/driver-today-light.png">
+      </picture>
+      <p align="center">Driver: today</p>
+    </td>
+    <td align="center" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/driver-install-dark.png">
+        <img width="250" alt="Card that offers to install the driver app" src=".github/readme/driver-install-light.png">
+      </picture>
+      <p align="center">Driver: installation</p>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/driver-trip-dark.png">
+        <img width="250" alt="Driver app: the current stop, who gets on and off, and the next action of the trip" src=".github/readme/driver-trip-light.png">
+      </picture>
+      <p align="center">Driver: trip control</p>
+    </td>
+    <td align="center" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/driver-passengers-dark.png">
+        <img width="250" alt="Driver app: the passengers of a stop, each with a button to mark them on board" src=".github/readme/driver-passengers-light.png">
+      </picture>
+      <p align="center">Driver: passengers</p>
+    </td>
+    <td></td>
+  </tr>
+</table>
 
-## Arquitectura
+The screenshots follow your GitHub theme. They are regenerated, like the GIF, with [`readme-screenshots.mjs`](apps/web/scripts/readme-screenshots.mjs).
+
+## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph clientes[Clientes]
-    pasajero[Pasajero<br/>sitio público]
-    backoffice[Backoffice<br/>/admin]
-    conductor[Conductor<br/>PWA /driver]
+  subgraph clients[Clients]
+    passenger[Passenger<br/>public site]
+    backoffice[Back office<br/>/admin]
+    driver[Driver<br/>PWA /driver]
   end
 
-  subgraph vps[VPS · red Docker portfolio]
+  subgraph vps["VPS (Docker)"]
     caddy[Caddy<br/>HTTPS]
     web[Next.js 16<br/>web]
-    api[NestJS 11<br/>API REST + Socket.IO<br/>jobs con cron]
+    api[NestJS 11<br/>REST API + Socket.IO<br/>cron jobs]
     db[(PostgreSQL 17)]
-    redis[(Redis 7<br/>caché de lectura)]
+    redis[(Redis 7<br/>read cache)]
   end
 
-  r2[(Cloudflare R2<br/>fotos, PDFs, backups)]
+  r2[(Cloudflare R2<br/>photos, PDFs, backups)]
   mp[Mercado Pago]
-  resend[Resend<br/>emails]
+  resend[Resend<br/>email]
   osrm[OSRM<br/>OpenStreetMap]
 
-  pasajero & backoffice & conductor --> caddy
+  passenger & backoffice & driver --> caddy
   caddy -- "/" --> web
   caddy -- "/api, /socket.io" --> api
-  web -- "rewrites /api" --> api
+  web -- "server-side calls" --> api
   api -- Prisma 7 --> db
-  api -- "caché opcional" --> redis
-  api -- URLs prefirmadas --> r2
-  pasajero & backoffice & conductor -. "subida directa" .-> r2
-  api -- "órdenes y reintegros" --> mp
+  api -- "optional cache" --> redis
+  api -- "presigned URLs" --> r2
+  passenger & backoffice & driver -. "direct upload and download" .-> r2
+  api -- "orders and refunds" --> mp
   mp -. webhook .-> api
   api --> resend
-  api -- "trazado por rutas" --> osrm
-  conductor -. "service worker,<br/>IndexedDB y cola offline" .-> conductor
+  api -- "routes along the roads" --> osrm
+  driver -. "service worker,<br/>IndexedDB and offline queue" .-> driver
 ```
 
-- **Una sola fuente de verdad para la validación:** los schemas Zod de `packages/shared` validan los DTO de la API (nestjs-zod) y los formularios de la web (React Hook Form). Los tipos de las respuestas salen del mismo paquete.
-- **Venta sin doble reserva:** cada boleto ocupa un rango de paradas (`segment int4range`). Un `EXCLUDE USING gist` en PostgreSQL impide que dos boletos activos del mismo asiento se pisen en un tramo, así que dos ventas simultáneas nunca pueden quedarse con el mismo asiento, sea online o en ventanilla. Los asientos se reservan por unos minutos y un job libera los vencidos.
-- **Caché de lectura:** Redis guarda por poco tiempo lo público que cambia poco (paradas, líneas, datos de la empresa), los reportes y los caminos de OSRM. Cada escritura invalida su grupo después de confirmarse en la base. Los asientos libres, los precios de la búsqueda, las reservas y las compras nunca pasan por el caché. Es opcional: sin Redis, o si se cae, todo se lee de PostgreSQL.
-- **Tiempo real:** el seguimiento del viaje en el backoffice se actualiza por Socket.IO, en una sala por viaje: llegadas y salidas de cada parada, embarques e incidencias que reporta el conductor.
-- **Pagos:** checkout de Mercado Pago, con webhook y un job de conciliación por si el webhook no llega. Sin credenciales, la API usa un simulador local, y así la demo se puede pagar de punta a punta.
-- **Auditoría:** cada acción sensible deja un registro con quién, qué cambió (diff) y una foto del contexto, escrito en la misma transacción que el cambio.
-- **Trazado de los recorridos:** entre cada par de paradas seguidas se guardan puntos de paso, que no son paradas ni terminales: solo dibujan el camino real, para que el mapa no cruce campos ni ríos en línea recta. "Trazar por rutas" los calcula con OSRM (sobre OpenStreetMap), simplificados a 30 m, y en el mapa se ajustan a mano. Se guardan por par de paradas, así que reordenar o sumar paradas conserva los tramos que siguen existiendo.
-- **Archivos:** fotos de vehículos e incidencias y PDFs de boletos en R2, siempre por URLs prefirmadas y con claves que no usan el nombre original.
+- **One source of truth:** the Zod schemas in `packages/shared` validate the API DTOs and the web forms. Response types and shared rules come from the same package.
+- **No double booking:** each ticket takes a range of stops (`segment int4range`), and PostgreSQL rejects two active tickets for the same seat that overlap on any leg. Two simultaneous sales can never get the same seat, online or at the counter. A job releases expired holds every minute.
+- **Payments:** Mercado Pago checkout with a webhook, plus a job that reconciles payments in case the webhook never arrives.
+- **Audit log:** each sensitive action records who did it, what changed (diff) and its context, in the same transaction as the change.
+- **Routes along the roads:** the waypoints between each pair of consecutive stops only draw the path. "Trazar por rutas" gets them from OSRM, simplified to 30 m, and they can be adjusted by hand on the map. They are saved per pair of stops, so reordering or adding stops keeps the legs that still exist.
+- **Sessions:** a 15-minute JWT access token and an opaque refresh token in an `httpOnly` cookie, stored as a hash and **rotated** on every use. Reusing a rotated token closes that session everywhere it was copied.
+- **Private by default:** global guards require a session and check roles; public endpoints are marked one by one.
+- **Hardening:** rate limiting (stricter on login, seat holds and payments), Helmet, restricted CORS, presigned file URLs that never use the original name, and a single error format, `{ statusCode, error, message, details? }`.
 
-## Modelo de datos
+## Data model
 
-Las entidades principales (hay más: tokens, archivos, planos y sus asientos, escaneos, adjuntos de incidencias).
+The main entities. There are also tables for tokens, files, seat layout details, driver profiles, ticket scans, incident attachments and company settings.
 
 ```mermaid
 erDiagram
-  LINE ||--|{ ROUTE : "ida y vuelta"
-  ROUTE ||--|{ ROUTE_STOP : "paradas en orden"
-  ROUTE ||--o{ ROUTE_LEG : "trazado por tramo"
+  LINE ||--|{ ROUTE : "outbound and return"
+  ROUTE ||--|{ ROUTE_STOP : "stops in order"
+  ROUTE ||--o{ ROUTE_LEG : "path per leg"
   STOP ||--o{ ROUTE_STOP : ""
   TERMINAL |o--o| STOP : ""
   ROUTE ||--o{ SCHEDULE : ""
-  SCHEDULE |o--o{ TRIP : genera
+  SCHEDULE |o--o{ TRIP : generates
   ROUTE ||--o{ TRIP : ""
   VEHICLE |o--o{ TRIP : ""
   SEAT_LAYOUT ||--o{ VEHICLE : ""
-  USER |o--o{ TRIP : conduce
+  USER |o--o{ TRIP : drives
   TRIP ||--o{ TICKET : ""
-  TRIP ||--o{ TRIP_STOP_EVENT : "llegadas y salidas"
+  TRIP ||--o{ TRIP_STOP_EVENT : "arrivals and departures"
   TRIP ||--o{ INCIDENT : ""
   PURCHASE ||--|{ TICKET : ""
   PURCHASE ||--o{ PAYMENT : ""
   PURCHASE ||--o{ REFUND : ""
   PAYMENT ||--o{ REFUND : ""
-  USER |o--o{ PURCHASE : compra
-  BRANCH |o--o{ PURCHASE : "vende en ventanilla"
+  USER |o--o{ PURCHASE : buys
+  BRANCH |o--o{ PURCHASE : "sells at the counter"
   USER |o--o{ AUDIT_LOG : ""
 
   ROUTE_STOP {
@@ -139,8 +215,8 @@ erDiagram
   ROUTE_LEG {
     uuid from_stop_id
     uuid to_stop_id
-    jsonb points "puntos de paso"
-    RoutePathSource source "AUTO o MANUAL"
+    jsonb points "waypoints"
+    RoutePathSource source "AUTO or MANUAL"
   }
   TRIP {
     date service_date
@@ -149,7 +225,7 @@ erDiagram
   }
   TICKET {
     int seat_number
-    int4range segment "EXCLUDE: sin doble reserva"
+    int4range segment "EXCLUDE: no double booking"
     ticket_status status
     boarding_status boarding_status
   }
@@ -166,192 +242,182 @@ erDiagram
   }
 ```
 
-## Apps instalables (PWA)
+PostgreSQL enforces the rules that matter, not only the API:
 
-El sitio público y cada rol interno tienen su propia app, con nombre, ícono y pantalla de inicio:
+- An exclusion constraint rejects two held or confirmed tickets for the same seat on overlapping segments of a trip.
+- Two more keep a vehicle or a driver from having two trips at the same time.
+- `CHECK` constraints reject negative prices and totals, refunds above the ticket price, and segments that end before they start.
+- Partial indexes cover the hot queries: active tickets, holds about to expire, scheduled trips and open incidents.
 
-| App            | Para quién     | Se abre en          | Manifiesto              |
-| -------------- | -------------- | ------------------- | ----------------------- |
-| Ruta Nacional  | Pasajeros      | `/`                 | `/app.webmanifest`      |
-| Administración | Administración | `/admin`            | `/admin.webmanifest`    |
-| Operaciones    | Operaciones    | `/admin`            | `/operator.webmanifest` |
-| Ventanilla     | Vendedor       | `/admin/ventanilla` | `/seller.webmanifest`   |
-| Conductor      | Conductor      | `/driver`           | `/driver.webmanifest`   |
-
-- Un banner ofrece instalarla en la pantalla de entrada de cada una (en el sitio público, el inicio y Mis compras). **Instalar** abre el diálogo del navegador y **Ahora no** lo oculta por 7 días en esa app.
-- Además queda un botón **Instalar la app** a mano: en el pie del sitio público, en el menú del backoffice y en el cabezal del conductor.
-- En iPhone, donde Safari no permite instalar desde la web, el banner explica el camino: Compartir → "Agregar a inicio".
-- El backoffice elige la app según el rol de la sesión. Instalarla no da permisos: los sigue controlando la API.
-- Sin señal se puede consultar lo que ya se vio (ver [Uso sin conexión](#uso-sin-conexión)). La app del conductor, además, sigue trabajando.
-- El banner aparece cuando el navegador permite instalar (Chrome, Edge y otros basados en Chromium). Como las apps comparten dominio, con una ya instalada el navegador puede no ofrecer otra en el mismo dispositivo.
-
-## Uso sin conexión
-
-|                                | Sin señal                                                                                                      | Al volver la señal                                                 |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| **Conductor**                  | Sigue trabajando: embarca, controla el viaje y reporta incidencias.                                            | La cola se envía sola, en orden.                                   |
-| **Sitio público y backoffice** | Solo consulta: las pantallas ya vistas abren con la última copia, y los botones que cambian datos se bloquean. | Se confirma la sesión y los datos en pantalla se actualizan solos. |
-
-- Una franja avisa "Sin conexión" y, al volver, "Conexión recuperada". También cuando hay red pero no internet: en ese caso la app consulta sola hasta que la API responde.
-- Ninguna venta, pago ni edición queda pendiente para después: un asiento no se puede vender dos veces por una cola. Lo escrito en un formulario abierto se conserva.
-- El pasajero tiene Mis compras, el detalle y sus boletos con QR con solo haber abierto la compra una vez.
-- La copia queda en el dispositivo (IndexedDB) hasta 24 horas para el personal y 7 días para el pasajero, y se borra al salir de la cuenta.
-- Buscar viajes, elegir asientos y pagar siempre necesitan conexión.
-
-## App del conductor
-
-<table>
-  <tr>
-    <td width="33%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/driver-today-dark.png">
-        <img alt="Viajes del día del conductor, con el próximo destacado" src=".github/readme/driver-today-light.png">
-      </picture>
-    </td>
-    <td width="33%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/driver-trip-dark.png">
-        <img alt="Control del viaje: la parada actual, quiénes suben y bajan, y el botón para iniciar el viaje" src=".github/readme/driver-trip-light.png">
-      </picture>
-    </td>
-    <td width="33%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/driver-passengers-dark.png">
-        <img alt="Pasajeros de la parada con el botón Subió en cada uno" src=".github/readme/driver-passengers-light.png">
-      </picture>
-    </td>
-  </tr>
-</table>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/driver-install-dark.png">
-  <img width="390" alt="Tarjeta para instalar la app del conductor, con los botones Instalar y Ahora no, y el botón de instalar en el cabezal" src=".github/readme/driver-install-light.png">
-</picture>
-
-- **Instalable:**
-  - Instalada, se abre a pantalla completa en `/driver`.
-  - La pantalla Hoy ofrece instalarla con una tarjeta (**Instalar** abre el diálogo del navegador; **Ahora no** la oculta por 7 días) y el cabezal tiene un botón para hacerlo en cualquier momento.
-- **Sin señal:**
-  - Un service worker guarda la app, y los datos del viaje (pasajeros, recorrido e incidencias) quedan en IndexedDB.
-  - El escaneo valida el QR contra la lista guardada y avisa "Verificado sin conexión".
-  - Embarques, "Llegué a", "Salir de", inicio, fin e incidencias con fotos se aplican al instante y van a una cola. Una franja avisa "Sin conexión. N acciones en cola".
-- **Al volver la señal:**
-  - La cola se envía en orden y cada acción conserva la hora en que ocurrió.
-  - Los errores de red se reintentan con espera creciente. Si la API rechaza una acción (por ejemplo, porque otro dispositivo ya cambió el viaje), queda a la vista como conflicto.
-- **El pasajero también:** el boleto con QR se guarda en el teléfono cada vez que se abre y se puede mostrar sin conexión.
-
-Para probarla con el seed: `conductor@demo.com` hace la línea L5 (Buenos Aires a La Plata) ida y vuelta las 24 horas, así que siempre tiene un viaje en curso o por salir, con pasajeros vendidos. El embarque abre 2 horas antes de la salida y cierra 2 horas después de la llegada. Sin cámara, en **Escanear → Ingresar el código a mano** se escribe el código del boleto (por ejemplo `TK-4Q8Z2M`) o se pega el enlace de verificación del QR (`/verificar/…`). Para ver la cola, cortá la red desde las DevTools (Network → Offline).
-
-## Stack
-
-| Capa      | Tecnología                                                                                      |
-| --------- | ----------------------------------------------------------------------------------------------- |
-| Web       | Next.js 16 (App Router, Turbopack), React 19, Tailwind CSS 4, TanStack Query, Leaflet, Recharts |
-| API       | NestJS 11, Prisma 7 (PostgreSQL 17), Redis 7 (ioredis), nestjs-zod, Socket.IO, pino, Swagger    |
-| Offline   | Service worker propio, IndexedDB (`idb-keyval`), persistencia de TanStack Query                 |
-| Servicios | Mercado Pago, Resend, Cloudflare R2 (API compatible con S3, URLs prefirmadas), OSRM             |
-| Tests     | Vitest, Supertest, Testing Library, Playwright, axe-core                                        |
-| Infra     | Docker, Caddy, GitHub Actions, VPS compartida                                                   |
-
-## Estructura
+## Structure
 
 ```
 apps/
-  api/        NestJS: auth, red, flota, horarios y viajes, venta y pagos, embarque, control
-              del viaje, reportes, auditoría, archivos (R2) y tiempo real
-    scripts/  explain.ts: EXPLAIN ANALYZE de las consultas calientes; trace-demo-routes.ts:
-              calcula los trazados del seed
-    assets/   trazados y fotos de la demo
-  web/        Next.js: sitio público, backoffice /admin y app del conductor /driver
-    public/   service worker, manifiestos e íconos de las apps instalables
-    e2e/      Playwright: compra, backoffice, conductor, offline, instalación, mapas, temas y accesibilidad
+  api/          NestJS: auth, network, fleet, schedules and trips, sales and payments, boarding,
+                trip control, reports, audit, files, real time and live demo
+    prisma/     schema, migrations and seed
+    scripts/    EXPLAIN ANALYZE of the hot queries, and the demo route paths
+    assets/     demo route paths and bus photos
+    test/       API e2e tests
+  web/          Next.js: public site, back office (/admin) and driver app (/driver)
+    public/     service worker, manifests and icons of the installable apps
+    e2e/        Playwright: purchase, back office, driver, offline, installation, maps and accessibility
+    scripts/    generates the images in this README and the app icons
 packages/
-  shared/     schemas Zod, tipos y reglas compartidas (tramos, veredictos de embarque, offline)
-  config/     tsconfig base y ESLint
-deploy/       docker compose, Caddy y scripts de la VPS
+  shared/       Zod schemas, types and shared rules (segments, boarding, offline, real time)
+  config/       shared tsconfig and ESLint
+deploy/         Docker Compose for the VPS, Caddy, deploy and backup scripts
+Dockerfile      production images: api, migrate and web
 ```
 
-## Cómo correrlo
+## Installable apps (PWA)
 
-Requisitos: Node 22, pnpm 9 y Docker.
+The public site and each staff role have their own app, with its name, icon and home screen:
+
+| App            | For            | Opens at            | Manifest                |
+| -------------- | -------------- | ------------------- | ----------------------- |
+| Ruta Nacional  | Passengers     | `/`                 | `/app.webmanifest`      |
+| Administración | Administrators | `/admin`            | `/admin.webmanifest`    |
+| Operaciones    | Operators      | `/admin`            | `/operator.webmanifest` |
+| Ventanilla     | Sellers        | `/admin/ventanilla` | `/seller.webmanifest`   |
+| Conductor      | Drivers        | `/driver`           | `/driver.webmanifest`   |
+
+- A banner on the first screen of each app offers to install it. **Instalar** opens the browser dialog; **Ahora no** hides the banner for 7 days in that app.
+- An **Instalar la app** button is always at hand: in the footer of the public site, the back office menu and the driver app header.
+- On iPhone, where a website cannot open the installation, the banner explains the steps: Compartir, then "Agregar a inicio".
+- The back office picks the app from the role of the session. Installing it grants no permissions: the API still controls access.
+- The banner needs a browser that allows installing (Chrome, Edge and others based on Chromium). The apps share a domain, so with one installed the browser may not offer another on the same device.
+
+## Offline
+
+|                                 | Without a connection                                                                              | When it returns                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| **Driver**                      | Keeps working: boards passengers, controls the trip and reports incidents                         | The queue is sent on its own, in order                    |
+| **Public site and back office** | Read only: screens already seen open with the last copy, and buttons that change data are blocked | The session is confirmed and the data on screen refreshes |
+
+- **Connectivity:** a strip shows "Sin conexión" and then "Conexión recuperada". A network without internet also counts as offline: the app keeps checking until the API answers.
+- **Driver scans:** the QR is checked against the saved passenger list and the result says "Verificado sin conexión" (checked offline).
+- **Driver queue:** boardings, arrivals, departures and incidents with photos apply at once and keep the time they really happened. Network errors are retried with increasing waits. If the API rejects an action, it stays in view as a conflict.
+- **Sales never wait in a queue:** searching, choosing seats and paying always need a connection. What was typed in an open form is kept.
+- **Tickets:** passengers can open Mis compras and their QR tickets after opening the purchase once.
+- **Saved data** stays in IndexedDB for up to 24 hours for staff and 7 days for passengers, and is deleted on sign-out.
+- The service worker (`public/sw.js`) only registers in the production build.
+
+## Realtime
+
+Socket.IO on the `/rt` namespace (path `/socket.io`, same origin as the web). Each trip has two rooms, joined with `trip:join`:
+
+| Room                 | Who joins                                                     | Receives                                               |
+| -------------------- | ------------------------------------------------------------- | ------------------------------------------------------ |
+| `trip:{id}`          | Anyone looking at the seat map                                | `seat.held`, `seat.sold`, `seat.released`              |
+| `trip-tracking:{id}` | Administrators, operators and the assigned driver, with a JWT | `trip.status`, `passenger.boarded`, `incident.created` |
+
+- The seat map shows the holds and sales of other buyers as they happen, and the trip page follows each stop, boarding and incident.
+- Services publish on an internal event bus and only the gateway knows about sockets.
+- The web uses events to invalidate TanStack Query data. After a reconnection, or when the session changes, it joins its rooms again.
+- Lists such as trips, purchases and incidents do not use sockets: they refresh every 30 seconds.
+
+## Cache
+
+Redis keeps for a short time what is read often and changes little:
+
+| Data                                        | Kept for  |
+| ------------------------------------------- | --------- |
+| Company data, stops, lines and seat layouts | 5 minutes |
+| Reports                                     | 1 minute  |
+| OSRM paths between two points               | 7 days    |
+
+- Every write invalidates its group after the transaction commits.
+- Free seats, search prices, holds, purchases, trips and the dashboard are never cached.
+- It is optional: without `REDIS_URL`, or if Redis goes down, the API reads from PostgreSQL. `/api/v1/health` reports it in `cache` (`ok`, `down` or `off`).
+
+## Live demo
+
+With `DEMO_MODE=true` in the API (off by default), the demo runs like a working company:
+
+- **Simulation:** every 15 seconds, buyers, sellers, drivers and operators do what is due: online and counter sales, boardings, arrivals and departures, delays and incidents, different every day. It uses the same services as a real user, but never calls Mercado Pago or sends email.
+- **When someone signs in, the simulation leaves that user alone**, and only that one. It takes over again on sign-out or after 30 minutes without activity. Administrators pause nothing.
+- **Daily reset:** at midnight in Argentina **all data and files** are deleted and loaded again. If the API was off at that time, it does it on starting.
+
+> `DEMO_MODE=true` empties the database the API points to the first time it starts. Do not turn it on over data you want to keep.
+
+## Local setup
+
+Requirements: Node 22, pnpm 9 (`corepack enable`) and Docker.
 
 ```bash
 pnpm install
 cp .env.example .env
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
-pnpm db:up          # PostgreSQL en 127.0.0.1:5433 (boleteria_dev y boleteria_test) y Redis en 127.0.0.1:6381
-pnpm db:migrate
-pnpm db:seed        # red nacional, flota, 30 días de viajes, 7 días de historia y usuarios demo
-pnpm dev            # web en http://localhost:3001, API en http://localhost:4001
+pnpm db:up          # PostgreSQL (boleteria_dev and boleteria_test) and Redis in Docker
+pnpm db:migrate     # applies the migrations
+pnpm db:seed        # national network, fleet, 30 days of trips, 7 days of history and demo users
+pnpm dev            # web on http://localhost:3001, API on http://localhost:4001
 ```
 
 - Swagger: http://localhost:4001/api/docs
 - Healthcheck: http://localhost:4001/api/v1/health
+- The ports (5433, 6381, 3001 and 4001) do not clash with the other portfolio projects.
 
-Sin credenciales externas todo funciona en local:
+Everything runs locally without external credentials:
 
-- Sin `MP_ACCESS_TOKEN`, el pago pasa por un simulador de Mercado Pago.
-- Sin `RESEND_API_KEY`, los emails se escriben en el log de la API con su enlace.
-- Sin R2, las subidas de archivos responden 503, pero el resto funciona.
-- Sin `REDIS_URL`, la API lee siempre de PostgreSQL. `GET /health` dice en `cache` si está `ok`, `down` u `off`. Si corrés el seed con la API andando, lo público puede tardar hasta 5 minutos en verse.
-- `OSRM_URL` vacío usa el servidor público de demo de OSRM para "Trazar por rutas". Sin red, trazar avisa que no se pudo y el resto funciona; el trazado también se puede dibujar a mano.
+| Without           | What happens                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `MP_ACCESS_TOKEN` | Payments go through a local simulator. In production, online payment is disabled instead |
+| `RESEND_API_KEY`  | Emails are written to the API log with their link                                        |
+| `R2_*`            | File uploads answer 503; everything else works                                           |
+| `REDIS_URL`       | The API always reads from PostgreSQL                                                     |
+| `OSRM_URL`        | "Trazar por rutas" uses the public OSRM demo server; paths can also be drawn by hand     |
 
-El seed carga una empresa completa: una terminal y una sucursal por provincia, 20 líneas con sus recorridos trazados por las rutas, la flota y los conductores para cubrir todos los viajes, y una semana de ventas, embarques, demoras, incidencias y auditoría. Si la base ya tiene datos no hace nada; con `SEED_RESET=true` borra todo y lo carga de nuevo. Las fotos de los micros necesitan R2 y las carga solo el reinicio diario (sus autores están en [`CREDITS.md`](apps/api/assets/demo/vehicles/CREDITS.md)).
+The seed loads a whole company: a terminal and a branch per province, 20 lines with their routes, the vehicles and drivers to cover every trip, and a week of sales, boardings, delays, incidents and audit log. With data already in the database it does nothing; `SEED_RESET=true` deletes everything and loads it again. If the API is running meanwhile, public data can take up to 5 minutes to change. Bus photos need R2 and are only loaded by the daily reset (their authors are in [`CREDITS.md`](apps/api/assets/demo/vehicles/CREDITS.md)).
 
-El service worker solo se registra en el build de producción (`pnpm build` y después `pnpm --filter @boleteria/web start`). En `pnpm dev` la cola offline funciona igual, pero las páginas no quedan guardadas.
+To try the driver app:
 
-Los puertos (5433, 6381, 3001, 4001) no chocan con los otros proyectos del portfolio, así que pueden correr a la vez.
+- `conductor@demo.com` drives line L5 (Buenos Aires to La Plata) back and forth all day, so there is always a trip on its way or about to leave.
+- Boarding opens 2 hours before departure and closes 2 hours after arrival.
+- Without a camera, use **Escanear**, then **Ingresar el código a mano**, and type the ticket code (such as `TK-4Q8Z2M`) or paste the QR link.
+- To see the queue, turn the network off in DevTools (Network, Offline). To reload pages offline, use the production build: `pnpm build`, then `pnpm --filter @boleteria/api start` and `pnpm --filter @boleteria/web start`.
 
-## Demo viva
+## Demo users
 
-Con `DEMO_MODE=true` en la API (apagado por defecto), la demo funciona como una empresa en marcha:
+The login has one "Entrar como..." button per role. To sign in by hand, they all share the password `demo1234`.
 
-- **Simulación:** cada 15 segundos, compradores, vendedores, conductores y operadores hacen lo que toca. Hay ventas online y de ventanilla, embarques, llegadas y salidas de cada parada, demoras e incidencias, distintas cada día. Pasa por los mismos servicios que un usuario real, pero no llama a Mercado Pago ni manda emails.
-- **Pausa por usuario:** si alguien entra con una cuenta, la simulación deja de actuar por esa cuenta y sigue con las demás. Retoma cuando cierra la sesión o pasa 30 minutos sin usarla. Con un administrador conectado sigue todo igual.
-- **Reinicio diario:** a la medianoche de Argentina se borran **todos los datos y archivos** y se cargan de nuevo. Si a esa hora la API estaba apagada, lo hace al arrancar.
+| Role          | Email                | Opens at                                                            |
+| ------------- | -------------------- | ------------------------------------------------------------------- |
+| Administrator | `admin@demo.com`     | `/admin`, with everything                                           |
+| Operator      | `operador@demo.com`  | `/admin`: network, fleet, schedules, trips, purchases and incidents |
+| Seller        | `vendedor@demo.com`  | `/admin`: box office and the purchases of the branch                |
+| Driver        | `conductor@demo.com` | `/driver`                                                           |
+| Customer      | `cliente@demo.com`   | Mis compras                                                         |
 
-> `DEMO_MODE=true` vacía la base a la que apunta la API la primera vez que arranca. No lo actives sobre datos que quieras conservar.
-
-## Usuarios demo
-
-El login tiene un botón "Entrar como..." por rol. También se puede ingresar a mano: todos usan la contraseña `demo1234` (los crea `pnpm db:seed`):
-
-| Email                | Rol           | Entra a                                                       |
-| -------------------- | ------------- | ------------------------------------------------------------- |
-| `admin@demo.com`     | Administrador | `/admin`, todo, incluidos reportes, usuarios y auditoría      |
-| `operador@demo.com`  | Operaciones   | `/admin`: red, flota, horarios, viajes, compras e incidencias |
-| `vendedor@demo.com`  | Vendedor      | `/admin`: ventanilla y compras de su sucursal                 |
-| `conductor@demo.com` | Conductor     | `/driver`: sus viajes, pasajeros por parada y escáner         |
-| `cliente@demo.com`   | Cliente       | Mis compras                                                   |
-
-Cada sucursal tiene además su operador y su vendedor, con la misma contraseña: por ejemplo `operador.cordoba@demo.com` y `vendedor.cordoba@demo.com`.
+Each branch also has its own operator and seller, such as `operador.cordoba@demo.com` and `vendedor.cordoba@demo.com`.
 
 ## Scripts
 
-| Script                                               | Qué hace                                                   |
-| ---------------------------------------------------- | ---------------------------------------------------------- |
-| `pnpm dev`                                           | API y web en modo desarrollo                               |
-| `pnpm build`                                         | Build de todos los paquetes                                |
-| `pnpm lint` / `pnpm typecheck` / `pnpm format:check` | Calidad                                                    |
-| `pnpm test`                                          | Tests unitarios (Vitest)                                   |
-| `pnpm test:e2e`                                      | e2e de la API contra `boleteria_test`                      |
-| `pnpm test:e2e:web`                                  | e2e del navegador (Playwright, usa el Chrome instalado)    |
-| `pnpm db:up` / `pnpm db:migrate` / `pnpm db:seed`    | Base de datos y Redis locales                              |
-| `pnpm --filter @boleteria/api explain`               | `EXPLAIN ANALYZE` de las consultas calientes sobre el seed |
+| Command                                | What it does                                       |
+| -------------------------------------- | -------------------------------------------------- |
+| `pnpm dev`                             | Runs API and web in development mode               |
+| `pnpm build`                           | Production build                                   |
+| `pnpm lint` / `pnpm typecheck`         | ESLint and TypeScript across the monorepo          |
+| `pnpm format` / `pnpm format:check`    | Formats or checks with Prettier                    |
+| `pnpm test`                            | Unit tests                                         |
+| `pnpm test:e2e`                        | API e2e tests against `boleteria_test`             |
+| `pnpm test:e2e:web`                    | Browser e2e tests (API on port 4101, web on 3101)  |
+| `pnpm db:up`                           | Starts PostgreSQL and Redis in Docker              |
+| `pnpm db:migrate` / `pnpm db:seed`     | Migrations and demo data                           |
+| `pnpm --filter @boleteria/api explain` | `EXPLAIN ANALYZE` of the hot queries over the seed |
 
-## Calidad
+## Testing and CI
 
-- **Tests:**
-  - Unitarios de las reglas de negocio (tramos, precios, veredictos de embarque, cola offline, catálogo de auditoría).
-  - e2e de la API contra una base de test real, incluidas 20 reservas simultáneas del mismo asiento (se vende una sola).
-  - e2e del caché contra un Redis real: aciertos, invalidación por grupo, datos frescos y corte de la conexión (se saltean sin `REDIS_URL_TEST`).
-  - Playwright de los flujos completos: compra con pago, ventanilla, conductor con y sin señal e instalación de la app, backoffice, mapas y el editor del trazado.
-  - Los tests nunca llaman al OSRM público: la API y Playwright usan un OSRM falso local.
-- **Accesibilidad:** `e2e/a11y.spec.ts` recorre con axe las pantallas clave de cada superficie, en claro y oscuro, sin violaciones serias de WCAG 2.1 AA. También exige el salto al contenido, el foco en `main` y un `h1` por pantalla.
-- **Performance:** los índices salen de `EXPLAIN ANALYZE` de las consultas reales. Hay índices parciales para los boletos activos y las reservas, trigramas para buscar paradas y GiST para las reglas de no superposición.
-- **CI:** GitHub Actions corre lint, typecheck, tests, e2e de la API y Playwright en cada PR.
+- **Unit (Vitest):** business rules such as segments, prices, boarding verdicts, the offline queue, the demo simulation and the audit catalog, plus web components.
+- **API e2e (Supertest):** against a real PostgreSQL database, including 20 simultaneous holds of the same seat where only one wins. The cache tests use a real Redis and are skipped without `REDIS_URL_TEST`.
+- **Browser e2e (Playwright):** purchase with payment, box office, the driver with and without a signal, app installation, back office, maps and the route path editor. Tests use a fake local OSRM, never the public one.
+- **Accessibility:** axe checks the key screens in light and dark, with no serious WCAG 2.1 AA violations. The tests also require a skip link, focus on `main` and one `h1` per screen.
+- **CI (GitHub Actions):** every pull request and every push to `main` runs the format check, lint, typecheck, unit tests, API e2e, build and Playwright, with PostgreSQL and Redis as services.
 
-## Despliegue
+## Deploy
 
-Docker en una VPS compartida con los otros proyectos, detrás de Caddy, en `rutanacional.alexis-cruz.website`. Cada push a `main` con CI en verde se despliega por SSH: migraciones, imágenes nuevas y backups diarios de la base a R2. Detalle en [deploy/README.md](deploy/README.md).
+Everything runs in Docker on a VPS shared with other portfolio projects, with Caddy handling HTTPS and a common PostgreSQL. Each push to `main` with green CI is deployed over SSH: new images, migrations and a final healthcheck. The database is backed up to R2 every day.
+
+Details in [deploy/README.md](deploy/README.md) (in Spanish).
