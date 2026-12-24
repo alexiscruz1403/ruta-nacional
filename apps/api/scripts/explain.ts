@@ -1,5 +1,5 @@
 /**
- * EXPLAIN (ANALYZE, BUFFERS) of the hot queries (SPEC Etapa 9) over the seeded database.
+ * EXPLAIN (ANALYZE, BUFFERS) of the hot queries over the seeded database.
  * The SQL is the one the services run (raw SQL as written, Prisma queries as they translate),
  * with real ids from the data.
  *

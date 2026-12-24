@@ -3,7 +3,7 @@ import { uuidSchema } from './common';
 import { MAX_ROUTE_STOPS } from './routes';
 
 /**
- * Real path of a route (SPEC §5.2, Etapa 9): between each pair of consecutive stops, waypoints
+ * Real path of a route (SPEC §5.2): between each pair of consecutive stops, waypoints
  * that are neither stops nor terminals and only give the line the shape of the road. A pair
  * without waypoints is drawn straight.
  */
