@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Sistema de boletería de colectivos. La especificación completa está en `docs/SPEC.md` y el diseño en `docs/DESIGN.md` (los dos fuera de git).
+Ruta Nacional: sistema de boletería de colectivos ([repositorio](https://github.com/alexiscruz1403/ruta-nacional)). La especificación completa está en `docs/SPEC.md` y el diseño en `docs/DESIGN.md` (los dos fuera de git).
 
 ## Comandos
 

@@ -37,7 +37,7 @@ internet ─ 80/443 ─ │ portfolio-caddy ─┬─ boleteria-web:3000        
 Requisitos: la infraestructura compartida ya está corriendo y el registro DNS A de `rutanacional.alexis-cruz.website` apunta a la VPS (sin proxy de Cloudflare, así Caddy saca el certificado por HTTP-01).
 
 ```bash
-git clone https://github.com/alexiscruz1403/sistema-boleteria.git ~/apps/boleteria
+git clone https://github.com/alexiscruz1403/ruta-nacional.git ~/apps/boleteria
 cd ~/apps/boleteria
 bash deploy/setup-vps.sh        # crea ~/portfolio/boleteria/api.env
 bash deploy/deploy.sh           # base del proyecto + build + migraciones + arranque + Caddy
