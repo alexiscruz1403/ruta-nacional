@@ -346,6 +346,8 @@ With `DEMO_MODE=true` in the API (off by default), the demo runs like a working 
 Requirements: Node 22, pnpm 9 (`corepack enable`) and Docker.
 
 ```bash
+git clone https://github.com/alexiscruz1403/ruta-nacional.git
+cd ruta-nacional
 pnpm install
 cp .env.example .env
 cp apps/api/.env.example apps/api/.env
